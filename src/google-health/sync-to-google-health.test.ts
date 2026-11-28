@@ -3,6 +3,7 @@ import { fakeLogStore } from '../log/fake-log-store.ts'
 import { schnitzel } from '../log/log-store.contract.ts'
 import { fakeGoogleHealth } from './fake-google-health.ts'
 import { HealthRequestError } from './google-health.ts'
+import type { DataPointName } from './google-health.ts'
 import { syncToGoogleHealth } from './sync-to-google-health.ts'
 
 const at = (hour: number) => new Date(`2026-11-27T${hour}:00:00Z`)
@@ -35,11 +36,11 @@ describe('syncToGoogleHealth', () => {
     await syncToGoogleHealth(logStore, health)
     await logStore.update(id, { mealType: 'dinner' })
     const error = new HealthRequestError(503, 'Unavailable')
-    const removed: string[] = []
+    const removed: DataPointName[] = []
     // Like Google Health, rejects a name that is already gone.
     const strict = {
       ...health,
-      remove: async (names: Parameters<typeof health.remove>[0]) => {
+      remove: async (names: readonly DataPointName[]) => {
         for (const name of names) {
           if (removed.includes(name)) throw new HealthRequestError(404, 'Not found')
           removed.push(name)
