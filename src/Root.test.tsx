@@ -52,7 +52,7 @@ describe('Root', () => {
     expect(screen.queryByRole('heading', { name: 'Set up' })).toBeNull()
     expect(mocks.initFirebase).toHaveBeenCalledWith(
       expect.objectContaining({ projectId: 'demo-data-platform-local' }),
-      { local: localKit },
+      { local: { connectLocal: expect.any(Function), initLocalAuth: localKit.initLocalAuth } },
     )
   })
 
