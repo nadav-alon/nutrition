@@ -27,7 +27,7 @@ function setup({ switchOn, connected }: { switchOn: boolean; connected: boolean 
   return { log, settings, health, hook, ready: switchOn ? settings.setGoogleHealthSync(true) : Promise.resolve() }
 }
 
-const saved = (hook: { result: { current: LogStore } }) => hook.result.current
+const saved = (hook: { result: { current: { log: LogStore } } }) => hook.result.current.log
 
 describe('pushing on save', () => {
   it('logging, editing and deleting push once the switch is on and the token is live', async () => {

@@ -31,7 +31,7 @@ export interface AppPorts {
 
 /** The signed-in app: the Member's Day as home, with the screens reached from it. */
 export function App({ log: store, foods, targets, settings, googleHealth }: AppPorts) {
-  const log = useGoogleHealthPush(store, settings, googleHealth)
+  const { log, chip } = useGoogleHealthPush(store, settings, googleHealth)
   const { now, today } = useNow()
   const { route, go, back, backToAny, replace } = useRoute(today)
   const home: Route = { name: 'day', day: today }
@@ -69,6 +69,7 @@ export function App({ log: store, foods, targets, settings, googleHealth }: AppP
           onOpenEntry={(entry) => go({ name: 'entry', day: route.day, id: entry.id })}
           onLog={(day) => go({ name: 'log', day })}
           onSetTargets={() => go({ name: 'targets' })}
+          syncChip={chip}
         />
       )}
       {route.name === 'log' && (
