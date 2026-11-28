@@ -31,6 +31,8 @@ const versionedFavicon = (): Plugin => ({
 
 export default defineConfig({
   base: '/nutrition/',
+  // Exposes the local kit's port variables (`DATA_PLATFORM_AUTH_PORT`, …) to the app, which `emulatorKit` hands to `connectLocal`.
+  envPrefix: ['VITE_', 'DATA_PLATFORM_'],
   plugins: [
     preact(),
     Icons({ compiler: 'jsx', jsx: 'preact', scale: 1 }),
