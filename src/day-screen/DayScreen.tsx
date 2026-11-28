@@ -8,6 +8,7 @@ import ChevronRight from '~icons/material-symbols/chevron-right'
 import { dayLabel, dayOf, isDay, nextDay, previousDay, type Day } from '../day.ts'
 import { roundForDisplay } from '../foods/supporting-line.ts'
 import type { LogEntry, LogStore } from '../log/log-store.ts'
+import type { SyncChip } from '../google-health/use-google-health-push.ts'
 import { useSwipe } from './use-swipe.ts'
 import { useDayEntries } from '../log/use-day-entries.ts'
 import type { Targets, TargetsPort } from '../targets/targets-port.ts'
@@ -27,6 +28,8 @@ export interface DayScreenProps {
   onLog: (day: Day) => void
   /** Called when the Member asks to set their Targets. */
   onSetTargets: () => void
+  /** Entries waiting on Google Health; null when nothing waits or the Member does not push. */
+  syncChip: SyncChip | null
 }
 
 const MEAL_TYPE_LABELS: Record<nutrition.MealType, string> = {
@@ -83,7 +86,7 @@ function MacroBar({ macro: { label, unit }, eaten: rawEaten, target }: MacroBarP
 }
 
 /** One Day's Log Entries against the Member's Targets; stepping to earlier Days. */
-export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenEntry, onLog, onSetTargets }: DayScreenProps) {
+export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenEntry, onLog, onSetTargets, syncChip }: DayScreenProps) {
   const today = dayOf(now)
   const [picking, setPicking] = useState(false)
   const toPrevious = () => onDayChange(previousDay(viewed))
@@ -152,6 +155,14 @@ export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenE
           Today
         </Button>
       )}
+      {syncChip ? (
+        <div class="sync-chip">
+          <Button variant="tonal" onClick={syncChip.connect}>
+            {`Sync ${syncChip.queued} to Google Health`}
+          </Button>
+          {syncChip.error === undefined ? null : <p role="alert">{syncChip.error}</p>}
+        </div>
+      ) : null}
       {targetsState.status === 'failed' ? <p>Targets unavailable.</p> : null}
       {noTargets ? (
         <p>

@@ -1,5 +1,6 @@
 import { core, nutrition } from 'data-platform'
 import { seedFixtures, type Fixture } from 'data-platform/local'
+import { DATA_POINTS_PATH } from '../src/google-health/google-health.ts'
 
 /** An account the Auth emulator is seeded with, so the fake Google sign-in as `email` lands on a Member. */
 export interface UxUser {
@@ -13,7 +14,7 @@ export interface UxScenario {
   readonly fixtures: readonly Fixture[]
 }
 
-export const SCENARIO_NAMES = ['owner-with-items', 'new-member'] as const
+export const SCENARIO_NAMES = ['owner-with-items', 'new-member', 'sync-queued', 'sync-clear'] as const
 
 declare const scenarioNameBrand: unique symbol;
 
@@ -146,9 +147,31 @@ function newMember(): UxScenario {
   return { users: [MEMBER], fixtures: household() }
 }
 
+/** The Member's Nutrition Settings with the Google Health switch on. */
+const switchOn: Fixture = { collection: nutrition.NUTRITION_SETTINGS_COLLECTION, id: MEMBER.uid, data: { googleHealthSync: true } }
+
+/** The Member pushes to Google Health but has no live token, so every entry still waits: the Day shows the Sync chip. */
+function syncQueued(now: Date): UxScenario {
+  const { users, fixtures } = ownerWithItems(now)
+  return { users, fixtures: [...fixtures, switchOn] }
+}
+
+/** The Member pushes to Google Health and every entry is already there: the Day shows no Sync chip. */
+function syncClear(now: Date): UxScenario {
+  const { users, fixtures } = ownerWithItems(now)
+  const pushed = fixtures.map((fixture) =>
+    fixture.collection.startsWith(nutrition.NUTRITION_LOGS_COLLECTION)
+      ? { ...fixture, data: { ...fixture.data, googleHealthId: nutrition.googleHealthId(`${DATA_POINTS_PATH}/${fixture.id}`) } }
+      : fixture,
+  )
+  return { users, fixtures: [...pushed, switchOn] }
+}
+
 const SCENARIOS: Record<(typeof SCENARIO_NAMES)[number], (now: Date) => UxScenario> = {
   'owner-with-items': ownerWithItems,
   'new-member': newMember,
+  'sync-queued': syncQueued,
+  'sync-clear': syncClear,
 }
 
 /** The Household a scenario starts from. `now` places Log Entries on today and on the Day before. */

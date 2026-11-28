@@ -1,0 +1,51 @@
+import { renderHook, waitFor } from '@testing-library/preact'
+import { describe, expect, it } from 'vitest'
+import { nutrition } from 'data-platform'
+import { fakeLogStore } from '../log/fake-log-store.ts'
+import type { LogStore, NewLogEntry } from '../log/log-store.ts'
+import { servings } from '../log/servings.ts'
+import { fakeSettingsPort } from '../settings/fake-settings-port.ts'
+import { fakeGoogleHealth } from './fake-google-health.ts'
+import { useGoogleHealthPush } from './use-google-health-push.ts'
+
+const { grams, kcal } = nutrition
+
+const toast: NewLogEntry = {
+  name: 'Toast',
+  source: { kind: 'quick' },
+  nutrition: { kcal: kcal(100), proteinG: grams(3), carbsG: grams(20), fatG: grams(1) },
+  servings: servings(1),
+  mealType: 'breakfast',
+  eatenAt: new Date(2026, 2, 10, 8),
+}
+
+function setup({ switchOn, connected }: { switchOn: boolean; connected: boolean }) {
+  const log = fakeLogStore()
+  const settings = fakeSettingsPort()
+  const health = fakeGoogleHealth({ connected })
+  const hook = renderHook(() => useGoogleHealthPush(log, settings, health))
+  return { log, settings, health, hook, ready: switchOn ? settings.setGoogleHealthSync(true) : Promise.resolve() }
+}
+
+const saved = (hook: { result: { current: { log: LogStore } } }) => hook.result.current.log
+
+describe('pushing on save', () => {
+  it('logging, editing and deleting push once the switch is on and the token is live', async () => {
+    const { health, hook, ready } = setup({ switchOn: true, connected: true })
+    await ready
+    const id = await saved(hook).create(toast)
+    await waitFor(() => expect(health.created.map((point) => point.entry.name)).toEqual(['Toast']))
+    await saved(hook).update(id, { mealType: 'snack' })
+    await waitFor(() => expect(health.created.map((point) => point.entry.mealType)).toEqual(['snack']))
+    await saved(hook).softDelete(id)
+    await waitFor(() => expect(health.created).toEqual([]))
+  })
+
+  it('with the switch off saves and never touches Google Health', async () => {
+    const { log, health, hook } = setup({ switchOn: false, connected: true })
+    await saved(hook).create(toast)
+    await Promise.resolve()
+    expect(health.created).toEqual([])
+    expect(await log.unsynced()).toHaveLength(1)
+  })
+})

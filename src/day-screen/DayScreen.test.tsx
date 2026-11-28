@@ -26,6 +26,7 @@ function Harness(props: Partial<DayScreenProps>) {
       onOpenEntry={() => {}}
       onLog={() => {}}
       onSetTargets={() => {}}
+      syncChip={null}
       {...props}
     />
   )

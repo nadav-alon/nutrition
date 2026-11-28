@@ -21,7 +21,7 @@ describe('scenarioName', () => {
   })
 
   it('refuses an unknown scenario, naming the known ones', () => {
-    expect(() => scenarioName('nope')).toThrow(/"nope".*owner-with-items, new-member/)
+    expect(() => scenarioName('nope')).toThrow(/"nope".*owner-with-items, new-member, sync-queued, sync-clear/)
   })
 })
 
@@ -58,5 +58,24 @@ describe('new-member', () => {
     expect(users).toHaveLength(1)
     expect(fixtures.find((f) => f.collection === 'members' && f.id === users[0]!.uid)).toBeDefined()
     expect(fixtures.filter((f) => ['meta', 'members'].includes(f.collection))).toHaveLength(fixtures.length)
+  })
+})
+
+describe('sync-queued', () => {
+  it('passes the platform schemas, with the switch on and entries not yet in Google Health', async () => {
+    const fixtures = await seeded('sync-queued')
+    expect(fixtures.find((f) => f.collection === nutrition.NUTRITION_SETTINGS_COLLECTION)?.data).toEqual({ googleHealthSync: true })
+    const entries = inCollection(fixtures, nutrition.NUTRITION_LOGS_COLLECTION).map((f) => f.data as nutrition.LogEntry)
+    expect(entries.length).toBeGreaterThan(1)
+    expect(entries.every((e) => e.googleHealthId === undefined)).toBe(true)
+  })
+})
+
+describe('sync-clear', () => {
+  it('passes the platform schemas, with the switch on and every entry already in Google Health', async () => {
+    const fixtures = await seeded('sync-clear')
+    expect(fixtures.find((f) => f.collection === nutrition.NUTRITION_SETTINGS_COLLECTION)?.data).toEqual({ googleHealthSync: true })
+    const entries = inCollection(fixtures, nutrition.NUTRITION_LOGS_COLLECTION).map((f) => f.data as nutrition.LogEntry)
+    expect(entries.every((e) => e.googleHealthId !== undefined)).toBe(true)
   })
 })

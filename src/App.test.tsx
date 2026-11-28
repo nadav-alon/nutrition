@@ -1,9 +1,12 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/preact'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nutrition } from 'data-platform'
+import { HealthRequestError, NotLinkedError } from './google-health/google-health.ts'
+import type { NewLogEntry } from './log/log-store.ts'
 import { App, type AppPorts } from './App.tsx'
 import { dayOf, previousDay } from './day.ts'
 import { fakeFoods } from './foods/fake-foods.ts'
+import { fakeGoogleHealth, type FakeGoogleHealth } from './google-health/fake-google-health.ts'
 import { fakeLogStore } from './log/fake-log-store.ts'
 import { servings } from './log/servings.ts'
 import { fakeSettingsPort } from './settings/fake-settings-port.ts'
@@ -13,7 +16,7 @@ import { expectOneBackInAppBar } from './test/render-in-app-bar.tsx'
 const today = dayOf(new Date())
 
 function ports(): AppPorts {
-  return { log: fakeLogStore(), foods: fakeFoods(), targets: fakeTargetsPort(), settings: fakeSettingsPort() }
+  return { log: fakeLogStore(), foods: fakeFoods(), targets: fakeTargetsPort(), settings: fakeSettingsPort(), googleHealth: fakeGoogleHealth() }
 }
 
 beforeEach(() => {
@@ -346,5 +349,96 @@ describe('App routes', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Today' })).toBeInTheDocument())
     expect(push).toHaveBeenCalledTimes(1)
     push.mockRestore()
+  })
+})
+
+describe('Sync chip', () => {
+  const toast: NewLogEntry = {
+    name: 'Toast',
+    source: { kind: 'quick' },
+    nutrition: { kcal: nutrition.kcal(100), proteinG: nutrition.grams(3), carbsG: nutrition.grams(20), fatG: nutrition.grams(1) },
+    servings: servings(1),
+    mealType: 'breakfast',
+    eatenAt: new Date(),
+  }
+
+  /** The app with the switch on, `count` entries logged, and a token that `connected` says is live. */
+  async function appWithQueue({ connected = false, count = 2, prepare }: { connected?: boolean; count?: number; prepare?: (health: FakeGoogleHealth) => void } = {}) {
+    const p = ports()
+    const health = fakeGoogleHealth({ connected })
+    prepare?.(health)
+    for (let i = 0; i < count; i++) await p.log.create({ ...toast, name: `Toast ${i}` })
+    await p.settings.setGoogleHealthSync(true)
+    render(<App {...p} googleHealth={health} />)
+    return { p, health }
+  }
+
+  it('shows no chip, and never touches Google Health, while the switch is off', async () => {
+    const p = ports()
+    const health = fakeGoogleHealth({ connected: true })
+    await p.log.create(toast)
+    render(<App {...p} googleHealth={health} />)
+    await screen.findByText('Toast')
+    expect(screen.queryByRole('button', { name: /Sync/ })).not.toBeInTheDocument()
+    expect(health.created).toEqual([])
+  })
+
+  it('offers "Sync N to Google Health" when no token is live, and connects and syncs on the tap', async () => {
+    const { health } = await appWithQueue()
+    fireEvent.click(await screen.findByRole('button', { name: 'Sync 2 to Google Health' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Sync/ })).not.toBeInTheDocument())
+    expect(health.created).toHaveLength(2)
+  })
+
+  it('shows nothing extra when a live token syncs everything', async () => {
+    const { health } = await appWithQueue({ connected: true })
+    await waitFor(() => expect(health.created).toHaveLength(2))
+    expect(screen.queryByRole('button', { name: /Sync/ })).not.toBeInTheDocument()
+  })
+
+  it('shows no chip when the switch is on, no token is live, and nothing waits', async () => {
+    const { health } = await appWithQueue({ connected: false, count: 0 })
+    await screen.findByText(/Log/)
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Sync/ })).not.toBeInTheDocument())
+    expect(health.created).toEqual([])
+  })
+
+  it('keeps the chip with the error when the sync fails', async () => {
+    await appWithQueue({
+      connected: true,
+      count: 1,
+      prepare: (health) => health.fail(new HealthRequestError(500, 'Google Health is down')),
+    })
+    expect(await screen.findByRole('button', { name: 'Sync 1 to Google Health' })).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Google Health is down')
+  })
+
+  it('tells a Member whose account is not linked to link it in the Google Health app', async () => {
+    await appWithQueue({ connected: true, count: 1, prepare: (health) => health.fail(new NotLinkedError()) })
+    await screen.findByRole('button', { name: 'Sync 1 to Google Health' })
+    expect(screen.getByRole('alert')).toHaveTextContent('Link your Google account in the Google Health app')
+  })
+
+  it('keeps the chip with the error when consent is refused', async () => {
+    const { health } = await appWithQueue({ count: 1 })
+    health.refuseConsent('Popup closed')
+    fireEvent.click(await screen.findByRole('button', { name: 'Sync 1 to Google Health' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Popup closed')
+    expect(screen.getByRole('button', { name: 'Sync 1 to Google Health' })).toBeInTheDocument()
+  })
+
+  it('pushes every entry logged while the switch was off once it is on again, leaving those already pushed', async () => {
+    const p = ports()
+    const health = fakeGoogleHealth({ connected: true })
+    await p.log.create({ ...toast, name: 'Before' })
+    await p.settings.setGoogleHealthSync(true)
+    render(<App {...p} googleHealth={health} />)
+    await waitFor(() => expect(health.created).toHaveLength(1))
+    await p.settings.setGoogleHealthSync(false)
+    await p.log.create({ ...toast, name: 'While off' })
+    await p.log.create({ ...toast, name: 'Also while off' })
+    expect(health.created).toHaveLength(1)
+    await p.settings.setGoogleHealthSync(true)
+    await waitFor(() => expect(health.created.map((point) => point.entry.name)).toEqual(['Before', 'While off', 'Also while off']))
   })
 })
