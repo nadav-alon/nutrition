@@ -1,25 +1,25 @@
 import { describe, expect, it } from 'vitest'
-import { pickUxPorts } from './ux-ports.ts'
+import { pickUxPorts, port } from './ux-ports.ts'
 
 const sequence = (...ports: number[]) => {
-  const queue = [...ports]
+  const queue = ports.map(port)
   return async () => queue.shift()!
 }
 
 describe('pickUxPorts', () => {
-  it('takes the kit defaults when nothing holds them, and a free hub port', async () => {
-    const ports = await pickUxPorts({}, { free: sequence(4400), available: async () => true })
+  it('takes the kit defaults, the hub included, when nothing holds them', async () => {
+    const ports = await pickUxPorts({}, { free: sequence(), available: async () => true })
     expect(ports).toEqual({ auth: 9099, firestore: 8090, hub: 4400 })
   })
 
   it('takes free ports when another session holds the defaults', async () => {
     const held = new Set([9099, 8090, 4400])
-    const ports = await pickUxPorts({}, { free: sequence(50001, 50002, 50003), available: async (port) => !held.has(port) })
+    const ports = await pickUxPorts({}, { free: sequence(50001, 50002, 50003), available: async (candidate) => !held.has(candidate) })
     expect(ports).toEqual({ auth: 50001, firestore: 50002, hub: 50003 })
   })
 
   it('never hands two services the same port', async () => {
-    const ports = await pickUxPorts({}, { free: sequence(8090, 50001, 50002), available: async (port) => port !== 9099 && port !== 8090 })
+    const ports = await pickUxPorts({}, { free: sequence(8090, 50001, 50002), available: async (candidate) => candidate !== 9099 && candidate !== 8090 })
     expect(new Set(Object.values(ports)).size).toBe(3)
   })
 

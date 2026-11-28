@@ -11,7 +11,7 @@ import { createServer } from 'vite'
 import { core } from 'data-platform'
 import { LOCAL_PROJECT_ID, type Fixture } from 'data-platform/local'
 import { parseUxArgs } from './ux-args.ts'
-import { PORT_VARIABLES, pickUxPorts, type UxPorts } from './ux-ports.ts'
+import { PORT_VARIABLES, pickUxPorts, portEnv, portFrom, type Port } from './ux-ports.ts'
 import { uxScenario, validateFixtures, type UxUser } from './ux-scenarios.ts'
 
 /**
@@ -45,7 +45,7 @@ const PORT_TIMEOUT = milliseconds(60_000)
 const PORT_RETRY = milliseconds(250)
 
 /** Whether something listens on `port`. */
-function probe(port: number): Promise<boolean> {
+function probe(port: Port): Promise<boolean> {
   return new Promise((resolve) => {
     const socket = connect(port, HOST)
     socket.once('connect', () => {
@@ -59,7 +59,7 @@ function probe(port: number): Promise<boolean> {
   })
 }
 
-async function waitForPort(port: number, timeout: Milliseconds = PORT_TIMEOUT): Promise<void> {
+async function waitForPort(port: Port, timeout: Milliseconds = PORT_TIMEOUT): Promise<void> {
   const deadline = Date.now() + timeout
   while (!(await probe(port))) {
     if (Date.now() > deadline) throw new Error(`Emulator on port ${port} never came up`)
@@ -78,7 +78,7 @@ function toStoredData(data: Record<string, unknown>): Record<string, unknown> {
 }
 
 /** Writes the scenario's documents past the rules, so the Household starts claimed. */
-async function seedFirestore(fixtures: readonly Fixture[], firestorePort: number): Promise<void> {
+async function seedFirestore(fixtures: readonly Fixture[], firestorePort: Port): Promise<void> {
   await validateFixtures(fixtures)
   const env = await initializeTestEnvironment({
     projectId: LOCAL_PROJECT_ID,
@@ -95,7 +95,7 @@ async function seedFirestore(fixtures: readonly Fixture[], firestorePort: number
 }
 
 /** Creates each user in the Auth emulator under the uid the scenario's `members/{uid}` names, linked to Google so the fake Google sign-in lands on it. */
-async function seedAuthUsers(users: readonly UxUser[], authPort: number): Promise<void> {
+async function seedAuthUsers(users: readonly UxUser[], authPort: Port): Promise<void> {
   const response = await fetch(`http://${HOST}:${authPort}/identitytoolkit.googleapis.com/v1/projects/${LOCAL_PROJECT_ID}/accounts:batchCreate`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer owner' },
@@ -119,10 +119,13 @@ async function main(): Promise<void> {
   const { users, fixtures } = uxScenario(name, new Date())
 
   const ports = await pickUxPorts(process.env)
-  for (const port of [ports.auth, ports.firestore, ports.hub]) {
-    if (await probe(port)) throw new Error(`Port ${port} is already in use (an emulator of another run would be seeded as though it were ours); free it, or unset its DATA_PLATFORM_*_PORT variable to take a free one.`)
+  // Only ports the environment names can be held by another run: the picked ones were just found free.
+  // Two sessions starting at once can still pick the same port; that race is accepted.
+  for (const variable of Object.values(PORT_VARIABLES)) {
+    const named = portFrom(process.env, variable)
+    if (named !== undefined && (await probe(named))) throw new Error(`Port ${named} is already in use (an emulator of another run would be seeded as though it were ours); free it, or unset ${variable} to take a free port.`)
   }
-  for (const key of ['auth', 'firestore', 'hub'] as const satisfies readonly (keyof UxPorts)[]) process.env[PORT_VARIABLES[key]] = String(ports[key])
+  Object.assign(process.env, portEnv(ports))
 
   const configDir = mkdtempSync(join(tmpdir(), 'nutrition-ux-'))
   const configPath = join(configDir, 'firebase.json')
