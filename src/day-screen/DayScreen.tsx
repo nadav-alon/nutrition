@@ -28,8 +28,8 @@ export interface DayScreenProps {
   onLog: (day: Day) => void
   /** Called when the Member asks to set their Targets. */
   onSetTargets: () => void
-  /** Entries waiting on Google Health; absent when nothing waits or the Member does not push. */
-  syncChip?: SyncChip | null
+  /** Entries waiting on Google Health; null when nothing waits or the Member does not push. */
+  syncChip: SyncChip | null
 }
 
 const MEAL_TYPE_LABELS: Record<nutrition.MealType, string> = {

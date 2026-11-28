@@ -1,5 +1,6 @@
 import { core, nutrition } from 'data-platform'
 import { seedFixtures, type Fixture } from 'data-platform/local'
+import { DATA_POINTS_PATH } from '../src/google-health/google-health.ts'
 
 /** An account the Auth emulator is seeded with, so the fake Google sign-in as `email` lands on a Member. */
 export interface UxUser {
@@ -160,7 +161,7 @@ function syncClear(now: Date): UxScenario {
   const { users, fixtures } = ownerWithItems(now)
   const pushed = fixtures.map((fixture) =>
     fixture.collection.startsWith(nutrition.NUTRITION_LOGS_COLLECTION)
-      ? { ...fixture, data: { ...fixture.data, googleHealthId: `users/me/dataTypes/nutrition-log/dataPoints/${fixture.id}` } }
+      ? { ...fixture, data: { ...fixture.data, googleHealthId: nutrition.googleHealthId(`${DATA_POINTS_PATH}/${fixture.id}`) } }
       : fixture,
   )
   return { users, fixtures: [...pushed, switchOn] }

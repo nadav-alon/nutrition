@@ -21,11 +21,7 @@ function describeFailure(error: Error): string {
 /** `log` with every save followed by `afterSave`, which is not awaited: a save never waits on, or fails with, the sync. */
 function savingThen(log: LogStore, afterSave: () => void): LogStore {
   return {
-    watchDay: (start, end, onEntries, onError) => log.watchDay(start, end, onEntries, onError),
-    recent: (limit) => log.recent(limit),
-    unsynced: () => log.unsynced(),
-    recordPushed: (id, googleHealthId) => log.recordPushed(id, googleHealthId),
-    recordRemoved: (id) => log.recordRemoved(id),
+    ...log,
     async create(entry) {
       const id = await log.create(entry)
       afterSave()
@@ -59,6 +55,16 @@ export function useGoogleHealthPush(
   const queuedNow = useRef(0)
   queuedNow.current = waiting?.queued ?? 0
 
+  /** Shows a failed attempt on the chip, unless the Member has since turned the switch off. */
+  const failWith = useMemo(
+    () => (error: unknown) => {
+      if (!on.current) return
+      setWaiting({ queued: queuedNow.current, error: error instanceof Error ? describeFailure(error) : 'Sync failed' })
+    },
+    [],
+  )
+  const connecting = useRef(false)
+
   const sync = useMemo(
     () => () => {
       if (!on.current) return
@@ -67,19 +73,18 @@ export function useGoogleHealthPush(
         .then((result) => {
           if (!on.current) return
           queuedNow.current = result.queued
+          // Nothing waiting means no chip, whatever the status: a missing token matters only to entries that need it.
           setWaiting(
-            result.status === 'synced'
+            result.queued === 0
               ? null
               : result.status === 'failed'
                 ? { queued: result.queued, error: describeFailure(result.error) }
                 : { queued: result.queued },
           )
         })
-        .catch((error: unknown) => {
-          setWaiting({ queued: queuedNow.current, error: error instanceof Error ? error.message : 'Sync failed' })
-        })
+        .catch(failWith)
     },
-    [store, googleHealth],
+    [store, googleHealth, failWith],
   )
 
   useEffect(
@@ -90,7 +95,7 @@ export function useGoogleHealthPush(
           if (next) sync()
           else setWaiting(null)
         },
-        () => {},
+        (error) => setWaiting({ queued: queuedNow.current, error: `Could not read your Google Health setting: ${error.message}` }),
       ),
     [settings, sync],
   )
@@ -104,12 +109,17 @@ export function useGoogleHealthPush(
             ...waiting,
             connect: () => {
               // Called before any await, so the popup opens inside the tap.
-              googleHealth.connect().then(sync, (error: Error) => {
-                setWaiting({ queued: queuedNow.current, error: describeFailure(error) })
-              })
+              if (connecting.current) return
+              connecting.current = true
+              googleHealth
+                .connect()
+                .then(sync, failWith)
+                .finally(() => {
+                  connecting.current = false
+                })
             },
           },
-    [waiting, googleHealth, sync],
+    [waiting, googleHealth, sync, failWith],
   )
   return { log, chip }
 }
