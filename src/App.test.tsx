@@ -4,6 +4,7 @@ import { nutrition } from 'data-platform'
 import { App, type AppPorts } from './App.tsx'
 import { dayOf, previousDay } from './day.ts'
 import { fakeFoods } from './foods/fake-foods.ts'
+import { fakeGoogleHealth } from './google-health/fake-google-health.ts'
 import { fakeLogStore } from './log/fake-log-store.ts'
 import { servings } from './log/servings.ts'
 import { fakeSettingsPort } from './settings/fake-settings-port.ts'
@@ -13,7 +14,7 @@ import { expectOneBackInAppBar } from './test/render-in-app-bar.tsx'
 const today = dayOf(new Date())
 
 function ports(): AppPorts {
-  return { log: fakeLogStore(), foods: fakeFoods(), targets: fakeTargetsPort(), settings: fakeSettingsPort() }
+  return { log: fakeLogStore(), foods: fakeFoods(), targets: fakeTargetsPort(), settings: fakeSettingsPort(), googleHealth: fakeGoogleHealth() }
 }
 
 beforeEach(() => {

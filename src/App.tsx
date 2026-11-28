@@ -7,6 +7,8 @@ import { dayLabel, type Day } from './day.ts'
 import { DayScreen } from './day-screen/DayScreen.tsx'
 import { FoodsScreen } from './foods-screen/FoodsScreen.tsx'
 import type { Foods } from './foods/foods.ts'
+import type { GoogleHealth } from './google-health/google-health.ts'
+import { useGoogleHealthPush } from './google-health/use-google-health-push.ts'
 import { LogScreen } from './log-screen/LogScreen.tsx'
 import { LogEntryScreen } from './log/LogEntryScreen.tsx'
 import type { LogStore } from './log/log-store.ts'
@@ -24,10 +26,12 @@ export interface AppPorts {
   foods: Foods
   targets: TargetsPort
   settings: SettingsPort
+  googleHealth: GoogleHealth
 }
 
 /** The signed-in app: the Member's Day as home, with the screens reached from it. */
-export function App({ log, foods, targets, settings }: AppPorts) {
+export function App({ log: store, foods, targets, settings, googleHealth }: AppPorts) {
+  const log = useGoogleHealthPush(store, settings, googleHealth)
   const { now, today } = useNow()
   const { route, go, back, backToAny, replace } = useRoute(today)
   const home: Route = { name: 'day', day: today }
