@@ -20,9 +20,11 @@ export type SyncResult =
       readonly error: GoogleHealthError
     }
 
-async function remove({ entry }: UnsyncedEntry, googleHealth: GoogleHealth): Promise<void> {
+/** Removes the entry's data point and records the removal, so a later failure never leaves a stale id. */
+async function remove({ entry }: UnsyncedEntry, logStore: LogStore, googleHealth: GoogleHealth): Promise<void> {
   if (entry.googleHealthId === undefined) throw new Error(`Log Entry ${entry.id} has no data point to remove`)
   await googleHealth.remove([dataPointName(entry.googleHealthId)])
+  await logStore.recordRemoved(entry.id)
 }
 
 async function push(item: UnsyncedEntry, logStore: LogStore, googleHealth: GoogleHealth): Promise<void> {
@@ -31,11 +33,12 @@ async function push(item: UnsyncedEntry, logStore: LogStore, googleHealth: Googl
     case 'create':
       break
     case 'replace':
-      await remove(item, googleHealth)
+      // Recording the removal keeps a failed create from leaving a stale id behind, so the retry is
+      // a plain create rather than a second delete of a data point that is already gone.
+      await remove(item, logStore, googleHealth)
       break
     case 'remove':
-      await remove(item, googleHealth)
-      await logStore.recordRemoved(entry.id)
+      await remove(item, logStore, googleHealth)
       return
   }
   const name = await googleHealth.create(entry)
