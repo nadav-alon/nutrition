@@ -31,7 +31,10 @@ async function push(item: UnsyncedEntry, logStore: LogStore, googleHealth: Googl
     case 'create':
       break
     case 'replace':
+      // Recording the removal keeps a failed create from leaving a stale id behind, so the retry is
+      // a plain create rather than a second delete of a data point that is already gone.
       await remove(item, googleHealth)
+      await logStore.recordRemoved(entry.id)
       break
     case 'remove':
       await remove(item, googleHealth)

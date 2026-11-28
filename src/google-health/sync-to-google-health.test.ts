@@ -28,6 +28,37 @@ describe('syncToGoogleHealth', () => {
     expect(await logStore.unsynced()).toEqual([])
   })
 
+  it('retries a replace whose create failed without removing the old data point again', async () => {
+    const logStore = fakeLogStore()
+    const health = fakeGoogleHealth({ connected: true })
+    const id = await logStore.create(schnitzel)
+    await syncToGoogleHealth(logStore, health)
+    await logStore.update(id, { mealType: 'dinner' })
+    const error = new HealthRequestError(503, 'Unavailable')
+    const removed: string[] = []
+    // Like Google Health, rejects a name that is already gone.
+    const strict = {
+      ...health,
+      remove: async (names: Parameters<typeof health.remove>[0]) => {
+        for (const name of names) {
+          if (removed.includes(name)) throw new HealthRequestError(404, 'Not found')
+          removed.push(name)
+        }
+        await health.remove(names)
+      },
+    }
+    const failingCreate = { ...strict, create: async () => Promise.reject(error) }
+    expect(await syncToGoogleHealth(logStore, failingCreate)).toEqual({
+      status: 'failed',
+      pushed: 0,
+      queued: 1,
+      error,
+    })
+    expect(await syncToGoogleHealth(logStore, strict)).toEqual({ status: 'synced', pushed: 1, queued: 0 })
+    expect(health.created.map((point) => point.entry.mealType)).toEqual(['dinner'])
+    expect(await logStore.unsynced()).toEqual([])
+  })
+
   it('removes the data point of a deleted entry', async () => {
     const logStore = fakeLogStore()
     const health = fakeGoogleHealth({ connected: true })
