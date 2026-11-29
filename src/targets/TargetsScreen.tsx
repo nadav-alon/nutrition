@@ -9,21 +9,17 @@ import { StatusScreen } from '../StatusScreen.tsx'
 import { MACROS, type MacroKey } from '../macros.ts'
 import { TextField } from 'household-ui/ui/TextField.tsx'
 
-type FieldKey = MacroKey
-
-const FIELDS = MACROS
-
-type Draft = Record<FieldKey, string>
-type Errors = Partial<Record<FieldKey, string>>
+type Draft = Record<MacroKey, string>
+type Errors = Partial<Record<MacroKey, string>>
 /** Fields whose input holds text the number field could not parse, which it reports as empty. */
-type BadInput = Partial<Record<FieldKey, true>>
+type BadInput = Partial<Record<MacroKey, true>>
 
 const notANumber = 'Enter a number, or leave it empty for no Target.'
 
 /** The message for each field holding something other than empty or a number above zero. */
 function validate(draft: Draft, badInput: BadInput): Errors {
   const errors: Errors = {}
-  for (const { key } of FIELDS) {
+  for (const { key } of MACROS) {
     if (badInput[key] === true) {
       errors[key] = notANumber
       continue
@@ -40,9 +36,9 @@ function validate(draft: Draft, badInput: BadInput): Errors {
 /** The Targets a validated draft stands for: an empty field is left out, so it is unset. */
 function toTargets(draft: Draft): Targets {
   const targets: Targets = {}
-  for (const { key, fromNumber } of FIELDS) {
+  for (const { key, fromNumber } of MACROS) {
     const text = draft[key].trim()
-    if (text !== '') (targets as Record<FieldKey, unknown>)[key] = fromNumber(Number(text))
+    if (text !== '') (targets as Record<MacroKey, unknown>)[key] = fromNumber(Number(text))
   }
   return targets
 }
@@ -71,8 +67,8 @@ export function TargetsScreen({ targets: port, settings, onLeave }: TargetsScree
   const [saving, setSaving] = useState(false)
   const [portError, setPortError] = useState<string | null>(null)
 
-  const hasBadInput = FIELDS.some(({ key }) => badInput[key] === true)
-  const dirty = hasBadInput || (draft !== null && saved !== null && FIELDS.some(({ key }) => draft[key] !== saved[key]))
+  const hasBadInput = MACROS.some(({ key }) => badInput[key] === true)
+  const dirty = hasBadInput || (draft !== null && saved !== null && MACROS.some(({ key }) => draft[key] !== saved[key]))
   const dirtyRef = useRef(dirty)
   dirtyRef.current = dirty
 
@@ -82,7 +78,7 @@ export function TargetsScreen({ targets: port, settings, onLeave }: TargetsScree
         setPortError(null)
         // Unsaved edits win over a change made elsewhere; a form with none follows the port.
         if (dirtyRef.current) return
-        const loaded = Object.fromEntries(FIELDS.map(({ key }) => [key, targets?.[key] === undefined ? '' : String(targets[key])])) as Draft
+        const loaded = Object.fromEntries(MACROS.map(({ key }) => [key, targets?.[key] === undefined ? '' : String(targets[key])])) as Draft
         setDraft(loaded)
         setSaved(loaded)
       },
@@ -136,7 +132,7 @@ export function TargetsScreen({ targets: port, settings, onLeave }: TargetsScree
     <main class="screen targets">
       <BackArrow onClick={handleBack} />
       <form class="stack" noValidate onSubmit={handleSubmit}>
-        {FIELDS.map(({ key, fieldLabel }) => (
+        {MACROS.map(({ key, fieldLabel }) => (
           <TextField
             key={key}
             label={fieldLabel}
