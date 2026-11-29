@@ -27,7 +27,7 @@ export interface LogStepProps {
 }
 
 /** Logs `picked` with the confirm values, its Nutrition scaled from one Serving to the servings eaten. */
-export function logPicked(log: LogStore, picked: Picked, values: ConfirmValues): Promise<unknown> {
+export function logPicked(log: LogStore, picked: Picked, values: ConfirmValues): Promise<nutrition.LogEntryId> {
   return log.create({
     name: picked.name,
     source: picked.source,

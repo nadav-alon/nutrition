@@ -1,9 +1,10 @@
 import type { nutrition } from 'data-platform'
 import { useEffect, useState } from 'preact/hooks'
 import { Button } from 'household-ui/ui/Button.tsx'
+import { showSnackbar } from 'household-ui/ui/Snackbar.tsx'
 import { ListRow } from 'household-ui/ui/ListRow.tsx'
 import { TextField } from 'household-ui/ui/TextField.tsx'
-import type { Day } from '../day.ts'
+import { defaultEatenTime, type Day } from '../day.ts'
 import type { EstimateLink } from '../estimate-link.ts'
 import type { Foods, SavedFood } from '../foods/foods.ts'
 import { BackArrow } from '../BackArrow.tsx'
@@ -13,7 +14,10 @@ import { supportingLine } from '../foods/supporting-line.ts'
 import { errorMessage } from '../error-message.ts'
 import type { LogEntry, LogStore } from '../log/log-store.ts'
 import { recents, type Recent } from '../log/recents.ts'
+import { servings } from '../log/servings.ts'
+import { guessMealType } from '../meal-type.ts'
 import { ConfirmStep, type Picked } from './ConfirmStep.tsx'
+import { logPicked } from './log-picked.ts'
 import { QuickEntryForm } from './QuickEntryForm.tsx'
 import { useStepHistory } from './use-step-history.ts'
 
@@ -107,6 +111,20 @@ export function LogScreen({ log, foods, day, now, onDone, estimate }: LogScreenP
   const foodsById = new Map(savedFoods.map((food) => [food.id, food]))
   const offered = recents(recentEntries, foodsById).flatMap((recent) => recentRow(recent, foodsById) ?? [])
 
+  /** Logs one Serving of a Recent at the Day's default eaten time, stays on this screen, and offers Undo. */
+  const logNow = async (row: RecentRow) => {
+    setLoadError(null)
+    const eatenAt = defaultEatenTime(day, now)
+    try {
+      const id = await logPicked(log, row.picked, { servings: servings(1), mealType: guessMealType(eatenAt), eatenAt })
+      showSnackbar({
+        text: `Logged ${row.name}`,
+        action: { label: 'Undo', onAction: () => void log.softDelete(id).catch((err: unknown) => setLoadError(errorMessage(err, 'Could not undo.'))) },
+      })
+    } catch (err) {
+      setLoadError(errorMessage(err, 'Could not save.'))
+    }
+  }
   const pickFood = (food: SavedFood) => enter({ kind: 'confirm', picked: pickedFood(food) })
   const backToChoosing = stepHistory.back
   const saved = stepHistory.finish
@@ -163,7 +181,14 @@ export function LogScreen({ log, foods, day, now, onDone, estimate }: LogScreenP
                     headline={row.name}
                     supporting={supportingLine(row)}
                     onActivate={() => enter({ kind: 'confirm', picked: row.picked })}
-                    trailing={estimatedMark(row.estimated)}
+                    trailing={
+                      <>
+                        {estimatedMark(row.estimated)}
+                        <Button variant="tonal" onClick={() => void logNow(row)}>
+                          Log now
+                        </Button>
+                      </>
+                    }
                   />
                 ))}
               </ul>

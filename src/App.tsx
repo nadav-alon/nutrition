@@ -1,5 +1,6 @@
 import { TopAppBar, TopAppBarActions } from 'household-ui/shell/TopAppBar.tsx'
 import { Button } from 'household-ui/ui/Button.tsx'
+import { SnackbarHost } from 'household-ui/ui/Snackbar.tsx'
 import type { nutrition } from 'data-platform'
 import { StatusScreen } from './StatusScreen.tsx'
 import { AccountAction } from './gate/account.tsx'
@@ -96,6 +97,7 @@ export function App({ log: store, foods, targets, settings, googleHealth }: AppP
         />
       )}
       {route.name === 'targets' && <TargetsScreen targets={targets} settings={settings} onLeave={leaveToDay} />}
+      <SnackbarHost />
     </TopAppBar>
   )
 }
