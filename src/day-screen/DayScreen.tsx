@@ -194,9 +194,13 @@ export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenE
             nutrition.MEAL_TYPES.map((mealType) => {
               const group = entries.filter((entry) => entry.mealType === mealType)
               if (group.length === 0) return null
+              const subtotal = (key: MacroKey) => group.reduce((sum, entry) => sum + entry.nutrition[key], 0)
               return (
                 <section key={mealType} role="group" aria-labelledby={`meal-${mealType}`}>
-                  <h3 id={`meal-${mealType}`}>{MEAL_TYPE_LABELS[mealType]}</h3>
+                  <div class="meal-heading">
+                    <h3 id={`meal-${mealType}`}>{MEAL_TYPE_LABELS[mealType]}</h3>
+                    <span class="meal-subtotal">{`${roundForDisplay(subtotal('kcal'))} kcal · ${roundForDisplay(subtotal('proteinG'))} g protein`}</span>
+                  </div>
                   <ul class="entry-list">
                     {group.map((entry) => (
                       <ListRow
