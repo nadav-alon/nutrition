@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks'
+import { useRef, useState } from 'preact/hooks'
 import type { JSX } from 'preact'
 import { nutrition } from 'data-platform'
 import { Button } from 'household-ui/ui/Button.tsx'
@@ -27,6 +27,9 @@ export function LogEntryScreen({ store, entry, onDone }: LogEntryScreenProps) {
   const [mealType, setMealType] = useState(entry.mealType)
   const [eatenText, setEatenText] = useState<string>(initialEatenText)
   const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  // Set synchronously, so a second submit in the same tick sees it before `busy` has rendered.
+  const inFlight = useRef(false)
 
   const parsedServings = Number(servingsText)
   const parsedEatenAt = fromLocalInput(eatenText)
@@ -44,22 +47,30 @@ export function LogEntryScreen({ store, entry, onDone }: LogEntryScreenProps) {
 
   async function handleSubmit(event: JSX.TargetedEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!canSave) return
+    if (!canSave || inFlight.current) return
+    inFlight.current = true
+    setBusy(true)
     try {
       await store.update(entry.id, edit)
       onDone()
     } catch (err) {
       setError(errorMessage(err, 'Could not save.'))
+      inFlight.current = false
+      setBusy(false)
     }
   }
 
   async function handleDelete() {
-    if (!confirm(`Delete "${entry.name}"?`)) return
+    if (inFlight.current || !confirm(`Delete "${entry.name}"?`)) return
+    inFlight.current = true
+    setBusy(true)
     try {
       await store.softDelete(entry.id)
       onDone()
     } catch (err) {
       setError(errorMessage(err, 'Could not delete.'))
+      inFlight.current = false
+      setBusy(false)
     }
   }
 
@@ -107,11 +118,11 @@ export function LogEntryScreen({ store, entry, onDone }: LogEntryScreenProps) {
           onInput={(event) => setEatenText(event.currentTarget.value)}
         />
         {error !== null && <p role="alert">{error}</p>}
-        <Button type="submit" variant="filled" disabled={!canSave}>
+        <Button type="submit" variant="filled" disabled={!canSave || busy}>
           Save
         </Button>
       </form>
-      <Button variant="text" destructive onClick={handleDelete}>
+      <Button variant="text" destructive disabled={busy} onClick={handleDelete}>
         Delete
       </Button>
     </main>
