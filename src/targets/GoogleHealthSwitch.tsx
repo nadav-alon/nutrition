@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'preact/hooks'
+import { Switch } from 'household-ui/ui/Switch.tsx'
 import type { SettingsPort } from '../settings/settings-port.ts'
 
 /**
@@ -33,20 +34,16 @@ export function GoogleHealthSwitch({ settings }: { settings: SettingsPort }) {
     <div class="stack">
       {pushOn !== null && (
         <>
-          <label>
-            <input
-              type="checkbox"
-              role="switch"
-              checked={pushOn}
-              aria-describedby={noteId}
-              onChange={(event) => {
-                // The checkbox follows the port, not the click, so a failed write leaves it as it was.
-                event.currentTarget.checked = pushOn
-                void handleToggle(!pushOn)
-              }}
-            />{' '}
-            Push to Google Health
-          </label>
+          <Switch
+            label="Push to Google Health"
+            checked={pushOn}
+            aria-describedby={noteId}
+            onChange={(event) => {
+              // The switch follows the port, not the click, so a failed write leaves it as it was.
+              event.currentTarget.checked = pushOn
+              void handleToggle(!pushOn)
+            }}
+          />
           <p id={noteId}>Pushing needs a Google account linked in the Google Health app.</p>
         </>
       )}
