@@ -18,7 +18,7 @@ export interface SignedInMember {
 export const MemberContext = createContext<SignedInMember | null>(null)
 
 /**
- * The top app bar's account action: opens the signed-in account's email and a Sign out action.
+ * The top app bar's account action: opens a dialog with the signed-in Member's email, a Close action and a Sign out action.
  * Renders nothing outside an AuthGate, where nobody is signed in.
  */
 export function AccountAction() {
@@ -34,18 +34,17 @@ export function AccountAction() {
           <Button variant="text" onClick={() => setOpen(false)}>
             Close
           </Button>
-          <Button variant="text" onClick={member.signOut}>
-            Sign out
-          </Button>
+          <SignOutButton variant="text" onClick={member.signOut} />
         </DialogActions>
       </Dialog>
     </TopAppBarActions>
   )
 }
 
-export function SignOutButton({ onClick }: { onClick: () => void }) {
+/** Sign out as a household-ui Button: tonal on the gate screens, where it is the way out, text in the Account dialog's actions. */
+export function SignOutButton({ onClick, variant = 'tonal' }: { onClick: () => void; variant?: 'tonal' | 'text' }) {
   return (
-    <Button variant="tonal" onClick={onClick}>
+    <Button variant={variant} onClick={onClick}>
       Sign out
     </Button>
   )
