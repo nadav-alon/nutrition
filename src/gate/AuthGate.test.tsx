@@ -27,6 +27,8 @@ vi.mock('data-platform/client', () => ({
 import { TopAppBar } from 'household-ui/shell/TopAppBar.tsx'
 import { AccountAction } from './account.tsx'
 import { AuthGate } from './AuthGate.tsx'
+import { APP_NAME } from '../app-name.ts'
+import { cssRule } from '../test/css-rule.ts'
 
 const client = { app: {}, db: {} } as FirebaseClient
 const user = { uid: 'u1', email: 'a@example.com' }
@@ -53,6 +55,25 @@ describe('AuthGate', () => {
     mocks.listener!(null)
     await screen.findByRole('button', { name: /sign in with google/i })
     expect(screen.getByText(/log what you eat/i)).toBeInTheDocument()
+  })
+
+  it('leads the signed-out screen with the app name in headline-medium, above a body-large sentence', async () => {
+    renderGate()
+    mocks.listener!(null)
+    await screen.findByRole('button', { name: /sign in with google/i })
+    const heading = screen.getByText(APP_NAME)
+    const sentence = screen.getByText(/log what you eat/i)
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+    expect(heading.compareDocumentPosition(sentence) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(cssRule('main.screen.sign-in .sign-in__name')).toContain('var(--md-sys-typescale-headline-medium-size)')
+    const sentenceRule = cssRule('main.screen.sign-in p')
+    expect(sentenceRule).toContain('color: var(--md-sys-color-on-surface-variant)')
+    expect(sentenceRule).toContain('var(--md-sys-typescale-body-large-size)')
+  })
+
+  it('leaves the sign-in button height to the kit', () => {
+    // The kit's .ui-button::after supplies the 48px touch target (max(100%, 3rem)), so no local override is needed.
+    expect(() => cssRule('main.screen.sign-in .ui-button')).toThrow(/No rule for/)
   })
 
   it('signs in from a household-ui filled Button', async () => {
