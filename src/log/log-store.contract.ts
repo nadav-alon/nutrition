@@ -42,6 +42,21 @@ export function watchDay(store: LogStore, start = DAY_START, end = DAY_END) {
   }
 }
 
+/** The live entry `id` as a Day watch reads it: what a caller holds when it edits. */
+export async function entryOf(store: LogStore, id: nutrition.LogEntryId): Promise<LogEntry> {
+  const day = watchDay(store)
+  try {
+    let found: LogEntry | undefined
+    await vi.waitFor(() => {
+      found = day.latest()?.find((entry) => entry.id === id)
+      expect(found).toBeDefined()
+    })
+    return found!
+  } finally {
+    day.unsubscribe()
+  }
+}
+
 /**
  * The behaviour every `LogStore` adapter has. `makeStore` gives a store with no entries, acting
  * as one Member.
@@ -155,13 +170,13 @@ export function logStoreContract(name: string, makeStore: () => Promise<LogStore
       it('changes the Meal Type and eaten time, leaving the rest as it was', async () => {
         const id = await store.create(schnitzel)
         const eatenAt = new Date('2026-03-10T19:15:00Z')
-        await store.update(id, { mealType: 'dinner', eatenAt })
+        await store.update(await entryOf(store, id), { mealType: 'dinner', eatenAt })
         expect(await entryNamed('Schnitzel plate')).toEqual({ ...schnitzel, id, mealType: 'dinner', eatenAt })
       })
 
       it('rescales the totals from the entry itself when servings change', async () => {
         const id = await store.create(schnitzel)
-        await store.update(id, { servings: servings(3) })
+        await store.update(await entryOf(store, id), { servings: servings(3) })
         const entry = await entryNamed('Schnitzel plate')
         expect(entry.servings).toBe(3)
         expect(entry.nutrition).toEqual({ kcal: 1300, proteinG: 60, carbsG: 140, fatG: 50 })
@@ -169,30 +184,46 @@ export function logStoreContract(name: string, makeStore: () => Promise<LogStore
 
       it('rescales from the last snapshot, not the original Food', async () => {
         const id = await store.create(schnitzel)
-        await store.update(id, { servings: servings(3) })
-        await store.update(id, { servings: servings(0.75) })
+        await store.update(await entryOf(store, id), { servings: servings(3) })
+        await store.update(await entryOf(store, id), { servings: servings(0.75) })
         const entry = await entryNamed('Schnitzel plate')
         expect(entry.nutrition).toEqual({ kcal: 325, proteinG: 15, carbsG: 35, fatG: 12.5 })
       })
 
       it('keeps the totals when only the Meal Type changes', async () => {
         const id = await store.create(schnitzel)
-        await store.update(id, { mealType: 'snack' })
+        await store.update(await entryOf(store, id), { mealType: 'snack' })
         expect((await entryNamed('Schnitzel plate')).nutrition).toEqual(schnitzel.nutrition)
       })
 
       it('rejects servings that are not positive', async () => {
         const id = await store.create(schnitzel)
-        await expect(store.update(id, { servings: 0 as number as Servings })).rejects.toThrow()
-        await expect(store.update(id, { servings: -1 as number as Servings })).rejects.toThrow()
+        await expect(store.update(await entryOf(store, id), { servings: 0 as number as Servings })).rejects.toThrow()
+        await expect(store.update(await entryOf(store, id), { servings: -1 as number as Servings })).rejects.toThrow()
         expect((await entryNamed('Schnitzel plate')).servings).toBe(1.5)
       })
+    })
 
-      it('rejects an entry that is deleted or does not exist', async () => {
+    describe('updating an entry the store no longer holds live', () => {
+      it('leaves a soft-deleted entry off the Day', async () => {
         const id = await store.create(schnitzel)
+        const held = await entryOf(store, id)
         await store.softDelete(id)
-        await expect(store.update(id, { servings: servings(2) })).rejects.toThrow()
-        await expect(store.update(nutrition.logEntryId('missing'), { servings: servings(2) })).rejects.toThrow()
+        await store.update(held, { mealType: 'snack' })
+        const day = watchDay(store)
+        await day.names([])
+        day.unsubscribe()
+        expect(await store.recent(10)).toEqual([])
+      })
+
+      it('creates nothing for an id the store never held', async () => {
+        const id = await store.create(schnitzel)
+        const held = await entryOf(store, id)
+        await store.update({ ...held, id: nutrition.logEntryId('never-held') }, { mealType: 'snack' })
+        const day = watchDay(store)
+        await day.names(['Schnitzel plate'])
+        day.unsubscribe()
+        expect(await store.recent(10)).toEqual([held])
       })
     })
 
@@ -234,7 +265,7 @@ export function logStoreContract(name: string, makeStore: () => Promise<LogStore
       it('queues a pushed entry for replacement once it is updated, and clears that when pushed again', async () => {
         const id = await store.create(schnitzel)
         await store.recordPushed(id, pushed)
-        await store.update(id, { mealType: 'dinner' })
+        await store.update(await entryOf(store, id), { mealType: 'dinner' })
         const queued = await store.unsynced()
         expect(queued.map(({ work }) => work)).toEqual(['replace'])
         expect(queued[0]?.entry).toEqual({ ...schnitzel, id, mealType: 'dinner', googleHealthId: pushed, googleHealthStale: true })
@@ -249,7 +280,7 @@ export function logStoreContract(name: string, makeStore: () => Promise<LogStore
 
       it('leaves an entry never pushed as create when it is updated', async () => {
         const id = await store.create(schnitzel)
-        await store.update(id, { mealType: 'dinner' })
+        await store.update(await entryOf(store, id), { mealType: 'dinner' })
         const queued = await store.unsynced()
         expect(queued.map(({ work }) => work)).toEqual(['create'])
         expect(queued[0]?.entry.googleHealthStale).toBeUndefined()
@@ -267,7 +298,7 @@ export function logStoreContract(name: string, makeStore: () => Promise<LogStore
         const id = await store.create(schnitzel)
         await store.create(quickToast)
         await store.recordPushed(id, pushed)
-        await store.update(id, { mealType: 'dinner' })
+        await store.update(await entryOf(store, id), { mealType: 'dinner' })
         await store.softDelete(id)
         const queued = (await store.unsynced()).filter(({ work }) => work === 'remove')
         expect(queued.map(({ entry }) => entry.id)).toEqual([id])
@@ -314,7 +345,7 @@ export function logStoreContract(name: string, makeStore: () => Promise<LogStore
       it('clears the id and the stale flag on a live entry, which is then queued as create', async () => {
         const id = await store.create(schnitzel)
         await store.recordPushed(id, pushed)
-        await store.update(id, { mealType: 'dinner' })
+        await store.update(await entryOf(store, id), { mealType: 'dinner' })
         await store.recordRemoved(id)
         const queued = await store.unsynced()
         expect(queued).toEqual([{ work: 'create', entry: { ...schnitzel, id, mealType: 'dinner' } }])

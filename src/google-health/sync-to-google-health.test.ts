@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fakeLogStore } from '../log/fake-log-store.ts'
-import { schnitzel } from '../log/log-store.contract.ts'
+import { entryOf, schnitzel } from '../log/log-store.contract.ts'
 import { fakeGoogleHealth } from './fake-google-health.ts'
 import { HealthRequestError } from './google-health.ts'
 import type { DataPointName } from './google-health.ts'
@@ -23,7 +23,7 @@ describe('syncToGoogleHealth', () => {
     const health = fakeGoogleHealth({ connected: true })
     const id = await logStore.create(schnitzel)
     await syncToGoogleHealth(logStore, health)
-    await logStore.update(id, { mealType: 'dinner' })
+    await logStore.update(await entryOf(logStore, id), { mealType: 'dinner' })
     expect(await syncToGoogleHealth(logStore, health)).toEqual({ status: 'synced', pushed: 1, queued: 0 })
     expect(health.created.map((point) => point.entry.mealType)).toEqual(['dinner'])
     expect(await logStore.unsynced()).toEqual([])
@@ -34,7 +34,7 @@ describe('syncToGoogleHealth', () => {
     const health = fakeGoogleHealth({ connected: true })
     const id = await logStore.create(schnitzel)
     await syncToGoogleHealth(logStore, health)
-    await logStore.update(id, { mealType: 'dinner' })
+    await logStore.update(await entryOf(logStore, id), { mealType: 'dinner' })
     const error = new HealthRequestError(503, 'Unavailable')
     const removed: DataPointName[] = []
     // Like Google Health, rejects a name that is already gone.

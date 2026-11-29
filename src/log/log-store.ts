@@ -1,5 +1,5 @@
 import type { nutrition } from 'data-platform'
-import type { Servings } from './servings.ts'
+import { servings, type Servings } from './servings.ts'
 
 /** A Log Entry as the app reads it. `nutrition` is the totals for all `servings`, a snapshot taken when it was logged. */
 export interface LogEntry {
@@ -57,11 +57,12 @@ export interface LogStore {
   recent(limit: number): Promise<readonly LogEntry[]>
   create(entry: NewLogEntry): Promise<nutrition.LogEntryId>
   /**
-   * Changes servings, Meal Type and eaten time, and nothing else. Changing servings rescales the
-   * Nutrition totals from the entry's own snapshot, never from the Food. Rejects for an entry that
-   * does not exist or is deleted.
+   * Changes servings, Meal Type and eaten time of `entry`, the Log Entry as the caller last read it,
+   * and nothing else. Changing servings rescales the Nutrition totals from that snapshot, never from
+   * the Food. Resolves once the write is in the local cache, without waiting on the server; it does
+   * not check that the entry still exists or is live.
    */
-  update(id: nutrition.LogEntryId, edit: LogEntryEdit): Promise<void>
+  update(entry: LogEntry, edit: LogEntryEdit): Promise<void>
   /**
    * Soft deletes an entry; no read returns it again except `unsynced()`, while it awaits removal from
    * Google Health. Deleting one already deleted is a no-op.
@@ -82,4 +83,10 @@ export interface LogStore {
    * `googleHealthStale`. Works on a soft-deleted entry; rejects for one that does not exist.
    */
   recordRemoved(id: nutrition.LogEntryId): Promise<void>
+}
+
+/** Throws unless `entry` is fit to be logged: positive servings and a name. Both adapters refuse the same entries. */
+export function assertNewLogEntry(entry: NewLogEntry): void {
+  servings(entry.servings)
+  if (entry.name === '') throw new Error('A Log Entry needs a name')
 }

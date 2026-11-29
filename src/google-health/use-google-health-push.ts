@@ -27,8 +27,8 @@ function savingThen(log: LogStore, afterSave: () => void): LogStore {
       afterSave()
       return id
     },
-    async update(id, edit) {
-      await log.update(id, edit)
+    async update(entry, edit) {
+      await log.update(entry, edit)
       afterSave()
     },
     async softDelete(id) {

@@ -61,7 +61,7 @@ export function LogEntryScreen({ store, entry, onDone }: LogEntryScreenProps) {
   async function handleSubmit(event: JSX.TargetedEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!canSave || inFlight.current) return
-    await runExclusive(() => store.update(entry.id, edit), 'Could not save.')
+    await runExclusive(() => store.update(entry, edit), 'Could not save.')
   }
 
   async function handleDelete() {

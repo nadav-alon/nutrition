@@ -1,6 +1,5 @@
 import {
   Timestamp,
-  addDoc,
   collection,
   deleteField,
   doc,
@@ -9,23 +8,22 @@ import {
   onSnapshot,
   orderBy,
   query,
-  runTransaction,
+  updateDoc,
   serverTimestamp,
+  setDoc,
   startAfter,
   where,
   type DocumentData,
-  type DocumentReference,
   type DocumentSnapshot,
   type Firestore,
   type QueryDocumentSnapshot,
-  type Transaction,
 } from 'firebase/firestore'
 import type { core } from 'data-platform'
 import { nutrition } from 'data-platform'
 import { applyEdit } from './apply-edit.ts'
 import { servings } from './servings.ts'
 import { unsyncedEntry } from './unsynced-entry.ts'
-import type { LogEntry, LogStore, NewLogEntry } from './log-store.ts'
+import { assertNewLogEntry, type LogEntry, type LogStore, type NewLogEntry } from './log-store.ts'
 
 /** The Firestore adapter for `LogStore`: `nutritionLogs/{uid}/entries`, one document per Log Entry. */
 export function firestoreLogStore(db: Firestore, uid: core.Uid): LogStore {
@@ -68,45 +66,32 @@ export function firestoreLogStore(db: Firestore, uid: core.Uid): LogStore {
       return live.slice(0, count)
     },
     async create(entry: NewLogEntry) {
-      const created = await addDoc(entries, toDocument(entry))
-      return nutrition.logEntryId(created.id)
+      assertNewLogEntry(entry)
+      const ref = doc(entries)
+      settleInBackground(setDoc(ref, toDocument(entry)))
+      return nutrition.logEntryId(ref.id)
     },
-    async update(id, edit) {
-      const ref = doc(entries, id)
-      await runTransaction(db, async (transaction) => {
-        const snapshot = await getLive(transaction, ref)
-        if (!snapshot) throw new Error(`No live Log Entry ${id}`)
-        const current = toLogEntry(snapshot)
-        const edited = applyEdit(current, edit)
-        transaction.update(ref, {
+    async update(entry, edit) {
+      const edited = applyEdit(entry, edit)
+      settleInBackground(
+        updateDoc(doc(entries, entry.id), {
           servings: edited.servings,
           mealType: edited.mealType,
           eatenAt: Timestamp.fromDate(edited.eatenAt),
           nutrition: edited.nutrition,
           ...(edited.googleHealthStale && { googleHealthStale: true }),
-        })
-      })
+        }),
+      )
     },
     async softDelete(id) {
-      const ref = doc(entries, id)
-      await runTransaction(db, async (transaction) => {
-        if (!(await getLive(transaction, ref))) return
-        transaction.update(ref, { deletedAt: serverTimestamp() })
-      })
+      settleInBackground(updateDoc(doc(entries, id), { deletedAt: serverTimestamp() }))
     },
     async recordPushed(id, googleHealthId) {
-      const ref = doc(entries, id)
-      await runTransaction(db, async (transaction) => {
-        if (!(await transaction.get(ref)).exists()) throw new Error(`No Log Entry ${id}`)
-        transaction.update(ref, { googleHealthId, googleHealthStale: deleteField() })
-      })
+      // Queued behind any write still pending for the entry, so it lands after a create that has not reached the server.
+      await updateDoc(doc(entries, id), { googleHealthId, googleHealthStale: deleteField() })
     },
     async recordRemoved(id) {
-      const ref = doc(entries, id)
-      await runTransaction(db, async (transaction) => {
-        if (!(await transaction.get(ref)).exists()) throw new Error(`No Log Entry ${id}`)
-        transaction.update(ref, { googleHealthId: deleteField(), googleHealthStale: deleteField() })
-      })
+      await updateDoc(doc(entries, id), { googleHealthId: deleteField(), googleHealthStale: deleteField() })
     },
     async unsynced() {
       // Firestore cannot query for an absent field, so every entry is read and the outstanding ones kept.
@@ -116,10 +101,12 @@ export function firestoreLogStore(db: Firestore, uid: core.Uid): LogStore {
   }
 }
 
-/** The entry's snapshot inside `transaction`, or `undefined` when it does not exist or is deleted. */
-async function getLive(transaction: Transaction, ref: DocumentReference): Promise<DocumentSnapshot | undefined> {
-  const snapshot = await transaction.get(ref)
-  return snapshot.exists() && isLive(snapshot) ? snapshot : undefined
+/**
+ * Lets a write the local cache already holds finish on the server without anyone waiting for it. A
+ * server rejection rolls the write back out of the cache, which the Day's watch then shows.
+ */
+function settleInBackground(write: Promise<void>): void {
+  write.catch((error: unknown) => console.error('A Log Entry write was refused by the server', error))
 }
 
 /** Only the `NewLogEntry` fields are written, whatever else the argument carries. */
@@ -135,8 +122,9 @@ function toDocument(entry: NewLogEntry): DocumentData {
   }
 }
 
+/** A write still waiting on the server holds its server timestamps as estimates, so a local read parses like a confirmed one. */
 function toLogEntry(snapshot: DocumentSnapshot): LogEntry {
-  const data = nutrition.logEntrySchema.parse(snapshot.data())
+  const data = nutrition.logEntrySchema.parse(snapshot.data({ serverTimestamps: 'estimate' }))
   const { eatenAt } = data
   return {
     id: nutrition.logEntryId(snapshot.id),
