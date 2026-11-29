@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/preact'
+import { nutrition } from 'data-platform'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fakeLogStore } from './fake-log-store.ts'
 import { expectOneBackInAppBar, renderInAppBar } from '../test/render-in-app-bar.tsx'
@@ -78,6 +79,68 @@ describe('LogEntryScreen', () => {
     fireEvent.input(screen.getByLabelText('Servings'), { target: { value: '0' } })
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
     expect(screen.getByRole('alert')).toHaveTextContent(/positive/i)
+  })
+})
+
+describe('LogEntryScreen totals', () => {
+  it('rounds the four totals for display', async () => {
+    await setup({ ...schnitzel, nutrition: { kcal: nutrition.kcal(650.04), proteinG: nutrition.grams(30.26), carbsG: nutrition.grams(70.0000001), fatG: nutrition.grams(25.5) } })
+    const totals = [...document.querySelectorAll('dd')].map((dd) => dd.textContent)
+    expect(totals).toEqual(['650 kcal', '30.3 g', '70 g', '25.5 g'])
+  })
+})
+
+describe('LogEntryScreen in-flight guard', () => {
+  it('sends one update for a double submit and disables Save and Delete while saving', async () => {
+    const { store, onDone } = await setup()
+    let finish: () => void = () => {}
+    const update = vi.spyOn(store, 'update').mockImplementation(() => new Promise<void>((resolve) => (finish = resolve)))
+    fireEvent.input(screen.getByLabelText('Servings'), { target: { value: '3' } })
+    const form = screen.getByRole('button', { name: 'Save' }).closest('form')!
+    fireEvent.submit(form)
+    fireEvent.submit(form)
+    expect(update).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled())
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeDisabled()
+    finish()
+    await waitFor(() => expect(onDone).toHaveBeenCalled())
+  })
+
+  it('re-enables Save and Delete after a failed save', async () => {
+    const { store } = await setup()
+    vi.spyOn(store, 'update').mockRejectedValue(new Error('boom'))
+    fireEvent.input(screen.getByLabelText('Servings'), { target: { value: '3' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument())
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeEnabled()
+  })
+
+  it('sends one softDelete for a double Delete and disables Save and Delete while deleting', async () => {
+    const { store, onDone } = await setup()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    let finish: () => void = () => {}
+    const softDelete = vi.spyOn(store, 'softDelete').mockImplementation(() => new Promise<void>((resolve) => (finish = resolve)))
+    fireEvent.input(screen.getByLabelText('Servings'), { target: { value: '3' } })
+    const del = screen.getByRole('button', { name: 'Delete' })
+    fireEvent.click(del)
+    fireEvent.click(del)
+    expect(softDelete).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Delete' })).toBeDisabled())
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    finish()
+    await waitFor(() => expect(onDone).toHaveBeenCalled())
+  })
+
+  it('re-enables Save and Delete after a failed delete', async () => {
+    const { store } = await setup()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    vi.spyOn(store, 'softDelete').mockRejectedValue(new Error('boom'))
+    fireEvent.input(screen.getByLabelText('Servings'), { target: { value: '3' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument())
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeEnabled()
   })
 })
 

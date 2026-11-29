@@ -1,10 +1,11 @@
-import { useState } from 'preact/hooks'
+import { useRef, useState } from 'preact/hooks'
 import type { JSX } from 'preact'
 import { nutrition } from 'data-platform'
 import { Button } from 'household-ui/ui/Button.tsx'
 import { Select } from 'household-ui/ui/Select.tsx'
 import { TextField } from 'household-ui/ui/TextField.tsx'
 import { BackArrow } from '../BackArrow.tsx'
+import { roundForDisplay } from '../foods/supporting-line.ts'
 import { errorMessage } from '../error-message.ts'
 import type { LogEntry, LogEntryEdit, LogStore } from './log-store.ts'
 import { fromLocalInput, toLocalInput } from './local-datetime.ts'
@@ -27,6 +28,9 @@ export function LogEntryScreen({ store, entry, onDone }: LogEntryScreenProps) {
   const [mealType, setMealType] = useState(entry.mealType)
   const [eatenText, setEatenText] = useState<string>(initialEatenText)
   const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  // Set synchronously, so a second submit in the same tick sees it before `busy` has rendered.
+  const inFlight = useRef(false)
 
   const parsedServings = Number(servingsText)
   const parsedEatenAt = fromLocalInput(eatenText)
@@ -42,25 +46,29 @@ export function LogEntryScreen({ store, entry, onDone }: LogEntryScreenProps) {
   const canSave = servingsValid && parsedEatenAt !== undefined && Object.keys(edit).length > 0
   const { confirmLeave } = useLeaveGuard(dirty)
 
-  async function handleSubmit(event: JSX.TargetedEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!canSave) return
+  /** Runs one action at a time: owns both in-flight flags, and re-opens the screen if the action fails. */
+  async function runExclusive(action: () => Promise<void>, fallbackMessage: string) {
+    inFlight.current = true
+    setBusy(true)
     try {
-      await store.update(entry.id, edit)
+      await action()
       onDone()
     } catch (err) {
-      setError(errorMessage(err, 'Could not save.'))
+      setError(errorMessage(err, fallbackMessage))
+      inFlight.current = false
+      setBusy(false)
     }
   }
 
+  async function handleSubmit(event: JSX.TargetedEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!canSave || inFlight.current) return
+    await runExclusive(() => store.update(entry.id, edit), 'Could not save.')
+  }
+
   async function handleDelete() {
-    if (!confirm(`Delete "${entry.name}"?`)) return
-    try {
-      await store.softDelete(entry.id)
-      onDone()
-    } catch (err) {
-      setError(errorMessage(err, 'Could not delete.'))
-    }
+    if (inFlight.current || !confirm(`Delete "${entry.name}"?`)) return
+    await runExclusive(() => store.softDelete(entry.id), 'Could not delete.')
   }
 
   const { kcal, proteinG, carbsG, fatG } = entry.nutrition
@@ -70,13 +78,13 @@ export function LogEntryScreen({ store, entry, onDone }: LogEntryScreenProps) {
       <h2>{entry.name}</h2>
       <dl class="totals">
         <dt>Calories</dt>
-        <dd>{kcal} kcal</dd>
+        <dd>{roundForDisplay(kcal)} kcal</dd>
         <dt>Protein</dt>
-        <dd>{proteinG} g</dd>
+        <dd>{roundForDisplay(proteinG)} g</dd>
         <dt>Carbs</dt>
-        <dd>{carbsG} g</dd>
+        <dd>{roundForDisplay(carbsG)} g</dd>
         <dt>Fat</dt>
-        <dd>{fatG} g</dd>
+        <dd>{roundForDisplay(fatG)} g</dd>
       </dl>
       <form class="stack" onSubmit={handleSubmit}>
         <TextField
@@ -107,11 +115,11 @@ export function LogEntryScreen({ store, entry, onDone }: LogEntryScreenProps) {
           onInput={(event) => setEatenText(event.currentTarget.value)}
         />
         {error !== null && <p role="alert">{error}</p>}
-        <Button type="submit" variant="filled" disabled={!canSave}>
+        <Button type="submit" variant="filled" disabled={!canSave || busy}>
           Save
         </Button>
       </form>
-      <Button variant="text" destructive onClick={handleDelete}>
+      <Button variant="text" destructive disabled={busy} onClick={handleDelete}>
         Delete
       </Button>
     </main>
