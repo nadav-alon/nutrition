@@ -245,8 +245,10 @@ describe('DayScreen without Targets', () => {
 
 describe('DayScreen targets', () => {
   const bar = (name: string) => screen.getByRole('meter', { name })
+  // Calories' visible text keeps to what was eaten: the headline carries what is left or over.
   const expectMeterReads = (name: string, figures: string) => {
-    expect(within(bar(name)).getByText(`${name} ${figures}`)).toBeInTheDocument()
+    const visible = name === 'Calories' ? figures.split(' · ')[0] : figures
+    expect(within(bar(name)).getByText(`${name} ${visible}`)).toBeInTheDocument()
     expect(bar(name)).toHaveAttribute('aria-valuetext', figures)
   }
 
@@ -334,7 +336,7 @@ describe('DayScreen robustness', () => {
     const targets = fakeTargetsPort()
     await targets.write({ kcal: kcal(0) })
     renderScreen({ targets })
-    expect(within(bar('Calories')).getByText('Calories 0 kcal eaten · 0 kcal left')).toBeInTheDocument()
+    expect(within(bar('Calories')).getByText('Calories 0 kcal eaten')).toBeInTheDocument()
     expect(bar('Calories').querySelector('progress')).toBeNull()
   })
 
@@ -532,8 +534,9 @@ describe('DayScreen summary layout', () => {
       'Carbs',
       'Fat',
     ])
-    expect(within(card as HTMLElement).getByRole('meter', { name: 'Calories' })).not.toBe(row)
-    expect(row.contains(screen.getByRole('meter', { name: 'Calories' }))).toBe(false)
+    const calories = within(card as HTMLElement).getByRole('meter', { name: 'Calories' })
+    expect(calories.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(row.contains(calories)).toBe(false)
   })
 
   it('keeps every row of the summary at least 8dp apart', () => {

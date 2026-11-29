@@ -48,28 +48,35 @@ const MACROS: readonly { key: MacroKey; label: string; unit: 'kcal' | 'g' }[] = 
   { key: 'fatG', label: 'Fat', unit: 'g' },
 ]
 
+const CALORIES = MACROS.find((macro) => macro.key === 'kcal')!
+const MACRO_ROW = MACROS.filter((macro) => macro.key !== 'kcal')
+
 /** The Member's Targets as the subscription has reported them: not yet, unreadable, or loaded (`null` when none are saved). */
 type TargetsState = { status: 'loading' } | { status: 'failed' } | { status: 'loaded'; targets: Targets | null }
+
+/** Where a total stands against its Target: eaten with none, over it, or left of it. Rounded for display. */
+function standing(rawEaten: number, target: number | undefined): { eaten: number; figure: number; state: 'eaten' | 'over' | 'left' } {
+  const eaten = roundForDisplay(rawEaten)
+  if (target === undefined) return { eaten, figure: eaten, state: 'eaten' }
+  if (eaten > target) return { eaten, figure: roundForDisplay(eaten - target), state: 'over' }
+  return { eaten, figure: roundForDisplay(target - eaten), state: 'left' }
+}
 
 interface MacroBarProps {
   macro: (typeof MACROS)[number]
   eaten: number
   target: number | undefined
+  /** The headline above already says what is left or over, so the visible text keeps to what was eaten. */
+  headlined?: boolean
 }
 
-function MacroBar({ macro: { label, unit }, eaten: rawEaten, target }: MacroBarProps) {
-  const eaten = roundForDisplay(rawEaten)
-  const over = target !== undefined && eaten > target
+function MacroBar({ macro: { label, unit }, eaten: rawEaten, target, headlined = false }: MacroBarProps) {
+  const { eaten, figure, state } = standing(rawEaten, target)
   const eatenFigure = `${eaten} ${unit} eaten`
-  const figures =
-    target === undefined
-      ? eatenFigure
-      : over
-        ? `${eatenFigure} · ${roundForDisplay(eaten - target)} ${unit} over`
-        : `${eatenFigure} · ${roundForDisplay(target - eaten)} ${unit} left`
+  const figures = state === 'eaten' ? eatenFigure : `${eatenFigure} · ${figure} ${unit} ${state}`
   return (
     <div
-      class={over ? 'macro-bar over' : 'macro-bar'}
+      class={state === 'over' ? 'macro-bar over' : 'macro-bar'}
       role="meter"
       aria-label={label}
       aria-valuemin={0}
@@ -77,7 +84,7 @@ function MacroBar({ macro: { label, unit }, eaten: rawEaten, target }: MacroBarP
       aria-valuemax={target}
       aria-valuetext={figures}
     >
-      <span>{`${label} ${figures}`}</span>
+      <span>{`${label} ${headlined ? eatenFigure : figures}`}</span>
       {target === undefined || target <= 0 ? null : (
         <progress aria-hidden="true" max={target} value={Math.min(eaten, target)} />
       )}
@@ -86,23 +93,17 @@ function MacroBar({ macro: { label, unit }, eaten: rawEaten, target }: MacroBarP
 }
 
 interface SummaryHeadlineProps {
-  eaten: number
-  target: number | undefined
+  eaten: nutrition.Kcal
+  target: nutrition.Kcal | undefined
 }
 
 /** The figure Day exists for: calories left, or over, or eaten when there is no Target. The meters carry the accessible reading. */
-function SummaryHeadline({ eaten: rawEaten, target }: SummaryHeadlineProps) {
-  const eaten = roundForDisplay(rawEaten)
-  const [figure, caption] =
-    target === undefined
-      ? [eaten, 'kcal eaten']
-      : eaten > target
-        ? [roundForDisplay(eaten - target), 'kcal over']
-        : [roundForDisplay(target - eaten), 'kcal left']
+function SummaryHeadline({ eaten, target }: SummaryHeadlineProps) {
+  const { figure, state } = standing(eaten, target)
   return (
     <p class="summary-headline" aria-hidden="true">
       <span class="summary-figure">{figure}</span>
-      <span class="summary-caption">{caption}</span>
+      <span class="summary-caption">{`kcal ${state}`}</span>
     </p>
   )
 }
@@ -130,6 +131,8 @@ export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenE
     (memberTargets === null || Object.values(memberTargets).every((value) => value === undefined))
   const entries = dayEntries.status === 'loaded' ? dayEntries.entries : null
   const total = (key: MacroKey) => sumNutrition(entries ?? [], key)
+  const kcalEaten = nutrition.kcal(total('kcal'))
+  const kcalTarget = memberTargets?.kcal
   return (
     <section class="screen day-screen" {...swipe}>
       <header class="day-nav">
@@ -206,10 +209,10 @@ export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenE
       ) : (
         <>
           <div class="day-summary">
-            <SummaryHeadline eaten={total('kcal')} target={memberTargets?.kcal} />
-            <MacroBar macro={MACROS[0]} eaten={total('kcal')} target={memberTargets?.kcal} />
+            <SummaryHeadline eaten={kcalEaten} target={kcalTarget} />
+            <MacroBar macro={CALORIES} eaten={kcalEaten} target={kcalTarget} headlined />
             <div class="macro-row">
-              {MACROS.slice(1).map((macro) => (
+              {MACRO_ROW.map((macro) => (
                 <MacroBar key={macro.key} macro={macro} eaten={total(macro.key)} target={memberTargets?.[macro.key]} />
               ))}
             </div>
