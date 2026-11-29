@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks'
 import type { JSX } from 'preact'
 import { nutrition } from 'data-platform'
 import { Button } from 'household-ui/ui/Button.tsx'
+import { Checkbox } from 'household-ui/ui/Checkbox.tsx'
 import { TextField } from 'household-ui/ui/TextField.tsx'
 import { BackArrow } from '../BackArrow.tsx'
 import { errorMessage } from '../error-message.ts'
@@ -148,9 +149,7 @@ export function FoodForm({ foods, food, onDone }: FoodFormProps) {
             }}
           />
         ))}
-        <label>
-          <input type="checkbox" checked={draft.estimated} onChange={(event) => setDraft({ ...draft, estimated: event.currentTarget.checked })} /> Estimated
-        </label>
+        <Checkbox label="Estimated" checked={draft.estimated} onChange={(event) => setDraft({ ...draft, estimated: event.currentTarget.checked })} />
         {saveError !== null && <p role="alert">{saveError}</p>}
         <Button type="submit" variant="filled" disabled={saving}>
           Save

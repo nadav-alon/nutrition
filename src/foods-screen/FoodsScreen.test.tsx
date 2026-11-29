@@ -6,6 +6,7 @@ import type { Foods as FoodsPort } from '../foods/foods.ts'
 import { fakeFoods } from '../foods/fake-foods.ts'
 import { apple, listed, schnitzel } from '../foods/foods.contract.ts'
 import { expectOneBackInAppBar, renderInAppBar } from '../test/render-in-app-bar.tsx'
+import { expectKitCheckbox } from '../test/kit-checkbox.ts'
 import { FoodsScreen } from './FoodsScreen.tsx'
 
 /** The FoodsScreen with the open form kept in state, as the router keeps it in the URL. */
@@ -156,6 +157,14 @@ describe('FoodsScreen add', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('offline'))
     expect(screen.getByLabelText('Name')).toHaveValue('Apple')
+  })
+})
+
+describe('FoodsScreen Estimated control', () => {
+  it('is the kit Checkbox', async () => {
+    renderInAppBar(<Foods foods={fakeFoods()} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Add food' }))
+    expectKitCheckbox(screen.getByLabelText('Estimated'))
   })
 })
 
