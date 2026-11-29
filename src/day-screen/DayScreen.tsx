@@ -6,7 +6,7 @@ import { ListRow } from 'household-ui/ui/ListRow.tsx'
 import ChevronLeft from '~icons/material-symbols/chevron-left'
 import ChevronRight from '~icons/material-symbols/chevron-right'
 import { dayLabel, dayOf, isDay, nextDay, previousDay, type Day } from '../day.ts'
-import { roundForDisplay } from '../foods/supporting-line.ts'
+import { kcalProteinText, roundForDisplay, sumNutrition } from '../foods/supporting-line.ts'
 import type { LogEntry, LogStore } from '../log/log-store.ts'
 import type { SyncChip } from '../google-health/use-google-health-push.ts'
 import { useSwipe } from './use-swipe.ts'
@@ -107,7 +107,7 @@ export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenE
     targetsState.status === 'loaded' &&
     (memberTargets === null || Object.values(memberTargets).every((value) => value === undefined))
   const entries = dayEntries.status === 'loaded' ? dayEntries.entries : null
-  const total = (key: MacroKey) => (entries ?? []).reduce((sum, entry) => sum + entry.nutrition[key], 0)
+  const total = (key: MacroKey) => sumNutrition(entries ?? [], key)
   return (
     <section class="screen day-screen" {...swipe}>
       <header class="day-nav">
@@ -195,14 +195,17 @@ export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenE
               const group = entries.filter((entry) => entry.mealType === mealType)
               if (group.length === 0) return null
               return (
-                <section key={mealType} role="group" aria-labelledby={`meal-${mealType}`}>
-                  <h3 id={`meal-${mealType}`}>{MEAL_TYPE_LABELS[mealType]}</h3>
+                <section key={mealType} role="group" aria-labelledby={`meal-${mealType}-name`}>
+                  <h3 class="meal-heading">
+                    <span id={`meal-${mealType}-name`}>{MEAL_TYPE_LABELS[mealType]}</span>
+                    <span class="meal-subtotal">{kcalProteinText({ kcal: sumNutrition(group, 'kcal'), proteinG: sumNutrition(group, 'proteinG') })}</span>
+                  </h3>
                   <ul class="entry-list">
                     {group.map((entry) => (
                       <ListRow
                         key={entry.id}
                         headline={entry.name}
-                        supporting={`${entry.servings} ${entry.servings === 1 ? 'serving' : 'servings'} · ${roundForDisplay(entry.nutrition.kcal)} kcal`}
+                        supporting={`${entry.servings} ${entry.servings === 1 ? 'serving' : 'servings'} · ${kcalProteinText(entry.nutrition)}`}
                         onActivate={() => onOpenEntry(entry)}
                       />
                     ))}

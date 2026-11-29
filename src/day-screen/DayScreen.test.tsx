@@ -80,18 +80,83 @@ function entry(name: string, mealType: NewLogEntry['mealType'], hour: number, kc
 }
 
 describe('DayScreen entries', () => {
-  it('groups entries by Meal Type with name, servings and kcal, hiding empty groups', async () => {
+  it('groups entries by Meal Type with name, servings, kcal and protein, hiding empty groups', async () => {
     const log = fakeLogStore()
     await log.create(entry('Toast', 'breakfast', 8, 180, 2))
     await log.create(entry('Schnitzel', 'lunch', 12, 650, 1.5))
     renderScreen({ log })
     const breakfast = await screen.findByRole('group', { name: 'Breakfast' })
     expect(within(breakfast).getByText('Toast')).toBeInTheDocument()
-    expect(within(breakfast).getByText('2 servings · 180 kcal')).toBeInTheDocument()
+    expect(within(breakfast).getByText('2 servings · 180 kcal · 10 g protein')).toBeInTheDocument()
     const lunch = screen.getByRole('group', { name: 'Lunch' })
-    expect(within(lunch).getByText('1.5 servings · 650 kcal')).toBeInTheDocument()
+    expect(within(lunch).getByText('1.5 servings · 650 kcal · 10 g protein')).toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'Dinner' })).not.toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'Snack' })).not.toBeInTheDocument()
+  })
+
+  it('gives each Meal Type heading its kcal and protein subtotal', async () => {
+    const log = fakeLogStore()
+    await log.create(entry('Toast', 'breakfast', 8, 180))
+    await log.create(entry('Egg', 'breakfast', 8, 70.04))
+    await log.create(entry('Soup', 'lunch', 12, 300))
+    renderScreen({ log })
+    expect(await screen.findByRole('heading', { name: /Breakfast.*250 kcal · 20 g protein/ })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /Lunch.*300 kcal · 10 g protein/ })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Breakfast' })).toBeInTheDocument()
+  })
+
+  it('rounds a subtotal from the summed values, as the Day totals do, not from the rounded rows', async () => {
+    const log = fakeLogStore()
+    for (const name of ['A', 'B', 'C']) {
+      await log.create({ ...entry(name, 'breakfast', 8), nutrition: { kcal: kcal(100), proteinG: grams(0.05), carbsG: grams(20), fatG: grams(5) } })
+    }
+    renderScreen({ log })
+    const breakfast = await screen.findByRole('group', { name: 'Breakfast' })
+    expect(within(breakfast).getAllByText(/0\.1 g protein/)).toHaveLength(3)
+    expect(screen.getByRole('heading', { name: /Breakfast.*300 kcal · 0\.2 g protein/ })).toBeInTheDocument()
+  })
+
+  it('updates a subtotal when an entry is added', async () => {
+    const log = fakeLogStore()
+    await log.create(entry('Toast', 'breakfast', 8, 180))
+    renderScreen({ log })
+    await screen.findByRole('group', { name: 'Breakfast' })
+    await act(async () => {
+      await log.create(entry('Jam', 'breakfast', 9, 50))
+    })
+    expect(screen.getByRole('heading', { name: /Breakfast.*230 kcal · 20 g protein/ })).toBeInTheDocument()
+  })
+
+  it('updates a subtotal when an entry is moved to another Meal Type, dropping the emptied group', async () => {
+    const log = fakeLogStore()
+    await log.create(entry('Toast', 'breakfast', 8, 180))
+    const lunchId = await log.create(entry('Soup', 'lunch', 12, 300))
+    renderScreen({ log })
+    await screen.findByRole('group', { name: 'Lunch' })
+    await act(() => log.update(lunchId, { mealType: 'breakfast' }))
+    expect(screen.getByRole('heading', { name: /Breakfast.*480 kcal · 20 g protein/ })).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Lunch' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /Lunch/ })).not.toBeInTheDocument()
+  })
+
+  it('updates a subtotal when an entry’s servings change', async () => {
+    const log = fakeLogStore()
+    await log.create(entry('Toast', 'breakfast', 8, 180))
+    const eggId = await log.create(entry('Egg', 'breakfast', 8, 70))
+    renderScreen({ log })
+    await screen.findByRole('group', { name: 'Breakfast' })
+    await act(() => log.update(eggId, { servings: servings(2) }))
+    expect(screen.getByRole('heading', { name: /Breakfast.*320 kcal · 30 g protein/ })).toBeInTheDocument()
+  })
+
+  it('updates a subtotal when an entry is deleted', async () => {
+    const log = fakeLogStore()
+    await log.create(entry('Toast', 'breakfast', 8, 180))
+    const eggId = await log.create(entry('Egg', 'breakfast', 8, 70))
+    renderScreen({ log })
+    await screen.findByRole('group', { name: 'Breakfast' })
+    await act(() => log.softDelete(eggId))
+    expect(screen.getByRole('heading', { name: /Breakfast.*180 kcal · 10 g protein/ })).toBeInTheDocument()
   })
 
   it('opens an entry when tapped', async () => {
@@ -261,7 +326,7 @@ describe('DayScreen robustness', () => {
     expect(within(bar('Protein')).getByText('Protein 0.3 g eaten · 0.7 g left')).toBeInTheDocument()
     expect(within(bar('Carbs')).getByText('Carbs 0.6 g eaten · 0.1 g over')).toBeInTheDocument()
     expect(within(bar('Fat')).getByText('Fat 30 g eaten')).toBeInTheDocument()
-    expect(screen.getAllByText('1 serving · 100 kcal')).toHaveLength(3)
+    expect(screen.getAllByText('1 serving · 100 kcal · 0.1 g protein')).toHaveLength(3)
   })
 
   it('renders no progress bar for a Target of 0', async () => {
