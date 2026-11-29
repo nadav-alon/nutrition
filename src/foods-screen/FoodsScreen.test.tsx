@@ -159,6 +159,14 @@ describe('FoodsScreen add', () => {
   })
 })
 
+describe('FoodsScreen Estimated control', () => {
+  it('is the kit Checkbox', async () => {
+    renderInAppBar(<Foods foods={fakeFoods()} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Add food' }))
+    expect(screen.getByLabelText('Estimated').closest('.ui-checkbox')).not.toBeNull()
+  })
+})
+
 describe('FoodsScreen edit', () => {
   async function opened() {
     const foods = fakeFoods()
