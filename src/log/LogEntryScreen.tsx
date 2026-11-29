@@ -1,15 +1,13 @@
 import { useRef, useState } from 'preact/hooks'
 import type { JSX } from 'preact'
-import { nutrition } from 'data-platform'
 import { Button } from 'household-ui/ui/Button.tsx'
-import { Select } from 'household-ui/ui/Select.tsx'
 import { TextField } from 'household-ui/ui/TextField.tsx'
 import { BackArrow } from '../BackArrow.tsx'
 import { roundForDisplay } from '../foods/supporting-line.ts'
 import { errorMessage } from '../error-message.ts'
 import type { LogEntry, LogEntryEdit, LogStore } from './log-store.ts'
 import { fromLocalInput, toLocalInput } from './local-datetime.ts'
-import { isMealType, mealTypeLabel } from './meal-type-label.ts'
+import { MealTypeField } from './MealTypeField.tsx'
 import { isServings, servings as toServings } from './servings.ts'
 import { useLeaveGuard } from './use-leave-guard.ts'
 
@@ -96,18 +94,7 @@ export function LogEntryScreen({ store, entry, onDone }: LogEntryScreenProps) {
           onInput={(event) => setServingsText(event.currentTarget.value)}
           error={servingsValid ? undefined : 'Servings must be a positive number.'}
         />
-        <Select
-          label="Meal type"
-          value={mealType}
-          onChange={(event) => {
-            const { value } = event.currentTarget
-            if (isMealType(value)) setMealType(value)
-          }}
-        >
-          {nutrition.MEAL_TYPES.map((type) => (
-            <option value={type}>{mealTypeLabel(type)}</option>
-          ))}
-        </Select>
+        <MealTypeField value={mealType} onChange={setMealType} />
         <TextField
           label="Eaten at"
           type="datetime-local"

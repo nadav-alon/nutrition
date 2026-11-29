@@ -3,6 +3,7 @@ import { nutrition } from 'data-platform'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fakeLogStore } from './fake-log-store.ts'
 import { expectOneBackInAppBar, renderInAppBar } from '../test/render-in-app-bar.tsx'
+import { expectMealType, pickMealType } from '../test/meal-type-field.ts'
 import { LogEntryScreen } from './LogEntryScreen.tsx'
 import { schnitzel } from './log-store.contract.ts'
 import type { LogEntry, NewLogEntry } from './log-store.ts'
@@ -148,7 +149,9 @@ describe('LogEntryScreen in-flight guard', () => {
 describe('LogEntryScreen Meal Type and eaten time', () => {
   it('saves a changed Meal Type', async () => {
     const { stored, onDone } = await setup()
-    fireEvent.change(screen.getByLabelText('Meal type'), { target: { value: 'snack' } })
+    expectMealType('Lunch')
+    pickMealType('Snack')
+    expectMealType('Snack')
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(onDone).toHaveBeenCalled())
     expect((stored())?.mealType).toBe('snack')
