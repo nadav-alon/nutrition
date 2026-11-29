@@ -15,11 +15,9 @@ import {
   startAfter,
   where,
   type DocumentData,
-  type DocumentReference,
   type DocumentSnapshot,
   type Firestore,
   type QueryDocumentSnapshot,
-  type Transaction,
 } from 'firebase/firestore'
 import type { core } from 'data-platform'
 import { nutrition } from 'data-platform'
@@ -85,11 +83,7 @@ export function firestoreLogStore(db: Firestore, uid: core.Uid): LogStore {
       )
     },
     async softDelete(id) {
-      const ref = doc(entries, id)
-      await runTransaction(db, async (transaction) => {
-        if (!(await getLive(transaction, ref))) return
-        transaction.update(ref, { deletedAt: serverTimestamp() })
-      })
+      settleInBackground(updateDoc(doc(entries, id), { deletedAt: serverTimestamp() }))
     },
     async recordPushed(id, googleHealthId) {
       const ref = doc(entries, id)
@@ -121,12 +115,6 @@ function settleInBackground(write: Promise<void>): void {
   write.catch(() => {})
 }
 
-/** The entry's snapshot inside `transaction`, or `undefined` when it does not exist or is deleted. */
-async function getLive(transaction: Transaction, ref: DocumentReference): Promise<DocumentSnapshot | undefined> {
-  const snapshot = await transaction.get(ref)
-  return snapshot.exists() && isLive(snapshot) ? snapshot : undefined
-}
-
 /** Only the `NewLogEntry` fields are written, whatever else the argument carries. */
 function toDocument(entry: NewLogEntry): DocumentData {
   return {
@@ -140,8 +128,9 @@ function toDocument(entry: NewLogEntry): DocumentData {
   }
 }
 
+/** A write still waiting on the server holds its server timestamps as estimates, so a local read parses like a confirmed one. */
 function toLogEntry(snapshot: DocumentSnapshot): LogEntry {
-  const data = nutrition.logEntrySchema.parse(snapshot.data())
+  const data = nutrition.logEntrySchema.parse(snapshot.data({ serverTimestamps: 'estimate' }))
   const { eatenAt } = data
   return {
     id: nutrition.logEntryId(snapshot.id),

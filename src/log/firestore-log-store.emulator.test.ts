@@ -4,7 +4,7 @@ import { disableNetwork, enableNetwork, waitForPendingWrites } from 'firebase/fi
 import { core } from 'data-platform'
 import { startEmulator, type Emulator } from '../test/emulator.ts'
 import { firestoreLogStore } from './firestore-log-store.ts'
-import { entryOf, logStoreContract, schnitzel } from './log-store.contract.ts'
+import { entryOf, logStoreContract, quickToast, schnitzel, watchDay } from './log-store.contract.ts'
 import { servings } from './servings.ts'
 
 let emulator: Emulator
@@ -50,5 +50,16 @@ describe('firestoreLogStore with the network off', () => {
     expect(local).toMatchObject({ servings: 3, mealType: 'dinner' })
     await comeOnline()
     expect(await entryOf(server, id)).toEqual(local)
+  })
+
+  it('resolves softDelete and drops the entry from the Day, and the server drops it once back online', async () => {
+    const { store, server, goOffline, comeOnline } = await offline()
+    const id = await store.create(schnitzel)
+    await store.create(quickToast)
+    await goOffline()
+    await store.softDelete(id)
+    await watchDay(store).names(['Toast'])
+    await comeOnline()
+    await watchDay(server).names(['Toast'])
   })
 })
