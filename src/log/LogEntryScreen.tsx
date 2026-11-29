@@ -3,9 +3,8 @@ import type { JSX } from 'preact'
 import { Button } from 'household-ui/ui/Button.tsx'
 import { BackArrow } from '../BackArrow.tsx'
 import { NutritionGrid } from '../NutritionGrid.tsx'
-import { dayOf } from '../day.ts'
 import { errorMessage } from '../error-message.ts'
-import { useConfirmFields } from '../log-screen/confirm-fields.tsx'
+import { useConfirmFields, type ConfirmInitial, type ConfirmValues } from '../log-screen/confirm-fields.tsx'
 import type { LogEntry, LogEntryEdit, LogStore } from './log-store.ts'
 import { toLocalInput } from './local-datetime.ts'
 import { useLeaveGuard } from './use-leave-guard.ts'
@@ -17,27 +16,29 @@ export interface LogEntryScreenProps {
   onDone: () => void
 }
 
+/** Where the confirm fields start for an entry: the three editable fields, as the form shows them. */
+function confirmInitialOf(entry: LogEntry): ConfirmInitial {
+  return { servingsText: String(entry.servings), eatenText: toLocalInput(entry.eatenAt), mealType: entry.mealType }
+}
+
+/** What changed between the entry and the confirmed values; the eaten time only when its minute changed, so an untouched entry keeps its seconds. */
+function editOf(values: ConfirmValues, entry: LogEntry): LogEntryEdit {
+  return {
+    ...(values.servings !== entry.servings && { servings: values.servings }),
+    ...(values.mealType !== entry.mealType && { mealType: values.mealType }),
+    ...(toLocalInput(values.eatenAt) !== toLocalInput(entry.eatenAt) && { eatenAt: values.eatenAt }),
+  }
+}
+
 /** One logged entry: its snapshot name and totals read-only, with servings, Meal Type and eaten time editable. */
 export function LogEntryScreen({ store, entry, onDone }: LogEntryScreenProps) {
-  const initialEatenText = toLocalInput(entry.eatenAt)
-  const { values, dirty, fields } = useConfirmFields(dayOf(entry.eatenAt), new Date(), {
-    servings: String(entry.servings),
-    eatenText: initialEatenText,
-    mealType: entry.mealType,
-  })
+  const { values, dirty, fields } = useConfirmFields(confirmInitialOf(entry))
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   // Set synchronously, so a second submit in the same tick sees it before `busy` has rendered.
   const inFlight = useRef(false)
 
-  // The eaten time is only written when its minute changed, so an untouched entry keeps its seconds.
-  const edit: LogEntryEdit = values
-    ? {
-        ...(values.servings !== entry.servings && { servings: values.servings }),
-        ...(values.mealType !== entry.mealType && { mealType: values.mealType }),
-        ...(toLocalInput(values.eatenAt) !== initialEatenText && { eatenAt: values.eatenAt }),
-      }
-    : {}
+  const edit: LogEntryEdit = values ? editOf(values, entry) : {}
   const canSave = values !== undefined && Object.keys(edit).length > 0
   const { confirmLeave } = useLeaveGuard(dirty)
 

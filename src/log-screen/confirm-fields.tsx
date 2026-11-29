@@ -21,33 +21,32 @@ export function defaultConfirmValues(day: Day, now: Date): ConfirmValues {
   return { servings: toServings(1), mealType: guessMealType(eatenAt), eatenAt }
 }
 
-/** Where the confirm fields start, when not at the defaults. */
+/** Where the confirm fields start: the servings text, the eaten-time text, and a Meal Type that, when set, counts as already picked. */
 export interface ConfirmInitial {
-  servings?: string
-  eatenText?: string
-  mealType?: nutrition.MealType
+  servingsText: string
+  eatenText: string
+  mealType: nutrition.MealType | null
+}
+
+/** The start for a new entry: the given servings text (default 1) at the Day's default eaten time, with the Meal Type left to follow it. */
+export function newEntryInitial(day: Day, now: Date, servingsText = '1'): ConfirmInitial {
+  return { servingsText, eatenText: toLocalInput(defaultEatenTime(day, now)), mealType: null }
 }
 
 /**
- * The fields shared by logging a Food, a Recent and a Quick Entry: servings (default 1, fractions
- * allowed), Meal Type, and eaten time. The eaten time starts at the Day module's default; the Meal
+ * The fields for logging a Food, a Recent or a Quick Entry, and for editing a Log Entry: servings
+ * (fractions allowed), Meal Type, and eaten time. `initial` says where they start (see
+ * `newEntryInitial` for a new entry); a Meal Type in it counts as already picked, otherwise the Meal
  * Type follows the eaten time until the Member picks one themselves. `values` is undefined while
- * any field is invalid, `servings` is the parsed Servings alone (undefined while that field is invalid), and `fields` shows the message for each. `initial` overrides where
- * the fields start: the servings text, the eaten-time text, and a Meal Type that then counts as
- * already picked, so moving the eaten time leaves it alone. `dirty` is whether any field differs
- * from where it started, judged on the raw text so an invalid field still counts.
+ * any field is invalid, `servings` is the parsed Servings alone (undefined while that field is
+ * invalid), and `fields` shows the message for each. `dirty` is whether any field differs from
+ * where it started, judged on the raw text so an invalid field still counts.
  */
 export function useConfirmFields(
-  day: Day,
-  now: Date,
-  initial: ConfirmInitial = {},
+  initial: ConfirmInitial,
 ): { values: ConfirmValues | undefined; servings: Servings | undefined; dirty: boolean; fields: ComponentChildren } {
-  const [start] = useState(() => ({
-    servings: initial.servings ?? '1',
-    eatenText: initial.eatenText ?? toLocalInput(defaultEatenTime(day, now)),
-    mealType: initial.mealType ?? null,
-  }))
-  const [servingsText, setServingsText] = useState(start.servings)
+  const [start] = useState(initial)
+  const [servingsText, setServingsText] = useState(start.servingsText)
   const [eatenText, setEatenText] = useState<string>(start.eatenText)
   const [pickedMealType, setPickedMealType] = useState<nutrition.MealType | null>(start.mealType)
 
@@ -80,6 +79,6 @@ export function useConfirmFields(
     </>
   )
   const dirty =
-    servingsText !== start.servings || eatenText !== start.eatenText || pickedMealType !== start.mealType
+    servingsText !== start.servingsText || eatenText !== start.eatenText || pickedMealType !== start.mealType
   return { values, servings: servingsValid ? toServings(parsedServings) : undefined, dirty, fields }
 }
