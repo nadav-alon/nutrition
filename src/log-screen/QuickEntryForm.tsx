@@ -8,17 +8,9 @@ import type { EstimateLink } from '../estimate-link.ts'
 import { BackArrow } from '../BackArrow.tsx'
 import { errorMessage } from '../error-message.ts'
 import { findSameFood, type FoodFields, type Foods, type SavedFood } from '../foods/foods.ts'
+import { MACROS, type MacroKey } from '../macros.ts'
 import { useConfirmFields } from './confirm-fields.tsx'
 import { logPicked, type LogStepProps, type Picked } from './log-picked.ts'
-
-type MacroKey = keyof nutrition.Nutrition
-
-const MACROS: readonly { key: MacroKey; label: string }[] = [
-  { key: 'kcal', label: 'Calories (kcal)' },
-  { key: 'proteinG', label: 'Protein (g)' },
-  { key: 'carbsG', label: 'Carbs (g)' },
-  { key: 'fatG', label: 'Fat (g)' },
-]
 
 type MacroText = Record<MacroKey, string>
 
@@ -189,10 +181,10 @@ export function QuickEntryForm({ log, foods, day, now, estimate, initialName, on
           }}
           error={touched.has('name') ? nameError : undefined}
         />
-        {MACROS.map(({ key, label }) => (
+        {MACROS.map(({ key, fieldLabel }) => (
           <TextField
             key={key}
-            label={label}
+            label={fieldLabel}
             type="number"
             inputMode="decimal"
             step="any"
