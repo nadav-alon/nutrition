@@ -1,5 +1,6 @@
 # Publishes the built app to GitHub Pages on every push to main, at the
-# base path configured in vite.config.ts.
+# base path configured in vite.config.ts. Nothing is built or published
+# until typecheck and tests pass in the same run.
 name: Deploy to GitHub Pages
 
 on:
@@ -16,7 +17,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # One definition of "verified": the same workflow pull requests run.
+  verify:
+    uses: ./.github/workflows/ci.yml
+
   build:
+    needs: verify
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
