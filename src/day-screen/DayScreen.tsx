@@ -202,7 +202,7 @@ export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenE
                       <ListRow
                         key={entry.id}
                         headline={entry.name}
-                        supporting={`${entry.servings} ${entry.servings === 1 ? 'serving' : 'servings'} · ${roundForDisplay(entry.nutrition.kcal)} kcal`}
+                        supporting={`${entry.servings} ${entry.servings === 1 ? 'serving' : 'servings'} · ${roundForDisplay(entry.nutrition.kcal)} kcal · ${roundForDisplay(entry.nutrition.proteinG)} g protein`}
                         onActivate={() => onOpenEntry(entry)}
                       />
                     ))}

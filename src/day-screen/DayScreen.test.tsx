@@ -87,9 +87,9 @@ describe('DayScreen entries', () => {
     renderScreen({ log })
     const breakfast = await screen.findByRole('group', { name: 'Breakfast' })
     expect(within(breakfast).getByText('Toast')).toBeInTheDocument()
-    expect(within(breakfast).getByText('2 servings · 180 kcal')).toBeInTheDocument()
+    expect(within(breakfast).getByText('2 servings · 180 kcal · 10 g protein')).toBeInTheDocument()
     const lunch = screen.getByRole('group', { name: 'Lunch' })
-    expect(within(lunch).getByText('1.5 servings · 650 kcal')).toBeInTheDocument()
+    expect(within(lunch).getByText('1.5 servings · 650 kcal · 10 g protein')).toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'Dinner' })).not.toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'Snack' })).not.toBeInTheDocument()
   })
@@ -261,7 +261,7 @@ describe('DayScreen robustness', () => {
     expect(within(bar('Protein')).getByText('Protein 0.3 g eaten · 0.7 g left')).toBeInTheDocument()
     expect(within(bar('Carbs')).getByText('Carbs 0.6 g eaten · 0.1 g over')).toBeInTheDocument()
     expect(within(bar('Fat')).getByText('Fat 30 g eaten')).toBeInTheDocument()
-    expect(screen.getAllByText('1 serving · 100 kcal')).toHaveLength(3)
+    expect(screen.getAllByText('1 serving · 100 kcal · 0.1 g protein')).toHaveLength(3)
   })
 
   it('renders no progress bar for a Target of 0', async () => {
