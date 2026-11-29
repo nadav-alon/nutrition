@@ -59,6 +59,32 @@ describe('deploy workflow', () => {
     expect(workflow).toContain('actions/deploy-pages')
   })
 
+  const jobBlock = (name: string) => workflow.match(new RegExp(`^  ${name}:\\s*\\n((?:    .*\\n|\\s*\\n)*)`, 'm'))?.[1] ?? ''
+  const concurrencyOf = (name: string) => {
+    const block = jobBlock(name)
+    return {
+      group: block.match(/^ {6}group:\s*['"]?([\w-]+)/m)?.[1],
+      cancel: block.match(/^ {6}cancel-in-progress:\s*['"]?(\w+)/m)?.[1],
+    }
+  }
+
+  it('has no workflow-level concurrency, which would cancel a started deploy', () => {
+    expect(workflow).not.toMatch(/^concurrency:/m)
+  })
+
+  it('lets a newer push supersede a stale verify and build', () => {
+    const verify = concurrencyOf('verify')
+    expect(verify.cancel).toBe('true')
+    expect(concurrencyOf('build')).toEqual(verify)
+  })
+
+  it('never cancels a deploy that has started, and keeps it out of the build group', () => {
+    const deploy = concurrencyOf('deploy')
+    expect(deploy.cancel).toBe('false')
+    expect(deploy.group).toBeDefined()
+    expect(deploy.group).not.toBe(concurrencyOf('build').group)
+  })
+
   it('uploads the build output the Vite config serves under /nutrition/', () => {
     expect(workflow).toContain('npm run build')
     expect(workflow).toMatch(/path: dist\b/)
