@@ -76,6 +76,13 @@ describe('LogScreen Recents, beyond the list', () => {
     expect(screen.queryByRole('region', { name: 'Recents' })).toBeNull()
   })
 
+  it('sets the Recents heading in the kit section heading, at the same level', async () => {
+    await setup()
+    const heading = await screen.findByRole('heading', { name: 'Recents' })
+    expect(heading).toHaveClass('ui-section-heading')
+    expect(heading.tagName).toBe('H3')
+  })
+
   it('shows no Recents heading when there are none', async () => {
     await setup({ withRecents: false })
     expect(screen.queryByText('Recents')).toBeNull()
