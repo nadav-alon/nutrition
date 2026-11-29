@@ -177,7 +177,7 @@ export function QuickEntryForm({ log, foods, day, now, estimate, initialName, on
   return (
     <main class="screen log-quick">
       <BackArrow onClick={onBack} />
-      <h2 class="item-headline">Quick entry</h2>
+      <h2 class="screen-headline">Quick entry</h2>
       <form class="stack" onSubmit={handleSubmit}>
         <TextField
           label="Name"

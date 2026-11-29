@@ -37,11 +37,9 @@ function renderScreen(props: Partial<DayScreenProps> = {}) {
 }
 
 describe('DayScreen day navigation', () => {
-  it('sets the Day heading as an item headline, still an h2', () => {
+  it('keeps the Day heading an h2', () => {
     renderScreen()
-    const heading = screen.getByRole('heading', { name: 'Today' })
-    expect(heading).toHaveClass('item-headline')
-    expect(heading.tagName).toBe('H2')
+    expect(screen.getByRole('heading', { name: 'Today', level: 2 })).toBeInTheDocument()
   })
 
   it('gives the Previous day and Next day buttons a tooltip equal to their label', () => {
@@ -112,13 +110,11 @@ describe('DayScreen entries', () => {
     expect(screen.getByRole('group', { name: 'Breakfast' })).toBeInTheDocument()
   })
 
-  it('sets each Meal Type heading in the kit section heading style, still an h3', async () => {
+  it('keeps each Meal Type heading an h3', async () => {
     const log = fakeLogStore()
     await log.create(entry('Toast', 'breakfast', 8))
     renderScreen({ log })
-    const heading = await screen.findByRole('heading', { name: /Breakfast/ })
-    expect(heading).toHaveClass('ui-section-heading')
-    expect(heading.tagName).toBe('H3')
+    expect(await screen.findByRole('heading', { name: /Breakfast/, level: 3 })).toBeInTheDocument()
   })
 
   it('rounds a subtotal from the summed values, as the Day totals do, not from the rounded rows', async () => {

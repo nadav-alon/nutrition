@@ -113,7 +113,7 @@ export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenE
     <section class="screen day-screen" {...swipe}>
       <header class="day-nav">
         <IconButton symbol={ChevronLeft} label="Previous day" onClick={toPrevious} />
-        <h2 class="item-headline">
+        <h2 class="screen-headline">
           {picking ? (
             <input
               type="date"

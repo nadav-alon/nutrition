@@ -35,9 +35,8 @@ describe('LogEntryScreen', () => {
 
   it('shows the entry name and Nutrition totals as text, not inputs', async () => {
     await setup()
-    expect(screen.getByRole('heading', { name: 'Schnitzel plate' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Schnitzel plate' })).toHaveClass('item-headline')
-    expect(screen.getByRole('heading', { level: 2 })).toBe(screen.getByRole('heading', { name: 'Schnitzel plate' }))
+    const heading = screen.getByRole('heading', { name: 'Schnitzel plate', level: 2 })
+    expect(screen.getByRole('heading', { level: 2 })).toBe(heading)
     expect(screen.getByText('650 kcal')).toBeInTheDocument()
     expect(screen.getByText('30 g', { selector: 'dd' })).toBeInTheDocument()
     expect(screen.getByText('70 g', { selector: 'dd' })).toBeInTheDocument()

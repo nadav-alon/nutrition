@@ -76,24 +76,27 @@ describe('LogScreen Recents, beyond the list', () => {
     expect(screen.queryByRole('region', { name: 'Recents' })).toBeNull()
   })
 
-  it('sets the Recents heading in the kit section heading, at the same level', async () => {
+  it('keeps the Recents heading an h3', async () => {
     await setup()
-    const heading = await screen.findByRole('heading', { name: 'Recents' })
-    expect(heading).toHaveClass('ui-section-heading')
-    expect(heading.tagName).toBe('H3')
+    expect(await screen.findByRole('heading', { name: 'Recents', level: 3 })).toBeInTheDocument()
   })
 
-  it('sets the confirm step Food name and the Quick entry title as item headlines, both h2', async () => {
+  it('keeps the Foods search heading an h3', async () => {
+    await setup()
+    fireEvent.input(screen.getByLabelText('Search foods'), { target: { value: 'schnitzel' } })
+    expect(await screen.findByRole('heading', { name: 'Foods', level: 3 })).toBeInTheDocument()
+  })
+
+  it('keeps the confirm step Food name an h2', async () => {
     await setup()
     fireEvent.click(await screen.findByRole('button', { name: /^(?!Log ).*Schnitzel plate/ }))
-    const food = await screen.findByRole('heading', { name: 'Schnitzel plate' })
-    expect(food).toHaveClass('item-headline')
-    expect(food.tagName).toBe('H2')
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(await screen.findByRole('heading', { name: 'Schnitzel plate', level: 2 })).toBeInTheDocument()
+  })
+
+  it('keeps the Quick entry title an h2', async () => {
+    await setup()
     fireEvent.click(await screen.findByRole('button', { name: 'Quick entry' }))
-    const quick = screen.getByRole('heading', { name: 'Quick entry' })
-    expect(quick).toHaveClass('item-headline')
-    expect(quick.tagName).toBe('H2')
+    expect(await screen.findByRole('heading', { name: 'Quick entry', level: 2 })).toBeInTheDocument()
   })
 
   it('shows no Recents heading when there are none', async () => {

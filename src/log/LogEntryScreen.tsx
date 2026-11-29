@@ -75,7 +75,7 @@ export function LogEntryScreen({ store, entry, onDone }: LogEntryScreenProps) {
   return (
     <main class="screen log-entry">
       <BackArrow onClick={() => confirmLeave() && onDone()} />
-      <h2 class="item-headline">{entry.name}</h2>
+      <h2 class="screen-headline">{entry.name}</h2>
       <dl class="totals">
         <dt>Calories</dt>
         <dd>{roundForDisplay(kcal)} kcal</dd>
