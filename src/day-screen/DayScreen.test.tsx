@@ -542,3 +542,22 @@ describe('DayScreen summary layout', () => {
     }
   })
 })
+
+describe('DayScreen macro bar colours', () => {
+  it('fills in primary on a secondary-container track, 4dp tall, rounded, in every engine', () => {
+    const bar = cssRule('.macro-bar progress')
+    expect(bar).toContain('appearance: none')
+    expect(bar).toContain('height: 0.25rem')
+    expect(bar).toContain('border: 0')
+    expect(bar).toContain('border-radius')
+    expect(bar).toContain('background: var(--md-sys-color-secondary-container)')
+    expect(cssRule('.macro-bar progress::-webkit-progress-bar')).toContain('background: var(--md-sys-color-secondary-container)')
+    expect(cssRule('.macro-bar progress::-webkit-progress-value')).toContain('background: var(--md-sys-color-primary)')
+    expect(cssRule('.macro-bar progress::-moz-progress-bar')).toContain('background: var(--md-sys-color-primary)')
+  })
+
+  it('fills an over-target bar in error', () => {
+    expect(cssRule('.macro-bar.over progress::-webkit-progress-value')).toContain('background: var(--md-sys-color-error)')
+    expect(cssRule('.macro-bar.over progress::-moz-progress-bar')).toContain('background: var(--md-sys-color-error)')
+  })
+})
