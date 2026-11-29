@@ -113,13 +113,6 @@ main.screen.sign-in .ui-button {
   background: var(--md-sys-color-error);
 }
 
-/* Foods and Targets in the top app bar, styled as navigation beside the account action. */
-.app-nav {
-  display: flex;
-  align-items: center;
-  gap: var(--md-sys-spacing-1);
-}
-
 /* The Day screen's header: previous day, the Day centred between, next day, on one row. */
 .day-nav {
   display: flex;

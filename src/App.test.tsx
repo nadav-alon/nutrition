@@ -29,13 +29,14 @@ describe('App routes', () => {
     expect(screen.getByRole('heading', { name: 'Today' })).toBeInTheDocument()
   })
 
-  it('puts Foods and Targets in the header navigation only, leaving Log the one action in the Day', () => {
+  it('puts Day, Foods and Targets in the navigation only, leaving Log the one action in the Day', () => {
     render(<App {...ports()} />)
     const nav = screen.getByRole('navigation', { name: 'Main' })
-    expect(within(nav).getByRole('button', { name: 'Foods' })).toBeInTheDocument()
-    expect(within(nav).getByRole('button', { name: 'Targets' })).toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: 'Foods' })).toHaveLength(1)
-    expect(screen.getAllByRole('button', { name: 'Targets' })).toHaveLength(1)
+    for (const name of ['Day', 'Foods', 'Targets']) {
+      expect(within(nav).getByRole('link', { name })).toBeInTheDocument()
+      expect(screen.getAllByRole('link', { name })).toHaveLength(1)
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+    }
     const day = screen.getByRole('heading', { name: 'Today' }).closest('section')!
     expect(within(day).getByRole('button', { name: 'Log' })).toBeInTheDocument()
   })
@@ -43,13 +44,27 @@ describe('App routes', () => {
   it('keeps the navigation on every screen and marks the current one', async () => {
     render(<App {...ports()} />)
     const nav = () => screen.getByRole('navigation', { name: 'Main' })
-    fireEvent.click(within(nav()).getByRole('button', { name: 'Foods' }))
+    expect(within(nav()).getByRole('link', { name: 'Day' })).toHaveAttribute('aria-current', 'page')
+    fireEvent.click(within(nav()).getByRole('link', { name: 'Foods' }))
     await screen.findByRole('button', { name: 'Back' })
-    expect(within(nav()).getByRole('button', { name: 'Foods' })).toHaveAttribute('aria-current', 'page')
-    fireEvent.click(within(nav()).getByRole('button', { name: 'Targets' }))
+    expect(within(nav()).getByRole('link', { name: 'Foods' })).toHaveAttribute('aria-current', 'page')
+    fireEvent.click(within(nav()).getByRole('link', { name: 'Targets' }))
     expect(location.hash).toBe('#/targets')
-    expect(within(nav()).getByRole('button', { name: 'Targets' })).toHaveAttribute('aria-current', 'page')
-    expect(within(nav()).getByRole('button', { name: 'Foods' })).not.toHaveAttribute('aria-current')
+    expect(within(nav()).getByRole('link', { name: 'Targets' })).toHaveAttribute('aria-current', 'page')
+    expect(within(nav()).getByRole('link', { name: 'Foods' })).not.toHaveAttribute('aria-current')
+    fireEvent.click(within(nav()).getByRole('link', { name: 'Day' }))
+    expect(location.hash).toBe('#/')
+    expect(within(nav()).getByRole('link', { name: 'Day' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('keeps the top app bar to the account action on every screen', () => {
+    render(<App {...ports()} />)
+    for (const name of ['Foods', 'Targets', 'Day']) {
+      fireEvent.click(screen.getByRole('link', { name }))
+      const bar = screen.getAllByRole('banner')[0]!
+      expect(within(bar).queryByRole('link')).not.toBeInTheDocument()
+      expect(within(bar).queryByRole('navigation')).not.toBeInTheDocument()
+    }
   })
 
   it('keeps the viewed Day in the URL, so a refresh stays on it', () => {
@@ -162,12 +177,12 @@ describe('App routes', () => {
 
   it('goes to Foods and Targets, and the browser back returns to the Day', async () => {
     render(<App {...ports()} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Foods' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Foods' }))
     expect(location.hash).toBe('#/foods')
     await screen.findByRole('button', { name: 'Back' })
     history.back()
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Today' })).toBeInTheDocument())
-    fireEvent.click(screen.getByRole('button', { name: 'Targets' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Targets' }))
     expect(location.hash).toBe('#/targets')
     expect(screen.queryByRole('heading', { name: 'Today' })).toBeNull()
   })
@@ -176,7 +191,7 @@ describe('App routes', () => {
     location.hash = `#/day/${previousDay(today)}`
     render(<App {...ports()} />)
     const push = vi.spyOn(history, 'pushState')
-    fireEvent.click(screen.getByRole('button', { name }))
+    fireEvent.click(screen.getByRole('link', { name }))
     fireEvent.click(await screen.findByRole('button', { name: 'Back' }))
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Yesterday' })).toBeInTheDocument())
     expect(location.hash).toBe(`#/day/${previousDay(today)}`)
@@ -188,7 +203,7 @@ describe('App routes', () => {
     location.hash = `#/day/${previousDay(today)}`
     render(<App {...ports()} />)
     const depth = history.length
-    fireEvent.click(screen.getByRole('button', { name: 'Foods' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Foods' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Back' }))
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Yesterday' })).toBeInTheDocument())
     expect(history.length).toBe(depth + 1)
@@ -206,7 +221,7 @@ describe('App routes', () => {
     })
     location.hash = `#/day/${previousDay(today)}`
     render(<App {...p} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Foods' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Foods' }))
     fireEvent.click(await screen.findByRole('button', { name: /Apple/ }))
     expect(location.hash).toBe(`#/foods/${id}`)
     fireEvent.click(await screen.findByRole('button', { name: 'Back' }))
@@ -328,7 +343,7 @@ describe('App routes', () => {
       estimated: false,
     })
     const first = render(<App {...p} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Foods' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Foods' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Add food' }))
     expect(location.hash).toBe('#/foods/new')
     history.back()
