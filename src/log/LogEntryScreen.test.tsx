@@ -178,13 +178,12 @@ describe('LogEntryScreen Meal Type and eaten time', () => {
 
 describe('LogEntryScreen delete', () => {
   it('asks first, then soft deletes and returns to the Day', async () => {
-    const { store, entry, onDone, stored } = await setup()
+    const { onDone, stored } = await setup()
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
     expect(confirm).toHaveBeenCalled()
     await waitFor(() => expect(onDone).toHaveBeenCalled())
     expect(stored()).toBeUndefined()
-    await expect(store.update(entry.id, {})).rejects.toThrow()
   })
 
   it('deletes with pending edits after only the delete prompt', async () => {

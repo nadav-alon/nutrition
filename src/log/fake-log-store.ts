@@ -47,11 +47,9 @@ export function fakeLogStore(): LogStore {
       notify()
       return id
     },
-    async update(id, edit) {
-      const entry = entries.get(id)
-      if (!entry || deleted.has(id)) throw new Error(`No live Log Entry ${id}`)
+    async update(entry, edit) {
       const edited = applyEdit(entry, edit)
-      entries.set(id, edited)
+      entries.set(entry.id, edited)
       notify()
     },
     async softDelete(id) {

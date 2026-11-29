@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { nutrition } from 'data-platform'
 import { fakeLogStore } from '../log/fake-log-store.ts'
 import type { LogStore, NewLogEntry } from '../log/log-store.ts'
+import { entryOf } from '../log/log-store.contract.ts'
 import { servings } from '../log/servings.ts'
 import { fakeSettingsPort } from '../settings/fake-settings-port.ts'
 import { fakeGoogleHealth } from './fake-google-health.ts'
@@ -35,7 +36,7 @@ describe('pushing on save', () => {
     await ready
     const id = await saved(hook).create(toast)
     await waitFor(() => expect(health.created.map((point) => point.entry.name)).toEqual(['Toast']))
-    await saved(hook).update(id, { mealType: 'snack' })
+    await saved(hook).update(await entryOf(hook.result.current.log, id), { mealType: 'snack' })
     await waitFor(() => expect(health.created.map((point) => point.entry.mealType)).toEqual(['snack']))
     await saved(hook).softDelete(id)
     await waitFor(() => expect(health.created).toEqual([]))

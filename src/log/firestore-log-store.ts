@@ -10,6 +10,7 @@ import {
   orderBy,
   query,
   runTransaction,
+  updateDoc,
   serverTimestamp,
   startAfter,
   where,
@@ -71,21 +72,17 @@ export function firestoreLogStore(db: Firestore, uid: core.Uid): LogStore {
       const created = await addDoc(entries, toDocument(entry))
       return nutrition.logEntryId(created.id)
     },
-    async update(id, edit) {
-      const ref = doc(entries, id)
-      await runTransaction(db, async (transaction) => {
-        const snapshot = await getLive(transaction, ref)
-        if (!snapshot) throw new Error(`No live Log Entry ${id}`)
-        const current = toLogEntry(snapshot)
-        const edited = applyEdit(current, edit)
-        transaction.update(ref, {
+    async update(entry, edit) {
+      const edited = applyEdit(entry, edit)
+      settleInBackground(
+        updateDoc(doc(entries, entry.id), {
           servings: edited.servings,
           mealType: edited.mealType,
           eatenAt: Timestamp.fromDate(edited.eatenAt),
           nutrition: edited.nutrition,
           ...(edited.googleHealthStale && { googleHealthStale: true }),
-        })
-      })
+        }),
+      )
     },
     async softDelete(id) {
       const ref = doc(entries, id)
@@ -114,6 +111,14 @@ export function firestoreLogStore(db: Firestore, uid: core.Uid): LogStore {
       return docs.flatMap((snapshot) => unsyncedEntry(toLogEntry(snapshot), !isLive(snapshot)) ?? [])
     },
   }
+}
+
+/**
+ * Lets a write the local cache already holds finish on the server without anyone waiting for it. A
+ * server rejection rolls the write back out of the cache, which the Day's watch then shows.
+ */
+function settleInBackground(write: Promise<void>): void {
+  write.catch(() => {})
 }
 
 /** The entry's snapshot inside `transaction`, or `undefined` when it does not exist or is deleted. */
