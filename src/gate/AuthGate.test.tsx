@@ -72,7 +72,8 @@ describe('AuthGate', () => {
   })
 
   it('leaves the sign-in button height to the kit', () => {
-    expect(() => cssRule('main.screen.sign-in .ui-button')).toThrow()
+    // The kit's .ui-button::after supplies the 48px touch target (max(100%, 3rem)), so no local override is needed.
+    expect(() => cssRule('main.screen.sign-in .ui-button')).toThrow(/No rule for/)
   })
 
   it('signs in from a household-ui filled Button', async () => {
