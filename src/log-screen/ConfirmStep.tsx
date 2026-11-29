@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks'
 import type { JSX } from 'preact'
 import { Button } from 'household-ui/ui/Button.tsx'
 import { BackArrow } from '../BackArrow.tsx'
-import { NutritionFacts } from '../NutritionFacts.tsx'
+import { NutritionGrid } from '../NutritionGrid.tsx'
 import { errorMessage } from '../error-message.ts'
 import { rescaleNutrition } from '../log/rescale.ts'
 import { servings as toServings } from '../log/servings.ts'
@@ -41,7 +41,7 @@ export function ConfirmStep({ log, picked, day, now, onSaved, onBack }: ConfirmS
       <BackArrow onClick={onBack} />
       <h2 class="screen-headline">{picked.name}</h2>
       {picked.servingLabel !== undefined && <p>1 serving: {picked.servingLabel}</p>}
-      {eaten !== undefined && <NutritionFacts facts={eaten} label="Nutrition for these Servings" />}
+      {eaten !== undefined && <NutritionGrid nutrition={eaten} label="Nutrition for these Servings" />}
       <form class="stack" onSubmit={handleSubmit}>
         {fields}
         {error !== null && <p role="alert">{error}</p>}

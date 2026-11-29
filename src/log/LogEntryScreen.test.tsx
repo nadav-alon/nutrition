@@ -256,7 +256,7 @@ describe('LogEntryScreen leaving', () => {
 describe('LogEntryScreen nutrition facts', () => {
   it('labels each of the four facts in the shared grid', async () => {
     await setup()
-    const terms = [...document.querySelectorAll('.nutrition-facts dt')].map((dt) => dt.textContent)
+    const terms = [...document.querySelectorAll('.nutrition-grid dt')].map((dt) => dt.textContent)
     expect(terms).toEqual(['Calories', 'Protein', 'Carbs', 'Fat'])
   })
 })
