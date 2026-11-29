@@ -1,3 +1,4 @@
+import { settleInBackground } from '../settle-in-background.ts'
 import {
   Timestamp,
   collection,
@@ -60,12 +61,12 @@ export function firestoreLogStore(db: Firestore, uid: core.Uid): LogStore {
     async create(entry: NewLogEntry) {
       assertNewLogEntry(entry)
       const ref = doc(entries)
-      settleInBackground(setDoc(ref, toDocument(entry)))
+      settleInBackground('Log Entry', setDoc(ref, toDocument(entry)))
       return nutrition.logEntryId(ref.id)
     },
     async update(entry, edit) {
       const edited = applyEdit(entry, edit)
-      settleInBackground(
+      settleInBackground('Log Entry',
         updateDoc(doc(entries, entry.id), {
           servings: edited.servings,
           mealType: edited.mealType,
@@ -76,7 +77,7 @@ export function firestoreLogStore(db: Firestore, uid: core.Uid): LogStore {
       )
     },
     async softDelete(id) {
-      settleInBackground(updateDoc(doc(entries, id), { deletedAt: serverTimestamp() }))
+      settleInBackground('Log Entry', updateDoc(doc(entries, id), { deletedAt: serverTimestamp() }))
     },
     async recordPushed(id, googleHealthId) {
       // Queued behind any write still pending for the entry, so it lands after a create that has not reached the server.
@@ -96,14 +97,6 @@ export function firestoreLogStore(db: Firestore, uid: core.Uid): LogStore {
       })
     },
   }
-}
-
-/**
- * Lets a write the local cache already holds finish on the server without anyone waiting for it. A
- * server rejection rolls the write back out of the cache, which the Day's watch then shows.
- */
-function settleInBackground(write: Promise<void>): void {
-  write.catch((error: unknown) => console.error('A Log Entry write was refused by the server', error))
 }
 
 /** Only the `NewLogEntry` fields are written, whatever else the argument carries. */

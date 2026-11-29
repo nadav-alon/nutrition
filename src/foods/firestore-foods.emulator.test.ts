@@ -1,30 +1,17 @@
 // @vitest-environment node
-import { afterAll, describe, expect, it } from 'vitest'
-import { disableNetwork, doc, enableNetwork, getDoc, waitForPendingWrites, type Firestore } from 'firebase/firestore'
-import { startEmulator, type Emulator } from '../test/emulator.ts'
+import { afterAll, afterEach, describe, expect, it } from 'vitest'
+import { doc, getDoc } from 'firebase/firestore'
+import { memberEmulator } from '../test/emulator.ts'
 import { firestoreFoods } from './firestore-foods.ts'
 import { apple, foodsContract, listed, schnitzel } from './foods.contract.ts'
 
 const entryPath = 'nutritionLogs/member/entries/e1'
 
-let emulator: Emulator | undefined
-const clients: Firestore[] = []
+const emulator = memberEmulator()
 
-/** A clean emulator and a new client for the Member; writes a test left in flight land before the wipe, not after it. */
-async function freshClient(): Promise<Firestore> {
-  emulator ??= await startEmulator()
-  await Promise.all(clients.map((client) => waitForPendingWrites(client)))
-  await emulator.reset(['member'])
-  const db = emulator.client('member')
-  clients.push(db)
-  return db
-}
+afterAll(() => emulator.close())
 
-afterAll(async () => {
-  await emulator?.close()
-})
-
-foodsContract('firestoreFoods', async () => firestoreFoods(await freshClient()))
+foodsContract('firestoreFoods', async () => firestoreFoods(await emulator.freshClient()))
 
 it('leaves the Log Entries that point at a soft-deleted Food untouched', async () => {
   const entry = {
@@ -35,11 +22,11 @@ it('leaves the Log Entries that point at a soft-deleted Food untouched', async (
     servings: 1,
     nutrition: { kcal: 620, proteinG: 34, carbsG: 41, fatG: 33 },
   }
-  const db = await freshClient()
+  const db = await emulator.freshClient()
   const foods = firestoreFoods(db)
   const id = await foods.add(schnitzel)
   entry.source.foodId = id
-  await emulator?.seed(entryPath, entry)
+  await emulator.seed(entryPath, entry)
   const before = (await getDoc(doc(db, entryPath))).data()
   await foods.softDelete(id)
   expect((await getDoc(doc(db, entryPath))).data()).toEqual(before)
@@ -47,7 +34,7 @@ it('leaves the Log Entries that point at a soft-deleted Food untouched', async (
 })
 
 it('keeps a soft-deleted Food stored, marked with deletedAt', async () => {
-  const db = await freshClient()
+  const db = await emulator.freshClient()
   const foods = firestoreFoods(db)
   const id = await foods.add(schnitzel)
   await foods.softDelete(id)
@@ -61,21 +48,18 @@ describe('firestoreFoods with the network off', () => {
    * Foods whose client cannot reach the server, and a second client reading what the server holds. The
    * Foods are being listened to, as on the Foods screen, so the local cache holds them.
    */
+  const unwatchers: (() => void)[] = []
+  afterEach(() => {
+    for (const unwatch of unwatchers.splice(0)) unwatch()
+  })
+
   async function offline() {
-    const db = await freshClient()
+    const { db, goOffline, comeOnline } = await emulator.offline()
     const foods = firestoreFoods(db)
-    foods.watch(() => {})
-    const server = firestoreFoods(emulator!.client('member'))
-    return {
-      foods,
-      server,
-      goOffline: () => disableNetwork(db),
-      async comeOnline() {
-        await enableNetwork(db)
-        await waitForPendingWrites(db)
-      },
-    }
+    unwatchers.push(foods.watch(() => {}))
+    return { foods, server: firestoreFoods(emulator.serverClient()), goOffline, comeOnline }
   }
+
   it('resolves add and lists the Food, and the server holds it once back online', async () => {
     const { foods, server, goOffline, comeOnline } = await offline()
     await goOffline()

@@ -1,33 +1,19 @@
 // @vitest-environment node
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
-import { disableNetwork, enableNetwork, waitForPendingWrites, type Firestore } from 'firebase/firestore'
 import { core } from 'data-platform'
-import { startEmulator, type Emulator } from '../test/emulator.ts'
+import { memberEmulator } from '../test/emulator.ts'
 import { firestoreLogStore } from './firestore-log-store.ts'
 import { DAY_END, DAY_START, entryOf, logStoreContract, quickToast, schnitzel, watchDay } from './log-store.contract.ts'
 import { fakeGoogleHealth } from '../google-health/fake-google-health.ts'
 import { syncToGoogleHealth } from '../google-health/sync-to-google-health.ts'
 import { servings } from './servings.ts'
 
-let emulator: Emulator
-const clients: Firestore[] = []
+const emulator = memberEmulator()
 
-/** A clean emulator and a new client for the Member; writes a test left in flight land before the wipe, not after it. */
-async function freshClient(): Promise<Firestore> {
-  emulator ??= await startEmulator()
-  await Promise.all(clients.map((client) => waitForPendingWrites(client)))
-  await emulator.reset(['member'])
-  const db = emulator.client('member')
-  clients.push(db)
-  return db
-}
-
-afterAll(async () => {
-  await emulator?.close()
-})
+afterAll(() => emulator.close())
 
 logStoreContract('firestoreLogStore', async () => {
-  return firestoreLogStore(await freshClient(), core.uid('member'))
+  return firestoreLogStore(await emulator.freshClient(), core.uid('member'))
 })
 
 describe('firestoreLogStore with the network off', () => {
@@ -35,18 +21,8 @@ describe('firestoreLogStore with the network off', () => {
 
   /** A store whose client cannot reach the server, and a second client reading what the server holds. */
   async function offline() {
-    const db = await freshClient()
-    const store = firestoreLogStore(db, member)
-    const server = firestoreLogStore(emulator.client('member'), member)
-    return {
-      store,
-      server,
-      goOffline: () => disableNetwork(db),
-      async comeOnline() {
-        await enableNetwork(db)
-        await waitForPendingWrites(db)
-      },
-    }
+    const { db, goOffline, comeOnline } = await emulator.offline()
+    return { store: firestoreLogStore(db, member), server: firestoreLogStore(emulator.serverClient(), member), goOffline, comeOnline }
   }
 
   it('resolves create and shows the entry on the Day, and the server holds it once back online', async () => {
@@ -88,7 +64,7 @@ describe('firestoreLogStore with a malformed Log Entry document', () => {
 
   /** A store holding one good entry and one document the schema rejects, the way the MCP server could leave it. */
   async function withMalformed() {
-    const store = firestoreLogStore(await freshClient(), member)
+    const store = firestoreLogStore(await emulator.freshClient(), member)
     await store.create(schnitzel)
     await emulator.seed(BAD_PATH, { name: 'Broken', eatenAt: schnitzel.eatenAt, servings: 'lots' })
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
