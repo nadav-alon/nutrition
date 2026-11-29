@@ -46,8 +46,12 @@ export function watchDay(store: LogStore, start = DAY_START, end = DAY_END) {
 export async function entryOf(store: LogStore, id: nutrition.LogEntryId): Promise<LogEntry> {
   const day = watchDay(store)
   try {
-    await vi.waitFor(() => expect(day.latest()?.some((entry) => entry.id === id)).toBe(true))
-    return day.latest()!.find((entry) => entry.id === id)!
+    let found: LogEntry | undefined
+    await vi.waitFor(() => {
+      found = day.latest()?.find((entry) => entry.id === id)
+      expect(found).toBeDefined()
+    })
+    return found!
   } finally {
     day.unsubscribe()
   }
@@ -197,6 +201,29 @@ export function logStoreContract(name: string, makeStore: () => Promise<LogStore
         await expect(store.update(await entryOf(store, id), { servings: 0 as number as Servings })).rejects.toThrow()
         await expect(store.update(await entryOf(store, id), { servings: -1 as number as Servings })).rejects.toThrow()
         expect((await entryNamed('Schnitzel plate')).servings).toBe(1.5)
+      })
+    })
+
+    describe('updating an entry the store no longer holds live', () => {
+      it('leaves a soft-deleted entry off the Day', async () => {
+        const id = await store.create(schnitzel)
+        const held = await entryOf(store, id)
+        await store.softDelete(id)
+        await store.update(held, { mealType: 'snack' })
+        const day = watchDay(store)
+        await day.names([])
+        day.unsubscribe()
+        expect(await store.recent(10)).toEqual([])
+      })
+
+      it('creates nothing for an id the store never held', async () => {
+        const id = await store.create(schnitzel)
+        const held = await entryOf(store, id)
+        await store.update({ ...held, id: nutrition.logEntryId('never-held') }, { mealType: 'snack' })
+        const day = watchDay(store)
+        await day.names(['Schnitzel plate'])
+        day.unsubscribe()
+        expect(await store.recent(10)).toEqual([held])
       })
     })
 

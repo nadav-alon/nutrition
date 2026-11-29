@@ -1,8 +1,7 @@
 import { nutrition } from 'data-platform'
 import { applyEdit } from './apply-edit.ts'
-import { servings } from './servings.ts'
 import { unsyncedEntry } from './unsynced-entry.ts'
-import type { LogEntry, LogStore, NewLogEntry, Unsubscribe } from './log-store.ts'
+import { assertNewLogEntry, type LogEntry, type LogStore, type NewLogEntry, type Unsubscribe } from './log-store.ts'
 
 interface Watcher {
   readonly start: Date
@@ -40,14 +39,14 @@ export function fakeLogStore(): LogStore {
         .slice(0, limit)
     },
     async create(entry: NewLogEntry) {
-      servings(entry.servings)
-      if (entry.name === '') throw new Error('A Log Entry needs a name')
+      assertNewLogEntry(entry)
       const id = nutrition.logEntryId(`entry-${counter++}`)
       entries.set(id, { ...entry, id })
       notify()
       return id
     },
     async update(entry, edit) {
+      if (!entries.has(entry.id)) return
       const edited = applyEdit(entry, edit)
       entries.set(entry.id, edited)
       notify()

@@ -1,5 +1,5 @@
 import type { nutrition } from 'data-platform'
-import type { Servings } from './servings.ts'
+import { servings, type Servings } from './servings.ts'
 
 /** A Log Entry as the app reads it. `nutrition` is the totals for all `servings`, a snapshot taken when it was logged. */
 export interface LogEntry {
@@ -83,4 +83,10 @@ export interface LogStore {
    * `googleHealthStale`. Works on a soft-deleted entry; rejects for one that does not exist.
    */
   recordRemoved(id: nutrition.LogEntryId): Promise<void>
+}
+
+/** Throws unless `entry` is fit to be logged: positive servings and a name. Both adapters refuse the same entries. */
+export function assertNewLogEntry(entry: NewLogEntry): void {
+  servings(entry.servings)
+  if (entry.name === '') throw new Error('A Log Entry needs a name')
 }

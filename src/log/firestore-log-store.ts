@@ -23,7 +23,7 @@ import { nutrition } from 'data-platform'
 import { applyEdit } from './apply-edit.ts'
 import { servings } from './servings.ts'
 import { unsyncedEntry } from './unsynced-entry.ts'
-import type { LogEntry, LogStore, NewLogEntry } from './log-store.ts'
+import { assertNewLogEntry, type LogEntry, type LogStore, type NewLogEntry } from './log-store.ts'
 
 /** The Firestore adapter for `LogStore`: `nutritionLogs/{uid}/entries`, one document per Log Entry. */
 export function firestoreLogStore(db: Firestore, uid: core.Uid): LogStore {
@@ -66,8 +66,7 @@ export function firestoreLogStore(db: Firestore, uid: core.Uid): LogStore {
       return live.slice(0, count)
     },
     async create(entry: NewLogEntry) {
-      servings(entry.servings)
-      if (entry.name === '') throw new Error('A Log Entry needs a name')
+      assertNewLogEntry(entry)
       const ref = doc(entries)
       settleInBackground(setDoc(ref, toDocument(entry)))
       return nutrition.logEntryId(ref.id)
@@ -107,7 +106,7 @@ export function firestoreLogStore(db: Firestore, uid: core.Uid): LogStore {
  * server rejection rolls the write back out of the cache, which the Day's watch then shows.
  */
 function settleInBackground(write: Promise<void>): void {
-  write.catch(() => {})
+  write.catch((error: unknown) => console.error('A Log Entry write was refused by the server', error))
 }
 
 /** Only the `NewLogEntry` fields are written, whatever else the argument carries. */
