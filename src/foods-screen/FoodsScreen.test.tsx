@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks'
 import type { nutrition } from 'data-platform'
-import { fireEvent, screen, waitFor } from '@testing-library/preact'
+import { fireEvent, screen, waitFor, within } from '@testing-library/preact'
 import { describe, expect, it, vi } from 'vitest'
 import type { Foods as FoodsPort } from '../foods/foods.ts'
 import { fakeFoods } from '../foods/fake-foods.ts'
@@ -30,6 +30,7 @@ describe('FoodsScreen list', () => {
     expect(items[1]).toHaveTextContent('Canteen schnitzel')
     expect(items[1]).toHaveTextContent('Work canteen · 620 kcal')
     expect(items[1]).toHaveTextContent('Estimated')
+    expect(within(items[1]).getByText('Estimated')).toHaveClass('estimated-mark')
   })
 
   it('says so when there are no Foods', async () => {

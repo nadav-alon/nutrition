@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { fireEvent, screen, waitFor, within } from '@testing-library/preact'
 import { SnackbarHost, resetSnackbar } from 'household-ui/ui/Snackbar.tsx'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -159,6 +160,15 @@ describe('LogScreen rows', () => {
     await setup({ extraEntries: [{ ...quickToast, name: 'Guess', estimated: true }] })
     const recentsSection = await screen.findByRole('region', { name: 'Recents' })
     expect(within(recentsSection).getAllByText('Estimated')).toHaveLength(1)
+  })
+
+  it('sets the Estimated mark in label-small on-surface-variant', async () => {
+    await setup({ extraEntries: [{ ...quickToast, name: 'Guess', estimated: true }] })
+    const recentsSection = await screen.findByRole('region', { name: 'Recents' })
+    expect(within(recentsSection).getByText('Estimated')).toHaveClass('estimated-mark')
+    const rule = readFileSync('src/screens.css', 'utf8').match(/\.estimated-mark\s*\{([^}]*)\}/)?.[1] ?? ''
+    expect(rule).toContain('color: var(--md-sys-color-on-surface-variant)')
+    for (const part of ['size', 'line-height', 'weight', 'tracking']) expect(rule).toContain(`var(--md-sys-typescale-label-small-${part})`)
   })
 })
 
