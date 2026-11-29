@@ -37,6 +37,13 @@ function renderScreen(props: Partial<DayScreenProps> = {}) {
 }
 
 describe('DayScreen day navigation', () => {
+  it('sets the Day heading as an item headline, still an h2', () => {
+    renderScreen()
+    const heading = screen.getByRole('heading', { name: 'Today' })
+    expect(heading).toHaveClass('item-headline')
+    expect(heading.tagName).toBe('H2')
+  })
+
   it('gives the Previous day and Next day buttons a tooltip equal to their label', () => {
     renderScreen()
     expect(screen.getByRole('button', { name: 'Previous day' })).toHaveAttribute('title', 'Previous day')

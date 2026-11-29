@@ -83,6 +83,19 @@ describe('LogScreen Recents, beyond the list', () => {
     expect(heading.tagName).toBe('H3')
   })
 
+  it('sets the confirm step Food name and the Quick entry title as item headlines, both h2', async () => {
+    await setup()
+    fireEvent.click(await screen.findByRole('button', { name: /^(?!Log ).*Schnitzel plate/ }))
+    const food = await screen.findByRole('heading', { name: 'Schnitzel plate' })
+    expect(food).toHaveClass('item-headline')
+    expect(food.tagName).toBe('H2')
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Quick entry' }))
+    const quick = screen.getByRole('heading', { name: 'Quick entry' })
+    expect(quick).toHaveClass('item-headline')
+    expect(quick.tagName).toBe('H2')
+  })
+
   it('shows no Recents heading when there are none', async () => {
     await setup({ withRecents: false })
     expect(screen.queryByText('Recents')).toBeNull()
