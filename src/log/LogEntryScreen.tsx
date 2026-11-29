@@ -5,6 +5,7 @@ import { Button } from 'household-ui/ui/Button.tsx'
 import { Select } from 'household-ui/ui/Select.tsx'
 import { TextField } from 'household-ui/ui/TextField.tsx'
 import { BackArrow } from '../BackArrow.tsx'
+import { roundForDisplay } from '../foods/supporting-line.ts'
 import { errorMessage } from '../error-message.ts'
 import type { LogEntry, LogEntryEdit, LogStore } from './log-store.ts'
 import { fromLocalInput, toLocalInput } from './local-datetime.ts'
@@ -81,13 +82,13 @@ export function LogEntryScreen({ store, entry, onDone }: LogEntryScreenProps) {
       <h2>{entry.name}</h2>
       <dl class="totals">
         <dt>Calories</dt>
-        <dd>{kcal} kcal</dd>
+        <dd>{roundForDisplay(kcal)} kcal</dd>
         <dt>Protein</dt>
-        <dd>{proteinG} g</dd>
+        <dd>{roundForDisplay(proteinG)} g</dd>
         <dt>Carbs</dt>
-        <dd>{carbsG} g</dd>
+        <dd>{roundForDisplay(carbsG)} g</dd>
         <dt>Fat</dt>
-        <dd>{fatG} g</dd>
+        <dd>{roundForDisplay(fatG)} g</dd>
       </dl>
       <form class="stack" onSubmit={handleSubmit}>
         <TextField

@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/preact'
+import { nutrition } from 'data-platform'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fakeLogStore } from './fake-log-store.ts'
 import { expectOneBackInAppBar, renderInAppBar } from '../test/render-in-app-bar.tsx'
@@ -78,6 +79,14 @@ describe('LogEntryScreen', () => {
     fireEvent.input(screen.getByLabelText('Servings'), { target: { value: '0' } })
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
     expect(screen.getByRole('alert')).toHaveTextContent(/positive/i)
+  })
+})
+
+describe('LogEntryScreen totals', () => {
+  it('rounds the four totals for display', async () => {
+    await setup({ ...schnitzel, nutrition: { kcal: nutrition.kcal(650.04), proteinG: nutrition.grams(30.26), carbsG: nutrition.grams(70.0000001), fatG: nutrition.grams(25.5) } })
+    const totals = [...document.querySelectorAll('dd')].map((dd) => dd.textContent)
+    expect(totals).toEqual(['650 kcal', '30.3 g', '70 g', '25.5 g'])
   })
 })
 
