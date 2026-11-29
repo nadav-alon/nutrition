@@ -7,7 +7,7 @@ import { fakeFoods } from '../foods/fake-foods.ts'
 import { apple, listed, schnitzel } from '../foods/foods.contract.ts'
 import { expectOneBackInAppBar, renderInAppBar } from '../test/render-in-app-bar.tsx'
 import { expectKitCheckbox } from '../test/kit-checkbox.ts'
-import { expectKitSearchBar } from '../test/kit-search-bar.ts'
+import { clearKitSearchBar, expectKitSearchBar } from '../test/kit-search-bar.ts'
 import { FoodsScreen } from './FoodsScreen.tsx'
 
 /** The FoodsScreen with the open form kept in state, as the router keeps it in the URL. */
@@ -64,7 +64,7 @@ describe('FoodsScreen search', () => {
     await searched('APP')
     expectKitSearchBar(screen.getByLabelText('Search'))
     expect(screen.getAllByRole('listitem')).toHaveLength(1)
-    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }))
+    clearKitSearchBar()
     expect(screen.getByLabelText('Search')).toHaveValue('')
     expect(screen.getAllByRole('listitem')).toHaveLength(2)
   })

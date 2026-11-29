@@ -11,7 +11,7 @@ import { quickToast, schnitzel } from '../log/log-store.contract.ts'
 import type { EstimateLink } from '../estimate-link.ts'
 import { expectOneBackInAppBar, renderInAppBar } from '../test/render-in-app-bar.tsx'
 import { expectKitCheckbox } from '../test/kit-checkbox.ts'
-import { expectKitSearchBar } from '../test/kit-search-bar.ts'
+import { clearKitSearchBar, expectKitSearchBar } from '../test/kit-search-bar.ts'
 import { LogScreen } from './LogScreen.tsx'
 
 const { grams, kcal } = nutrition
@@ -182,11 +182,14 @@ describe('LogScreen search', () => {
 
   it('searches through the kit search bar, and clearing it restores Recents', async () => {
     await setup()
-    expectKitSearchBar(screen.getByLabelText('Search foods'))
-    fireEvent.input(screen.getByLabelText('Search foods'), { target: { value: 'schnitzel' } })
+    await screen.findByRole('region', { name: 'Recents' })
+    const search = screen.getByLabelText('Search foods')
+    expectKitSearchBar(search)
+    fireEvent.input(search, { target: { value: 'schnitzel' } })
     expect(screen.queryByRole('region', { name: 'Recents' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }))
-    expect(screen.getByLabelText('Search foods')).toHaveValue('')
+    expect(within(screen.getByRole('region', { name: 'Foods' })).getByText('Schnitzel plate')).toBeInTheDocument()
+    clearKitSearchBar()
+    expect(search).toHaveValue('')
     expect(await screen.findByRole('region', { name: 'Recents' })).toBeInTheDocument()
   })
 
