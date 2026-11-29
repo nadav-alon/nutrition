@@ -85,6 +85,28 @@ function MacroBar({ macro: { label, unit }, eaten: rawEaten, target }: MacroBarP
   )
 }
 
+interface SummaryHeadlineProps {
+  eaten: number
+  target: number | undefined
+}
+
+/** The figure Day exists for: calories left, or over, or eaten when there is no Target. The meters carry the accessible reading. */
+function SummaryHeadline({ eaten: rawEaten, target }: SummaryHeadlineProps) {
+  const eaten = roundForDisplay(rawEaten)
+  const [figure, caption] =
+    target === undefined
+      ? [eaten, 'kcal eaten']
+      : eaten > target
+        ? [roundForDisplay(eaten - target), 'kcal over']
+        : [roundForDisplay(target - eaten), 'kcal left']
+  return (
+    <p class="summary-headline" aria-hidden="true">
+      <span class="summary-figure">{figure}</span>
+      <span class="summary-caption">{caption}</span>
+    </p>
+  )
+}
+
 /** One Day's Log Entries against the Member's Targets; stepping to earlier Days. */
 export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenEntry, onLog, onSetTargets, syncChip }: DayScreenProps) {
   const today = dayOf(now)
@@ -183,10 +205,13 @@ export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenE
         <p>Loading…</p>
       ) : (
         <>
-          <div class="macro-bars">
-            {MACROS.map((macro) => (
-              <MacroBar key={macro.key} macro={macro} eaten={total(macro.key)} target={memberTargets?.[macro.key]} />
-            ))}
+          <div class="day-summary">
+            <SummaryHeadline eaten={total('kcal')} target={memberTargets?.kcal} />
+            <div class="macro-bars">
+              {MACROS.map((macro) => (
+                <MacroBar key={macro.key} macro={macro} eaten={total(macro.key)} target={memberTargets?.[macro.key]} />
+              ))}
+            </div>
           </div>
           {entries.length === 0 ? (
             <p>Nothing logged this day.</p>
