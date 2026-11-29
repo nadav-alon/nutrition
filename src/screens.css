@@ -99,10 +99,6 @@ main.screen.sign-in .ui-button {
   gap: var(--md-sys-spacing-2);
 }
 
-.day-screen h3 {
-  margin: var(--md-sys-spacing-2) 0 var(--md-sys-spacing-1);
-}
-
 .day-screen .entry-list {
   margin: 0;
   padding: 0;

@@ -105,6 +105,15 @@ describe('DayScreen entries', () => {
     expect(screen.getByRole('group', { name: 'Breakfast' })).toBeInTheDocument()
   })
 
+  it('sets each Meal Type heading in the kit section heading style, still an h3', async () => {
+    const log = fakeLogStore()
+    await log.create(entry('Toast', 'breakfast', 8))
+    renderScreen({ log })
+    const heading = await screen.findByRole('heading', { name: /Breakfast/ })
+    expect(heading).toHaveClass('ui-section-heading')
+    expect(heading.tagName).toBe('H3')
+  })
+
   it('rounds a subtotal from the summed values, as the Day totals do, not from the rounded rows', async () => {
     const log = fakeLogStore()
     for (const name of ['A', 'B', 'C']) {

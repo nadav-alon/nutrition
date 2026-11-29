@@ -2,6 +2,7 @@ import { nutrition } from 'data-platform'
 import { useEffect, useState } from 'preact/hooks'
 import { Button } from 'household-ui/ui/Button.tsx'
 import { IconButton } from 'household-ui/ui/IconButton.tsx'
+import 'household-ui/ui/SectionHeading.css'
 import { ListRow } from 'household-ui/ui/ListRow.tsx'
 import ChevronLeft from '~icons/material-symbols/chevron-left'
 import ChevronRight from '~icons/material-symbols/chevron-right'
@@ -196,7 +197,7 @@ export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenE
               if (group.length === 0) return null
               return (
                 <section key={mealType} role="group" aria-labelledby={`meal-${mealType}-name`}>
-                  <h3 class="meal-heading">
+                  <h3 class="ui-section-heading meal-heading">
                     <span id={`meal-${mealType}-name`}>{MEAL_TYPE_LABELS[mealType]}</span>
                     <span class="meal-subtotal">{kcalProteinText({ kcal: sumNutrition(group, 'kcal'), proteinG: sumNutrition(group, 'proteinG') })}</span>
                   </h3>
