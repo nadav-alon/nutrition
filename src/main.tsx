@@ -16,4 +16,6 @@ render(
   document.getElementById('app')!,
 )
 
-startUpdateWatch((options) => registerSW({ ...options, immediate: true }))
+// Under `autoUpdate` the plugin reloads the page itself when a newer build activates; stop that so the kit's notice
+// stays up and Reload is what loads the new build.
+startUpdateWatch((options) => registerSW({ ...options, immediate: true, onNeedReload: () => {} }))
