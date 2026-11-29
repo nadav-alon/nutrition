@@ -10,6 +10,7 @@ import { dayLabel, dayOf, isDay, nextDay, previousDay, type Day } from '../day.t
 import { kcalProteinText, roundForDisplay, sumNutrition } from '../foods/supporting-line.ts'
 import type { LogEntry, LogStore } from '../log/log-store.ts'
 import type { SyncChip } from '../google-health/use-google-health-push.ts'
+import { MACROS, type MacroKey } from '../macros.ts'
 import { useSwipe } from './use-swipe.ts'
 import { useDayEntries } from '../log/use-day-entries.ts'
 import type { Targets, TargetsPort } from '../targets/targets-port.ts'
@@ -39,15 +40,6 @@ const MEAL_TYPE_LABELS: Record<nutrition.MealType, string> = {
   dinner: 'Dinner',
   snack: 'Snack',
 }
-
-type MacroKey = 'kcal' | 'proteinG' | 'carbsG' | 'fatG'
-
-const MACROS: readonly { key: MacroKey; label: string; unit: 'kcal' | 'g' }[] = [
-  { key: 'kcal', label: 'Calories', unit: 'kcal' },
-  { key: 'proteinG', label: 'Protein', unit: 'g' },
-  { key: 'carbsG', label: 'Carbs', unit: 'g' },
-  { key: 'fatG', label: 'Fat', unit: 'g' },
-]
 
 const CALORIES = MACROS.find((macro) => macro.key === 'kcal')!
 const MACRO_ROW = MACROS.filter((macro) => macro.key !== 'kcal')

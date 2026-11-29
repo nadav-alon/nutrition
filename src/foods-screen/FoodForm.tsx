@@ -7,17 +7,8 @@ import { TextField } from 'household-ui/ui/TextField.tsx'
 import { BackArrow } from '../BackArrow.tsx'
 import { errorMessage } from '../error-message.ts'
 import { useLeaveGuard } from '../log/use-leave-guard.ts'
+import { MACROS, type MacroKey } from '../macros.ts'
 import type { FoodChanges, FoodFields, Foods, SavedFood } from '../foods/foods.ts'
-
-type MacroKey = keyof nutrition.Nutrition
-
-/** The four per-Serving macros: how each is labelled and how a number becomes its Nutrition value. */
-const MACROS: readonly { key: MacroKey; label: string; toNutrition: (value: number) => number }[] = [
-  { key: 'kcal', label: 'Calories (kcal)', toNutrition: nutrition.kcal },
-  { key: 'proteinG', label: 'Protein (g)', toNutrition: nutrition.grams },
-  { key: 'carbsG', label: 'Carbs (g)', toNutrition: nutrition.grams },
-  { key: 'fatG', label: 'Fat (g)', toNutrition: nutrition.grams },
-]
 
 type Errors = Partial<Record<'name' | MacroKey, string>>
 /** Macro fields whose input holds text the number field could not parse, which it reports as empty. */
@@ -81,7 +72,7 @@ export function FoodForm({ foods, food, onDone }: FoodFormProps) {
         ...(place.trim() !== '' && { place: place.trim() }),
         ...(servingLabel.trim() !== '' && { servingLabel: servingLabel.trim() }),
         // Every macro passed validation above, so each converts.
-        perServing: Object.fromEntries(MACROS.map(({ key, toNutrition }) => [key, toNutrition(Number(draft.macros[key]))])) as unknown as nutrition.Nutrition,
+        perServing: Object.fromEntries(MACROS.map(({ key, fromNumber }) => [key, fromNumber(Number(draft.macros[key]))])) as unknown as nutrition.Nutrition,
         estimated: draft.estimated,
       },
     }
@@ -128,10 +119,10 @@ export function FoodForm({ foods, food, onDone }: FoodFormProps) {
         <TextField label="Name" value={draft.name} error={errors.name} onInput={(event) => setDraft({ ...draft, name: event.currentTarget.value })} />
         <TextField label="Place" value={draft.place} onInput={(event) => setDraft({ ...draft, place: event.currentTarget.value })} />
         <TextField label="Serving label" value={draft.servingLabel} onInput={(event) => setDraft({ ...draft, servingLabel: event.currentTarget.value })} />
-        {MACROS.map(({ key, label }) => (
+        {MACROS.map(({ key, fieldLabel }) => (
           <TextField
             key={key}
-            label={label}
+            label={fieldLabel}
             type="number"
             inputMode="decimal"
             step="any"

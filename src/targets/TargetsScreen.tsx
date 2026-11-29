@@ -1,22 +1,17 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import type { JSX } from 'preact'
-import { nutrition } from 'data-platform'
 import type { SettingsPort } from '../settings/settings-port.ts'
 import type { Targets, TargetsPort } from './targets-port.ts'
 import { GoogleHealthSwitch } from './GoogleHealthSwitch.tsx'
 import { Button } from 'household-ui/ui/Button.tsx'
 import { BackArrow } from '../BackArrow.tsx'
 import { StatusScreen } from '../StatusScreen.tsx'
+import { MACROS, type MacroKey } from '../macros.ts'
 import { TextField } from 'household-ui/ui/TextField.tsx'
 
-type FieldKey = Extract<'kcal' | 'proteinG' | 'carbsG' | 'fatG', keyof Targets>
+type FieldKey = MacroKey
 
-const FIELDS: { key: FieldKey; label: string; toTarget: (value: number) => Targets[FieldKey] }[] = [
-  { key: 'kcal', label: 'Calories (kcal)', toTarget: nutrition.kcal },
-  { key: 'proteinG', label: 'Protein (g)', toTarget: nutrition.grams },
-  { key: 'carbsG', label: 'Carbs (g)', toTarget: nutrition.grams },
-  { key: 'fatG', label: 'Fat (g)', toTarget: nutrition.grams },
-]
+const FIELDS = MACROS
 
 type Draft = Record<FieldKey, string>
 type Errors = Partial<Record<FieldKey, string>>
@@ -45,9 +40,9 @@ function validate(draft: Draft, badInput: BadInput): Errors {
 /** The Targets a validated draft stands for: an empty field is left out, so it is unset. */
 function toTargets(draft: Draft): Targets {
   const targets: Targets = {}
-  for (const { key, toTarget } of FIELDS) {
+  for (const { key, fromNumber } of FIELDS) {
     const text = draft[key].trim()
-    if (text !== '') (targets as Record<FieldKey, unknown>)[key] = toTarget(Number(text))
+    if (text !== '') (targets as Record<FieldKey, unknown>)[key] = fromNumber(Number(text))
   }
   return targets
 }
@@ -141,10 +136,10 @@ export function TargetsScreen({ targets: port, settings, onLeave }: TargetsScree
     <main class="screen targets">
       <BackArrow onClick={handleBack} />
       <form class="stack" noValidate onSubmit={handleSubmit}>
-        {FIELDS.map(({ key, label }) => (
+        {FIELDS.map(({ key, fieldLabel }) => (
           <TextField
             key={key}
-            label={label}
+            label={fieldLabel}
             type="number"
             inputMode="decimal"
             value={draft[key]}
