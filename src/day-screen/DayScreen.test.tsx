@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { act, fireEvent, render, screen, within } from '@testing-library/preact'
 import { describe, expect, it, vi } from 'vitest'
 import { nutrition } from 'data-platform'
@@ -256,8 +257,10 @@ describe('DayScreen without Targets', () => {
 
 describe('DayScreen targets', () => {
   const bar = (name: string) => screen.getByRole('meter', { name })
+  // Calories' visible text keeps to what was eaten: the headline carries what is left or over.
   const expectMeterReads = (name: string, figures: string) => {
-    expect(within(bar(name)).getByText(`${name} ${figures}`)).toBeInTheDocument()
+    const visible = name === 'Calories' ? figures.split(' · ')[0] : figures
+    expect(within(bar(name)).getByText(`${name} ${visible}`)).toBeInTheDocument()
     expect(bar(name)).toHaveAttribute('aria-valuetext', figures)
   }
 
@@ -345,7 +348,7 @@ describe('DayScreen robustness', () => {
     const targets = fakeTargetsPort()
     await targets.write({ kcal: kcal(0) })
     renderScreen({ targets })
-    expect(within(bar('Calories')).getByText('Calories 0 kcal eaten · 0 kcal left')).toBeInTheDocument()
+    expect(within(bar('Calories')).getByText('Calories 0 kcal eaten')).toBeInTheDocument()
     expect(bar('Calories').querySelector('progress')).toBeNull()
   })
 
@@ -490,5 +493,86 @@ describe('DayScreen Log in reach', () => {
     renderScreen()
     const log = screen.getByRole('button', { name: 'Log' })
     expect(log.closest('.day-log-bar')).not.toBeNull()
+  })
+})
+
+/** The declarations of the first rule in screens.css whose selector is exactly `selector`. */
+function cssRule(selector: string): string {
+  const css = readFileSync('src/screens.css', 'utf8')
+  const match = css.match(new RegExp(`(?:^|[}/])\\s*${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`))
+  if (!match) throw new Error(`No rule for ${selector}`)
+  return match[1]
+}
+
+describe('DayScreen summary card', () => {
+  it('sets calories remaining as a headline with a label caption on a card', async () => {
+    const log = fakeLogStore()
+    await log.create(entry('Toast', 'breakfast', 8, 400))
+    const targets = fakeTargetsPort()
+    await targets.write({ kcal: kcal(910) })
+    const { container } = renderScreen({ log, targets })
+    const card = container.querySelector('.day-summary')
+    expect(card).not.toBeNull()
+    const figure = card!.querySelector('.summary-figure')
+    expect(figure).toHaveTextContent('510')
+    expect(card!.querySelector('.summary-caption')).toHaveTextContent('kcal left')
+    expect(cssRule('.day-summary')).toContain('background: var(--md-sys-color-surface-container-highest)')
+    expect(cssRule('.summary-figure')).toContain('var(--md-sys-typescale-headline-small-size)')
+    expect(cssRule('.summary-caption')).toContain('var(--md-sys-typescale-label-medium-size)')
+  })
+
+  it('names calories over target and eaten without one', async () => {
+    const log = fakeLogStore()
+    await log.create(entry('Feast', 'dinner', 19, 2500))
+    const targets = fakeTargetsPort()
+    await targets.write({ kcal: kcal(2000) })
+    const over = renderScreen({ log, targets })
+    expect(over.container.querySelector('.summary-figure')).toHaveTextContent('500')
+    expect(over.container.querySelector('.summary-caption')).toHaveTextContent('kcal over')
+    over.unmount()
+    const none = renderScreen({ log })
+    expect(none.container.querySelector('.summary-figure')).toHaveTextContent('2500')
+    expect(none.container.querySelector('.summary-caption')).toHaveTextContent('kcal eaten')
+  })
+})
+
+describe('DayScreen summary layout', () => {
+  it('lays the three macros in a row inside the card, below calories', () => {
+    const { container } = renderScreen()
+    const card = container.querySelector('.day-summary')!
+    const row = card.querySelector('.macro-row')!
+    expect(within(row as HTMLElement).getAllByRole('meter').map((meter) => meter.getAttribute('aria-label'))).toEqual([
+      'Protein',
+      'Carbs',
+      'Fat',
+    ])
+    const calories = within(card as HTMLElement).getByRole('meter', { name: 'Calories' })
+    expect(calories.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(row.contains(calories)).toBe(false)
+  })
+
+  it('keeps every row of the summary at least 8dp apart', () => {
+    for (const selector of ['.day-summary', '.macro-row', '.macro-bar']) {
+      expect(cssRule(selector)).toMatch(/gap: var\(--md-sys-spacing-(?:[2-9]|\d\d)\)/)
+    }
+  })
+})
+
+describe('DayScreen macro bar colours', () => {
+  it('fills in primary on a secondary-container track, 4dp tall, rounded, in every engine', () => {
+    const bar = cssRule('.macro-bar progress')
+    expect(bar).toContain('appearance: none')
+    expect(bar).toContain('height: 0.25rem')
+    expect(bar).toContain('border: 0')
+    expect(bar).toContain('border-radius')
+    expect(bar).toContain('background: var(--md-sys-color-secondary-container)')
+    expect(cssRule('.macro-bar progress::-webkit-progress-bar')).toContain('background: var(--md-sys-color-secondary-container)')
+    expect(cssRule('.macro-bar progress::-webkit-progress-value')).toContain('background: var(--md-sys-color-primary)')
+    expect(cssRule('.macro-bar progress::-moz-progress-bar')).toContain('background: var(--md-sys-color-primary)')
+  })
+
+  it('fills an over-target bar in error', () => {
+    expect(cssRule('.macro-bar.over progress::-webkit-progress-value')).toContain('background: var(--md-sys-color-error)')
+    expect(cssRule('.macro-bar.over progress::-moz-progress-bar')).toContain('background: var(--md-sys-color-error)')
   })
 })

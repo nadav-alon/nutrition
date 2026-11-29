@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/preact'
+import { fireEvent, render, screen, waitFor } from '@testing-library/preact'
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest'
 import { core, nutrition } from 'data-platform'
 import { FirestoreApp } from './FirestoreApp.tsx'
@@ -39,7 +39,7 @@ it('logs a Food, which then appears on today\'s Day against the Targets', async 
       <FirestoreApp db={db} />
     </MemberContext.Provider>,
   )
-  expect(await screen.findByText(/0 kcal eaten · 2000 kcal left/)).toBeInTheDocument()
+  expect(await screen.findByRole('meter', { name: 'Calories' })).toHaveAttribute('aria-valuetext', '0 kcal eaten · 2000 kcal left')
   fireEvent.click(screen.getByRole('button', { name: 'Log' }))
   fireEvent.input(await screen.findByLabelText('Search foods'), { target: { value: 'schnitzel' } })
   fireEvent.click(await screen.findByRole('button', { name: /Canteen schnitzel/ }))
@@ -48,5 +48,5 @@ it('logs a Food, which then appears on today\'s Day against the Targets', async 
   expect(await screen.findByRole('heading', { name: 'Today' })).toBeInTheDocument()
   expect(await screen.findByText('Canteen schnitzel')).toBeInTheDocument()
   // The remounted Day hears the Targets again a moment after its entries.
-  expect(await within(screen.getByRole('meter', { name: 'Calories' })).findByText(/620 kcal eaten · 1380 kcal left/)).toBeInTheDocument()
+  await waitFor(() => expect(screen.getByRole('meter', { name: 'Calories' })).toHaveAttribute('aria-valuetext', '620 kcal eaten · 1380 kcal left'))
 })
