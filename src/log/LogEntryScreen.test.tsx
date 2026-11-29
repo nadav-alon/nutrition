@@ -115,6 +115,33 @@ describe('LogEntryScreen in-flight guard', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
     expect(screen.getByRole('button', { name: 'Delete' })).toBeEnabled()
   })
+
+  it('sends one softDelete for a double Delete and disables Save and Delete while deleting', async () => {
+    const { store, onDone } = await setup()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    let finish: () => void = () => {}
+    const softDelete = vi.spyOn(store, 'softDelete').mockImplementation(() => new Promise<void>((resolve) => (finish = resolve)))
+    fireEvent.input(screen.getByLabelText('Servings'), { target: { value: '3' } })
+    const del = screen.getByRole('button', { name: 'Delete' })
+    fireEvent.click(del)
+    fireEvent.click(del)
+    expect(softDelete).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Delete' })).toBeDisabled())
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    finish()
+    await waitFor(() => expect(onDone).toHaveBeenCalled())
+  })
+
+  it('re-enables Save and Delete after a failed delete', async () => {
+    const { store } = await setup()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    vi.spyOn(store, 'softDelete').mockRejectedValue(new Error('boom'))
+    fireEvent.input(screen.getByLabelText('Servings'), { target: { value: '3' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument())
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeEnabled()
+  })
 })
 
 describe('LogEntryScreen Meal Type and eaten time', () => {
