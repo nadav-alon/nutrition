@@ -240,6 +240,12 @@ describe('TargetsScreen', () => {
       expect(toggle).toHaveAccessibleDescription(/Google account linked in the Google Health app/)
     })
 
+    it('is drawn as the kit switch, with a track around its input', async () => {
+      renderScreen()
+      const toggle = await screen.findByRole('switch', { name: 'Push to Google Health' })
+      expect(toggle.closest('.ui-switch')?.querySelector('.ui-switch__track')).not.toBeNull()
+    })
+
     it('writes the switch to the settings port and shows it on again after a reload', async () => {
       const settings = fakeSettingsPort()
       const view = renderScreen({ settings })
