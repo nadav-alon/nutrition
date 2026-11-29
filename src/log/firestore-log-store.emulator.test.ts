@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterAll, describe, expect, it } from 'vitest'
-import { disableNetwork, enableNetwork, waitForPendingWrites } from 'firebase/firestore'
+import { disableNetwork, enableNetwork, waitForPendingWrites, type Firestore } from 'firebase/firestore'
 import { core } from 'data-platform'
 import { startEmulator, type Emulator } from '../test/emulator.ts'
 import { firestoreLogStore } from './firestore-log-store.ts'
@@ -8,15 +8,24 @@ import { entryOf, logStoreContract, quickToast, schnitzel, watchDay } from './lo
 import { servings } from './servings.ts'
 
 let emulator: Emulator
+const clients: Firestore[] = []
+
+/** A clean emulator and a new client for the Member; writes a test left in flight land before the wipe, not after it. */
+async function freshClient(): Promise<Firestore> {
+  emulator ??= await startEmulator()
+  await Promise.all(clients.map((client) => waitForPendingWrites(client)))
+  await emulator.reset(['member'])
+  const db = emulator.client('member')
+  clients.push(db)
+  return db
+}
 
 afterAll(async () => {
   await emulator?.close()
 })
 
 logStoreContract('firestoreLogStore', async () => {
-  emulator ??= await startEmulator()
-  await emulator.reset(['member'])
-  return firestoreLogStore(emulator.client('member'), core.uid('member'))
+  return firestoreLogStore(await freshClient(), core.uid('member'))
 })
 
 describe('firestoreLogStore with the network off', () => {
@@ -24,9 +33,7 @@ describe('firestoreLogStore with the network off', () => {
 
   /** A store whose client cannot reach the server, and a second client reading what the server holds. */
   async function offline() {
-    emulator ??= await startEmulator()
-    await emulator.reset(['member'])
-    const db = emulator.client('member')
+    const db = await freshClient()
     const store = firestoreLogStore(db, member)
     const server = firestoreLogStore(emulator.client('member'), member)
     return {
