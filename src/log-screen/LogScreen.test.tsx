@@ -11,6 +11,7 @@ import { quickToast, schnitzel } from '../log/log-store.contract.ts'
 import type { EstimateLink } from '../estimate-link.ts'
 import { expectOneBackInAppBar, renderInAppBar } from '../test/render-in-app-bar.tsx'
 import { expectKitCheckbox } from '../test/kit-checkbox.ts'
+import { clearKitSearchBar, expectKitSearchBar } from '../test/kit-search-bar.ts'
 import { LogScreen } from './LogScreen.tsx'
 
 const { grams, kcal } = nutrition
@@ -177,6 +178,19 @@ describe('LogScreen search', () => {
 
     fireEvent.input(search, { target: { value: 'pizza' } })
     expect(screen.getByText('No Foods match.')).toBeInTheDocument()
+  })
+
+  it('searches through the kit search bar, and clearing it restores Recents', async () => {
+    await setup()
+    await screen.findByRole('region', { name: 'Recents' })
+    const search = screen.getByLabelText('Search foods')
+    expectKitSearchBar(search)
+    fireEvent.input(search, { target: { value: 'schnitzel' } })
+    expect(screen.queryByRole('region', { name: 'Recents' })).toBeNull()
+    expect(within(screen.getByRole('region', { name: 'Foods' })).getByText('Schnitzel plate')).toBeInTheDocument()
+    clearKitSearchBar()
+    expect(search).toHaveValue('')
+    expect(await screen.findByRole('region', { name: 'Recents' })).toBeInTheDocument()
   })
 
   it('follows Foods added while searching', async () => {

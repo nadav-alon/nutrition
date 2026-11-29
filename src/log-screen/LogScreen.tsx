@@ -4,7 +4,7 @@ import { Button } from 'household-ui/ui/Button.tsx'
 import { showSnackbar } from 'household-ui/ui/Snackbar.tsx'
 import { SectionHeading } from 'household-ui/ui/SectionHeading.tsx'
 import { ListRow } from 'household-ui/ui/ListRow.tsx'
-import { TextField } from 'household-ui/ui/TextField.tsx'
+import { SearchBar } from 'household-ui/ui/SearchBar.tsx'
 import { type Day } from '../day.ts'
 import type { EstimateLink } from '../estimate-link.ts'
 import type { Foods, SavedFood } from '../foods/foods.ts'
@@ -151,12 +151,7 @@ export function LogScreen({ log, foods, day, now, onDone, estimate }: LogScreenP
   return (
     <main class="screen log-screen">
       <BackArrow onClick={onDone} />
-      <TextField
-        label="Search foods"
-        type="search"
-        value={query}
-        onInput={(event) => setQuery(event.currentTarget.value)}
-      />
+      <SearchBar label="Search foods" value={query} onChange={setQuery} />
       {loadError !== null && <p role="alert">{loadError}</p>}
       {actionError !== null && <p role="alert">{actionError}</p>}
       {searching ? (

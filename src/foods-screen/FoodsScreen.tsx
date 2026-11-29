@@ -2,7 +2,7 @@ import { nutrition } from 'data-platform'
 import { useEffect, useState } from 'preact/hooks'
 import { Button } from 'household-ui/ui/Button.tsx'
 import { ListRow } from 'household-ui/ui/ListRow.tsx'
-import { TextField } from 'household-ui/ui/TextField.tsx'
+import { SearchBar } from 'household-ui/ui/SearchBar.tsx'
 import { BackArrow } from '../BackArrow.tsx'
 import { StatusScreen } from '../StatusScreen.tsx'
 import { errorMessage } from '../error-message.ts'
@@ -53,7 +53,7 @@ export function FoodsScreen({ foods, form, onOpenForm, onCloseForm, onLeave }: F
   return (
     <main class="screen foods">
       <BackArrow onClick={onLeave} />
-      <TextField label="Search" type="search" value={query} onInput={(event) => setQuery(event.currentTarget.value)} />
+      <SearchBar label="Search" value={query} onChange={setQuery} />
       {list.length === 0 ? (
         <p>No Foods yet.</p>
       ) : shown.length === 0 ? (
