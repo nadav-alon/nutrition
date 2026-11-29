@@ -37,16 +37,18 @@ export interface LogScreenProps {
   estimate?: EstimateLink
 }
 
-/** What a Recent's row shows and what picking it confirms, resolved once from the Recent and the live Foods. */
-interface RecentRow {
+/** What a row on the choose step shows and what picking it confirms: a Recent, or a Food only listed. */
+type PickRow = PickRowFields & ({ recent: true } | { recent: false })
+/** A row for something logged before, so it can be logged again in one tap. */
+type RecentPickRow = PickRowFields & { recent: true }
+
+interface PickRowFields {
   key: string
   name: string
   place?: string
   perServing: nutrition.Nutrition
   estimated: boolean
   picked: Picked
-  /** Whether it was logged before, so it can be logged again in one tap; false for a Food only listed. */
-  recent: boolean
 }
 
 /** The confirm step's subject for a saved Food. */
@@ -60,8 +62,13 @@ function pickedFood(food: SavedFood): Picked {
   }
 }
 
+/** A saved Food as a row; `recent` is whether it was logged before. */
+function foodRow(food: SavedFood, recent: boolean): PickRow {
+  return { key: food.id, name: food.name, place: food.place, perServing: food.perServing, estimated: food.estimated, picked: pickedFood(food), recent }
+}
+
 /** A Recent as a row; undefined when it is a Food that is no longer there. */
-function recentRow(recent: Recent, foodsById: ReadonlyMap<nutrition.FoodId, SavedFood>): RecentRow | undefined {
+function recentRow(recent: Recent, foodsById: ReadonlyMap<nutrition.FoodId, SavedFood>): RecentPickRow | undefined {
   if (recent.kind === 'quick') {
     const estimated = recent.estimated === true
     return {
@@ -75,7 +82,7 @@ function recentRow(recent: Recent, foodsById: ReadonlyMap<nutrition.FoodId, Save
   }
   const food = foodsById.get(recent.foodId)
   if (!food) return undefined
-  return { key: food.id, name: food.name, place: food.place, perServing: food.perServing, estimated: food.estimated, picked: pickedFood(food), recent: true }
+  return { ...foodRow(food, true), recent: true }
 }
 
 /** Which step of logging the screen is on: choosing what to log, confirming a pick, or typing a Quick Entry. */
@@ -119,15 +126,15 @@ export function LogScreen({ log, foods, day, now, onDone, estimate }: LogScreenP
   const offered = recents(recentEntries, foodsById).flatMap((recent) => recentRow(recent, foodsById) ?? [])
   const offeredFoodIds = new Set(offered.map((row) => row.key))
   // Foods not already offered as a Recent, by name, so a Food never logged can be found without typing.
-  const otherRows = savedFoods
+  const remainingFoodRows = savedFoods
     .filter((food) => !offeredFoodIds.has(food.id))
     .sort((a, b) => a.name.localeCompare(b.name))
-    .map((food): RecentRow => ({ key: food.id, name: food.name, place: food.place, perServing: food.perServing, estimated: food.estimated, picked: pickedFood(food), recent: false }))
+    .map((food) => foodRow(food, false))
   // One list, so a Food keeps its row when logging it moves it from the rest of the Foods into Recents.
-  const rows = [...offered, ...otherRows]
+  const recentsSectionRows: readonly PickRow[] = [...offered, ...remainingFoodRows]
 
   /** Logs one Serving of a Recent at the Day's default eaten time, stays on this screen, and offers Undo. */
-  const logNow = async (row: RecentRow) => {
+  const logNow = async (row: RecentPickRow) => {
     if (inFlight.current) return
     inFlight.current = true
     setBusy(true)
@@ -191,11 +198,11 @@ export function LogScreen({ log, foods, day, now, onDone, estimate }: LogScreenP
         </section>
       ) : (
         <>
-          {rows.length > 0 && (
+          {recentsSectionRows.length > 0 && (
             <section aria-label="Recents">
               <SectionHeading level={3}>Recents</SectionHeading>
               <ul class="entry-list">
-                {rows.map((row) => (
+                {recentsSectionRows.map((row) => (
                   <ListRow
                     key={row.key}
                     headline={row.name}
