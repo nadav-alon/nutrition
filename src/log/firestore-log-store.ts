@@ -40,7 +40,7 @@ export function firestoreLogStore(db: Firestore, uid: core.Uid): LogStore {
       return onSnapshot(
         day,
         (snapshot) => {
-          onEntries(snapshot.docs.filter(isLive).flatMap(toLogEntry))
+          onEntries(snapshot.docs.filter(isLive).map(toLogEntry).filter(isPresent))
         },
         onError,
       )
@@ -51,7 +51,7 @@ export function firestoreLogStore(db: Firestore, uid: core.Uid): LogStore {
       while (live.length < count) {
         const page = query(entries, orderBy('eatenAt', 'desc'), ...(after ? [startAfter(after)] : []), limit(count))
         const { docs } = await getDocs(page)
-        live.push(...docs.filter(isLive).flatMap(toLogEntry))
+        live.push(...docs.filter(isLive).map(toLogEntry).filter(isPresent))
         if (docs.length < count) break
         after = docs[docs.length - 1]
       }
@@ -88,7 +88,12 @@ export function firestoreLogStore(db: Firestore, uid: core.Uid): LogStore {
     async unsynced() {
       // Firestore cannot query for an absent field, so every entry is read and the outstanding ones kept.
       const { docs } = await getDocs(query(entries, orderBy('eatenAt')))
-      return docs.flatMap((snapshot) => toLogEntry(snapshot).flatMap((entry) => unsyncedEntry(entry, !isLive(snapshot)) ?? []))
+      // A malformed document is skipped even when it is soft-deleted and carries a `googleHealthId`: its Google Health
+      // record stays until the document is repaired, and the console warning is the only sign.
+      return docs.flatMap((snapshot) => {
+        const entry = toLogEntry(snapshot)
+        return (entry && unsyncedEntry(entry, !isLive(snapshot))) ?? []
+      })
     },
   }
 }
@@ -117,17 +122,17 @@ function toDocument(entry: NewLogEntry): DocumentData {
 /**
  * A write still waiting on the server holds its server timestamps as estimates, so a local read parses like a confirmed one.
  * A malformed document (the MCP server writes the same collection) is skipped with a console warning naming it, so it
- * cannot fail the rest of the log: the result is empty for it, one entry otherwise.
+ * cannot fail the rest of the log: the result is `undefined` for it.
  */
-function toLogEntry(snapshot: DocumentSnapshot): LogEntry[] {
+function toLogEntry(snapshot: DocumentSnapshot): LogEntry | undefined {
   const parsed = nutrition.logEntrySchema.safeParse(snapshot.data({ serverTimestamps: 'estimate' }))
   if (!parsed.success) {
     console.warn(`Skipping malformed Log Entry ${snapshot.ref.path}`, parsed.error)
-    return []
+    return undefined
   }
   const data = parsed.data
   const { eatenAt } = data
-  return [{
+  return {
     id: nutrition.logEntryId(snapshot.id),
     name: data.name,
     source: data.source,
@@ -138,7 +143,11 @@ function toLogEntry(snapshot: DocumentSnapshot): LogEntry[] {
     ...(data.estimated && { estimated: true as const }),
     ...(data.googleHealthId === undefined ? {} : { googleHealthId: data.googleHealthId }),
     ...(data.googleHealthStale === true ? { googleHealthStale: true as const } : {}),
-  }]
+  }
+}
+
+function isPresent<T>(value: T | undefined): value is T {
+  return value !== undefined
 }
 
 /** Whether a stored entry is live: it has no `deletedAt`. */

@@ -5,6 +5,8 @@ import { core } from 'data-platform'
 import { startEmulator, type Emulator } from '../test/emulator.ts'
 import { firestoreLogStore } from './firestore-log-store.ts'
 import { DAY_END, DAY_START, entryOf, logStoreContract, quickToast, schnitzel, watchDay } from './log-store.contract.ts'
+import { fakeGoogleHealth } from '../google-health/fake-google-health.ts'
+import { syncToGoogleHealth } from '../google-health/sync-to-google-health.ts'
 import { servings } from './servings.ts'
 
 let emulator: Emulator
@@ -82,12 +84,13 @@ describe('firestoreLogStore with the network off', () => {
 
 describe('firestoreLogStore with a malformed Log Entry document', () => {
   const member = core.uid('member')
+  const BAD_PATH = `nutritionLogs/${member}/entries/bad`
 
   /** A store holding one good entry and one document the schema rejects, the way the MCP server could leave it. */
   async function withMalformed() {
     const store = firestoreLogStore(await freshClient(), member)
     await store.create(schnitzel)
-    await emulator.seed('nutritionLogs/member/entries/bad', { name: 'Broken', eatenAt: schnitzel.eatenAt, servings: 'lots' })
+    await emulator.seed(BAD_PATH, { name: 'Broken', eatenAt: schnitzel.eatenAt, servings: 'lots' })
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     return { store, warn }
   }
@@ -99,22 +102,31 @@ describe('firestoreLogStore with a malformed Log Entry document', () => {
   it('leaves the rest of the Day visible and warns naming the skipped document', async () => {
     const { store, warn } = await withMalformed()
     const failures: Error[] = []
-    const day = store.watchDay(DAY_START, DAY_END, () => {}, (error) => failures.push(error))
-    const watched = watchDay(store)
-    await watched.names(['Schnitzel plate'])
-    day()
-    watched.unsubscribe()
+    const entries = vi.fn()
+    const stopWatching = store.watchDay(DAY_START, DAY_END, entries, (error) => failures.push(error))
+    await vi.waitFor(() => expect(entries).toHaveBeenCalled())
+    stopWatching()
+    expect(entries.mock.calls.at(-1)?.[0].map((entry: { name: string }) => entry.name)).toEqual(['Schnitzel plate'])
     expect(failures).toEqual([])
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('nutritionLogs/member/entries/bad'), expect.anything())
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining(BAD_PATH), expect.anything())
   })
 
-  it('still returns the good entries from recent', async () => {
-    const { store } = await withMalformed()
+  it('still returns the good entries from recent, warning naming the skipped document', async () => {
+    const { store, warn } = await withMalformed()
     expect((await store.recent(5)).map((entry) => entry.name)).toEqual(['Schnitzel plate'])
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining(BAD_PATH), expect.anything())
   })
 
-  it('still returns the good entries from unsynced', async () => {
-    const { store } = await withMalformed()
+  it('still returns the good entries from unsynced, warning naming the skipped document', async () => {
+    const { store, warn } = await withMalformed()
     expect((await store.unsynced()).map(({ entry }) => entry.name)).toEqual(['Schnitzel plate'])
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining(BAD_PATH), expect.anything())
+  })
+
+  it('syncs the good entries to Google Health through a log holding one', async () => {
+    const { store } = await withMalformed()
+    const health = fakeGoogleHealth({ connected: true })
+    expect(await syncToGoogleHealth(store, health)).toEqual({ status: 'synced', pushed: 1, queued: 0 })
+    expect(health.created.map((point) => point.entry.name)).toEqual(['Schnitzel plate'])
   })
 })
