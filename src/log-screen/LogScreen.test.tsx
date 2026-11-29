@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/preact'
+import { SnackbarHost, resetSnackbar } from 'household-ui/ui/Snackbar.tsx'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nutrition } from 'data-platform'
 import { day, dayEnd, dayStart, type Day } from '../day.ts'
@@ -24,6 +25,7 @@ const schnitzelFields: FoodFields = {
 beforeEach(() => {
   // A step entry left by an earlier test would count as the current test's own.
   history.replaceState(null, '', location.href)
+  resetSnackbar()
 })
 
 const TODAY = day('2026-03-10')
@@ -34,17 +36,23 @@ async function setup({
   withRecents = true,
   viewed = TODAY,
   extraEntries = [],
-}: { withRecents?: boolean; viewed?: Day; extraEntries?: readonly Parameters<LogStore['create']>[0][] } = {}) {
+  foodEstimated = false,
+}: { withRecents?: boolean; foodEstimated?: boolean; viewed?: Day; extraEntries?: readonly Parameters<LogStore['create']>[0][] } = {}) {
   const foods: Foods = fakeFoods()
   const log: LogStore = fakeLogStore()
-  const foodId = await foods.add(schnitzelFields)
+  const foodId = await foods.add({ ...schnitzelFields, estimated: foodEstimated })
   if (withRecents) {
     await log.create({ ...schnitzel, source: { kind: 'food', foodId } })
     await log.create(quickToast)
     for (const extra of extraEntries) await log.create(extra)
   }
   const onDone = vi.fn()
-  const view = renderInAppBar(<LogScreen log={log} foods={foods} day={viewed} now={NOW} onDone={onDone} />)
+  const view = renderInAppBar(
+    <>
+      <LogScreen log={log} foods={foods} day={viewed} now={NOW} onDone={onDone} />
+      <SnackbarHost />
+    </>,
+  )
   return { foods, log, foodId, onDone, ...view }
 }
 
@@ -165,7 +173,7 @@ function entriesOn(log: LogStore, viewed: Day) {
 describe('LogScreen confirm step', () => {
   it('logs a Recent Food as per-Serving Nutrition × servings, with the guessed Meal Type, and returns to the Day', async () => {
     const { log, foodId, onDone } = await setup()
-    fireEvent.click(await screen.findByRole('button', { name: /Schnitzel plate/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /^(?!Log ).*Schnitzel plate/ }))
 
     expect(screen.getByLabelText('Servings')).toHaveValue(1)
     expect(screen.getByLabelText('Meal type')).toHaveValue('lunch')
@@ -187,7 +195,7 @@ describe('LogScreen confirm step', () => {
 
   it('shows kcal and macros for the chosen Servings, following the Servings field', async () => {
     await setup()
-    fireEvent.click(await screen.findByRole('button', { name: /Schnitzel plate/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /^(?!Log ).*Schnitzel plate/ }))
     const summary = screen.getByLabelText('Nutrition for these Servings')
     expect(summary).toHaveTextContent('500 kcal · 30 g protein · 50 g carbs · 20 g fat')
     fireEvent.input(screen.getByLabelText('Servings'), { target: { value: '1.5' } })
@@ -196,7 +204,7 @@ describe('LogScreen confirm step', () => {
 
   it('keeps showing kcal and macros for the Servings while the eaten time is cleared', async () => {
     await setup()
-    fireEvent.click(await screen.findByRole('button', { name: /Schnitzel plate/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /^(?!Log ).*Schnitzel plate/ }))
     fireEvent.input(screen.getByLabelText('Eaten at'), { target: { value: '' } })
     expect(screen.getByLabelText('Nutrition for these Servings')).toHaveTextContent('500 kcal')
   })
@@ -213,7 +221,7 @@ describe('LogScreen confirm step', () => {
 
   it('logging a Food that is not Estimated stores no estimated flag', async () => {
     const { log, onDone } = await setup()
-    fireEvent.click(await screen.findByRole('button', { name: /Schnitzel plate/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /^(?!Log ).*Schnitzel plate/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(onDone).toHaveBeenCalled())
     const logged = entriesOn(log, TODAY).find((entry) => entry.eatenAt.getTime() === NOW.getTime())
@@ -235,7 +243,7 @@ describe('LogScreen confirm step', () => {
   it('logs a Food found by search', async () => {
     const { log, onDone } = await setup({ withRecents: false })
     fireEvent.input(screen.getByLabelText('Search foods'), { target: { value: 'canteen' } })
-    fireEvent.click(await screen.findByRole('button', { name: /Schnitzel plate/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /^(?!Log ).*Schnitzel plate/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(onDone).toHaveBeenCalled())
     expect(entriesOn(log, TODAY).map((entry) => entry.name)).toEqual(['Schnitzel plate'])
@@ -243,7 +251,7 @@ describe('LogScreen confirm step', () => {
 
   it('logging a Quick Entry Recent again makes a new Quick Entry with the same name and Nutrition', async () => {
     const { log, onDone } = await setup()
-    fireEvent.click(await screen.findByRole('button', { name: /Toast/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /^(?!Log ).*Toast/ }))
     fireEvent.input(screen.getByLabelText('Servings'), { target: { value: '2' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(onDone).toHaveBeenCalled())
@@ -253,7 +261,7 @@ describe('LogScreen confirm step', () => {
 
   it('logging an Estimated Quick Entry Recent again keeps it Estimated', async () => {
     const { log, onDone } = await setup({ extraEntries: [{ ...quickToast, name: 'Guess', estimated: true }] })
-    fireEvent.click(await screen.findByRole('button', { name: /Guess/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /^(?!Log ).*Guess/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(onDone).toHaveBeenCalled())
     const logged = entriesOn(log, TODAY).find((entry) => entry.name === 'Guess' && entry.eatenAt.getTime() === NOW.getTime())
@@ -262,7 +270,7 @@ describe('LogScreen confirm step', () => {
 
   it('logging a non-Estimated Quick Entry Recent again stores no Estimated flag', async () => {
     const { log, onDone } = await setup()
-    fireEvent.click(await screen.findByRole('button', { name: /Toast/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /^(?!Log ).*Toast/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(onDone).toHaveBeenCalled())
     const logged = entriesOn(log, TODAY).find((entry) => entry.name === 'Toast' && entry.eatenAt.getTime() === NOW.getTime())
@@ -272,7 +280,7 @@ describe('LogScreen confirm step', () => {
 
   it('guesses the Meal Type from the eaten time until the Member picks one', async () => {
     await setup()
-    fireEvent.click(await screen.findByRole('button', { name: /Schnitzel plate/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /^(?!Log ).*Schnitzel plate/ }))
     fireEvent.input(screen.getByLabelText('Eaten at'), { target: { value: '2026-03-10T08:00' } })
     expect(screen.getByLabelText('Meal type')).toHaveValue('breakfast')
     fireEvent.change(screen.getByLabelText('Meal type'), { target: { value: 'snack' } })
@@ -282,7 +290,7 @@ describe('LogScreen confirm step', () => {
 
   it('defaults the eaten time on an earlier Day to that Day at the current clock time', async () => {
     const { log, onDone } = await setup({ viewed: day('2026-03-08') })
-    fireEvent.click(await screen.findByRole('button', { name: /Schnitzel plate/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /^(?!Log ).*Schnitzel plate/ }))
     expect(screen.getByLabelText('Eaten at')).toHaveValue('2026-03-08T13:05')
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(onDone).toHaveBeenCalled())
@@ -291,7 +299,7 @@ describe('LogScreen confirm step', () => {
 
   it('goes back to choosing without logging', async () => {
     const { log, onDone } = await setup()
-    fireEvent.click(await screen.findByRole('button', { name: /Toast/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /^(?!Log ).*Toast/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
     expect(await screen.findByRole('region', { name: 'Recents' })).toBeInTheDocument()
     expect(onDone).not.toHaveBeenCalled()
@@ -300,7 +308,7 @@ describe('LogScreen confirm step', () => {
 
   it('blocks saving zero servings with a message', async () => {
     const { onDone } = await setup()
-    fireEvent.click(await screen.findByRole('button', { name: /Toast/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /^(?!Log ).*Toast/ }))
     fireEvent.input(screen.getByLabelText('Servings'), { target: { value: '0' } })
     expect(screen.getByText(/Servings must be a positive number/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
@@ -310,7 +318,7 @@ describe('LogScreen confirm step', () => {
   it('shows a failed save and stays on the confirm step', async () => {
     const { log, onDone } = await setup()
     vi.spyOn(log, 'create').mockRejectedValue(new Error('offline'))
-    fireEvent.click(await screen.findByRole('button', { name: /Toast/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /^(?!Log ).*Toast/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('offline')
     expect(onDone).not.toHaveBeenCalled()
@@ -673,7 +681,7 @@ describe('LogScreen back arrow', () => {
 
   it('has one Back on the Confirm step', async () => {
     await setup()
-    fireEvent.click(await screen.findByRole('button', { name: /Schnitzel plate/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /^(?!Log ).*Schnitzel plate/ }))
     await screen.findByLabelText('Servings')
     expectOneBackInAppBar()
   })
@@ -683,7 +691,7 @@ describe('LogScreen system back', () => {
   it('returns from the confirm step to the Log list', async () => {
     const { onDone } = await setup()
     const depth = history.length
-    fireEvent.click(await screen.findByRole('button', { name: /Toast/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /^(?!Log ).*Toast/ }))
     expect(history.length).toBe(depth + 1)
     history.back()
     expect(await screen.findByLabelText('Search foods')).toBeInTheDocument()
@@ -700,7 +708,7 @@ describe('LogScreen system back', () => {
 
   it('leaves the history where it started once a step is saved', async () => {
     const { onDone } = await setup()
-    fireEvent.click(await screen.findByRole('button', { name: /Toast/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /^(?!Log ).*Toast/ }))
     const depth = history.length
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(onDone).toHaveBeenCalled())
@@ -712,7 +720,7 @@ describe('LogScreen system back', () => {
 describe('LogScreen system back, beyond one visit', () => {
   it('drops a step entry it remounts onto, so the list needs one Back, not two', async () => {
     const { onDone, unmount } = await setup()
-    fireEvent.click(await screen.findByRole('button', { name: /Toast/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /^(?!Log ).*Toast/ }))
     expect(history.state).toMatchObject({ logStep: true })
     unmount()
     const remounted = renderInAppBar(<LogScreen log={fakeLogStore()} foods={fakeFoods()} day={TODAY} now={NOW} onDone={onDone} />)
@@ -730,5 +738,72 @@ describe('LogScreen system back, beyond one visit', () => {
     history.back()
     expect(await screen.findByLabelText('Search foods')).toBeInTheDocument()
     expect(onDone).not.toHaveBeenCalled()
+  })
+})
+
+describe('LogScreen Recents, log now', () => {
+  const logNowOf = async (name: string) => within((await screen.findByText(name)).closest('li')!).getByRole('button', { name: /^Log .* now$/ })
+  const addedAtNow = async (log: LogStore) => (await log.recent(10)).filter((entry) => entry.eatenAt.getTime() === NOW.getTime())
+
+  it('logs 1 serving at the default eaten time with the guessed Meal Type, stays on the screen, and Undo soft-deletes it', async () => {
+    const { log } = await setup()
+    fireEvent.click(await logNowOf('Schnitzel plate'))
+    expect(await screen.findByText('Logged Schnitzel plate')).toBeInTheDocument()
+    const added = await addedAtNow(log)
+    expect(added).toHaveLength(1)
+    expect(added[0]).toMatchObject({ name: 'Schnitzel plate', servings: 1, mealType: 'lunch', nutrition: schnitzelFields.perServing })
+    expect(screen.getByRole('region', { name: 'Recents' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(async () => expect(await addedAtNow(log)).toHaveLength(0))
+  })
+
+  it('carries the Estimated flag of a Quick Entry Recent', async () => {
+    const { log } = await setup({ extraEntries: [{ ...quickToast, name: 'Guess', estimated: true, eatenAt: new Date(2026, 2, 9, 8) }] })
+    fireEvent.click(await logNowOf('Guess'))
+    await waitFor(async () => expect((await addedAtNow(log))[0]?.estimated).toBe(true))
+  })
+
+  it('carries the Estimated flag of a saved Food Recent', async () => {
+    const { log } = await setup({ foodEstimated: true })
+    fireEvent.click(await logNowOf('Schnitzel plate'))
+    await waitFor(async () => expect((await addedAtNow(log))[0]?.estimated).toBe(true))
+  })
+
+  it('logs on an earlier Day at that Day at the current clock time', async () => {
+    const { log } = await setup({ viewed: day('2026-03-08') })
+    fireEvent.click(await logNowOf('Schnitzel plate'))
+    const eatenAt = new Date(2026, 2, 8, 13, 5)
+    await waitFor(async () => expect((await log.recent(10)).filter((entry) => entry.eatenAt.getTime() === eatenAt.getTime())).toHaveLength(1))
+  })
+
+  it('logs once on a double tap', async () => {
+    const { log } = await setup()
+    const button = await logNowOf('Schnitzel plate')
+    fireEvent.click(button)
+    fireEvent.click(button)
+    await screen.findByText('Logged Schnitzel plate')
+    expect(await addedAtNow(log)).toHaveLength(1)
+  })
+
+  it('names each Log now button after its row', async () => {
+    await setup()
+    const section = await screen.findByRole('region', { name: 'Recents' })
+    expect(within(section).getByRole('button', { name: 'Log Schnitzel plate now' })).toBeInTheDocument()
+    expect(within(section).getByRole('button', { name: 'Log Toast now' })).toBeInTheDocument()
+  })
+
+  it('reports a failed Undo on the snackbar', async () => {
+    const { log } = await setup()
+    vi.spyOn(log, 'softDelete').mockRejectedValue(new Error('offline'))
+    fireEvent.click(await logNowOf('Schnitzel plate'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+    expect(await screen.findByText('offline')).toBeInTheDocument()
+  })
+
+  it('still opens the confirm form on a row tap', async () => {
+    await setup()
+    const recentsSection = await screen.findByRole('region', { name: 'Recents' })
+    fireEvent.click(await within(recentsSection).findByRole('button', { name: /^(?!Log ).*Schnitzel plate/ }))
+    expect(await screen.findByRole('button', { name: 'Save' })).toBeInTheDocument()
   })
 })
