@@ -10,6 +10,7 @@ import type { LogEntry, LogStore } from '../log/log-store.ts'
 import { quickToast, schnitzel } from '../log/log-store.contract.ts'
 import type { EstimateLink } from '../estimate-link.ts'
 import { expectOneBackInAppBar, renderInAppBar } from '../test/render-in-app-bar.tsx'
+import { expectKitCheckbox } from '../test/kit-checkbox.ts'
 import { LogScreen } from './LogScreen.tsx'
 
 const { grams, kcal } = nutrition
@@ -431,7 +432,7 @@ describe('LogScreen Quick Entry checkboxes', () => {
     await setup({ withRecents: false })
     fireEvent.click(screen.getByRole('button', { name: 'Quick entry' }))
     for (const label of ['Save as Food', 'Estimated']) {
-      expect(screen.getByLabelText(label).closest('.ui-checkbox')).not.toBeNull()
+      expectKitCheckbox(screen.getByLabelText(label))
     }
   })
 })
