@@ -9,7 +9,7 @@ import { BackArrow } from '../BackArrow.tsx'
 import { errorMessage } from '../error-message.ts'
 import { findSameFood, type FoodFields, type Foods, type SavedFood } from '../foods/foods.ts'
 import { MACROS, type MacroKey } from '../macros.ts'
-import { useConfirmFields } from './confirm-fields.tsx'
+import { newEntryInitial, useConfirmFields } from './confirm-fields.tsx'
 import { logPicked, type LogStepProps, type Picked } from './log-picked.ts'
 
 type MacroText = Record<MacroKey, string>
@@ -72,7 +72,7 @@ export type QuickEntryFormProps = LogStepProps & {
  * with "Save as Food", saved as a Food first and logged as an entry of that Food.
  */
 export function QuickEntryForm({ log, foods, day, now, estimate, initialName, onSaved, onBack }: QuickEntryFormProps) {
-  const { values, fields } = useConfirmFields(day, now, estimate?.servings)
+  const { values, fields } = useConfirmFields(newEntryInitial(day, now, estimate?.servings))
   const [name, setName] = useState(estimate?.name ?? initialName ?? '')
   const [macroText, setMacroText] = useState<MacroText>({
     kcal: estimate?.kcal ?? '',

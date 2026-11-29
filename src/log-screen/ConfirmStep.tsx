@@ -6,7 +6,7 @@ import { NutritionGrid } from '../NutritionGrid.tsx'
 import { errorMessage } from '../error-message.ts'
 import { rescaleNutrition } from '../log/rescale.ts'
 import { servings as toServings } from '../log/servings.ts'
-import { useConfirmFields } from './confirm-fields.tsx'
+import { newEntryInitial, useConfirmFields } from './confirm-fields.tsx'
 import { logPicked, type LogStepProps, type Picked } from './log-picked.ts'
 
 export type { Picked }
@@ -16,7 +16,7 @@ export type ConfirmStepProps = LogStepProps & { picked: Picked }
 
 /** Confirms a picked Food or Recent: servings, Meal Type and eaten time, then logs it. */
 export function ConfirmStep({ log, picked, day, now, onSaved, onBack }: ConfirmStepProps) {
-  const { values, servings, fields } = useConfirmFields(day, now)
+  const { values, servings, fields } = useConfirmFields(newEntryInitial(day, now))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 

@@ -174,6 +174,12 @@ describe('LogEntryScreen Meal Type and eaten time', () => {
     fireEvent.input(screen.getByLabelText('Eaten at'), { target: { value: '' } })
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
   })
+
+  it('shows the eaten-time error for an invalid eaten time', async () => {
+    await setup()
+    fireEvent.input(screen.getByLabelText('Eaten at'), { target: { value: '' } })
+    expect(screen.getByText('Enter the time you ate it.')).toBeInTheDocument()
+  })
 })
 
 describe('LogEntryScreen delete', () => {
