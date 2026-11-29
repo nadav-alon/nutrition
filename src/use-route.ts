@@ -12,6 +12,7 @@ import { routesFor, type Route } from './routes.ts'
  */
 export function useRoute(today: Day): {
   route: Route
+  hashFor: (route: Route) => string
   go: (route: Route) => void
   back: (route: Route) => void
   backToAny: (fallback: Route, accepts: (from: Route) => boolean) => void
@@ -53,5 +54,5 @@ export function useRoute(today: Day): {
     history.replaceState(history.state, '', hashFor(route))
     setHash(location.hash)
   }
-  return { route: parseRoute(hash), go, back, backToAny, replace }
+  return { route: parseRoute(hash), hashFor, go, back, backToAny, replace }
 }

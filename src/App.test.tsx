@@ -61,7 +61,7 @@ describe('App routes', () => {
     render(<App {...ports()} />)
     for (const name of ['Foods', 'Targets', 'Day']) {
       fireEvent.click(screen.getByRole('link', { name }))
-      const bar = screen.getAllByRole('banner')[0]!
+      const bar = screen.getByRole('banner')
       expect(within(bar).queryByRole('link')).not.toBeInTheDocument()
       expect(within(bar).queryByRole('navigation')).not.toBeInTheDocument()
     }

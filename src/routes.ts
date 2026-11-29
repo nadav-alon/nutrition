@@ -10,6 +10,19 @@ export type Route =
   | { name: 'foods'; form?: 'new' | nutrition.FoodId }
   | { name: 'targets' }
 
+/** The app's top-level destinations, reached from the navigation. */
+export type Destination = 'day' | 'foods' | 'targets'
+
+/** The route a nav `destination` opens: the Day opens on `today`, the others at their home. */
+export function routeFor(destination: Destination, today: Day): Route {
+  return destination === 'day' ? { name: 'day', day: today } : { name: destination }
+}
+
+/** The destination `route` belongs to: logging to a Day and opening one of its entries are part of the Day. */
+export function activeDestination(route: Route): Destination {
+  return route.name === 'foods' || route.name === 'targets' ? route.name : 'day'
+}
+
 /** The hash of today's Day: `parseRoute` reads it, like an empty hash, as whichever Day is today. */
 export const HOME_HASH = '#/'
 
