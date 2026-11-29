@@ -16,6 +16,12 @@ export interface ConfirmValues {
   eatenAt: Date
 }
 
+/** The values the confirm form starts with, untouched: 1 Serving at the Day's default eaten time (to the minute, as the form shows it) with the guessed Meal Type. */
+export function defaultConfirmValues(day: Day, now: Date): ConfirmValues {
+  const eatenAt = fromLocalInput(toLocalInput(defaultEatenTime(day, now)))!
+  return { servings: toServings(1), mealType: guessMealType(eatenAt), eatenAt }
+}
+
 /**
  * The fields shared by logging a Food, a Recent and a Quick Entry: servings (default 1, fractions
  * allowed), Meal Type, and eaten time. The eaten time starts at the Day module's default; the Meal
