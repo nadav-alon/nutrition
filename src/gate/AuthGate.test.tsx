@@ -190,4 +190,28 @@ describe('AuthGate account', () => {
     mocks.listener!(null)
     expect(await screen.findByRole('button', { name: /sign in with google/i })).toBeInTheDocument()
   })
+
+  it('is a basic dialog whose Close and Sign out are end-aligned text buttons, with no Close icon', async () => {
+    render(
+      <AuthGate client={client}>
+        <TopAppBar title="Home">
+          <AccountAction />
+        </TopAppBar>
+      </AuthGate>,
+    )
+    mocks.listener!(user)
+    fireEvent.click(await screen.findByRole('button', { name: 'Account' }))
+    const dialog = screen.getByText('a@example.com').closest('dialog')!
+    expect(dialog).not.toHaveClass('ui-dialog--full-screen')
+    const actions = dialog.querySelector('.ui-dialog-actions__main')!
+    const buttons = Array.from(dialog.querySelectorAll('button'))
+    expect(buttons.map((button) => button.textContent)).toEqual(['Close', 'Sign out'])
+    for (const button of buttons) {
+      expect(button).toHaveClass('ui-button--text')
+      expect(actions.contains(button)).toBe(true)
+    }
+    fireEvent.click(buttons[0]!)
+    expect(dialog.open).toBe(false)
+    expect(mocks.signOut).not.toHaveBeenCalled()
+  })
 })
