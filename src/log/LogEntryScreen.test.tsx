@@ -175,7 +175,7 @@ describe('LogEntryScreen Meal Type and eaten time', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
   })
 
-  it('shows the confirm step\'s error for an invalid eaten time', async () => {
+  it('shows the eaten-time error for an invalid eaten time', async () => {
     await setup()
     fireEvent.input(screen.getByLabelText('Eaten at'), { target: { value: '' } })
     expect(screen.getByText('Enter the time you ate it.')).toBeInTheDocument()
