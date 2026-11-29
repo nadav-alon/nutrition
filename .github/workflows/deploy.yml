@@ -1,5 +1,6 @@
 # Publishes the built app to GitHub Pages on every push to main, at the
-# base path configured in vite.config.ts.
+# base path configured in vite.config.ts. Nothing is built or published
+# until typecheck and tests pass in the same run.
 name: Deploy to GitHub Pages
 
 on:
@@ -16,7 +17,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
   build:
+    needs: verify
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
