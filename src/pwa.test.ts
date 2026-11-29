@@ -59,6 +59,10 @@ describe('deploy workflow', () => {
     expect(workflow).toContain('actions/deploy-pages')
   })
 
+  it('never cancels a run that has started, so a deploy cannot be cut off mid-publish', () => {
+    expect(workflow).toMatch(/concurrency:\s*\n\s+group: pages\s*\n\s+cancel-in-progress: false/)
+  })
+
   it('uploads the build output the Vite config serves under /nutrition/', () => {
     expect(workflow).toContain('npm run build')
     expect(workflow).toMatch(/path: dist\b/)

@@ -12,9 +12,12 @@ permissions:
   pages: write
   id-token: write
 
+# A run that has started always finishes, so a newer push can never cancel
+# actions/deploy-pages mid-publish. Runs queued behind it are still superseded:
+# only the newest waiting run stays pending.
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   # One definition of "verified": the same workflow pull requests run.
