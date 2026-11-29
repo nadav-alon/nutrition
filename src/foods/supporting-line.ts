@@ -10,3 +10,13 @@ export function supportingLine({ place, perServing }: { place?: string; perServi
   const kcal = `${roundForDisplay(perServing.kcal)} kcal`
   return place === undefined ? kcal : `${place} · ${kcal}`
 }
+
+/** The sum of one macro across `entries`; the one way the Day and each Meal Type add up. */
+export function sumNutrition(entries: readonly { nutrition: nutrition.Nutrition }[], key: 'kcal' | 'proteinG' | 'carbsG' | 'fatG'): number {
+  return entries.reduce((sum, entry) => sum + entry.nutrition[key], 0)
+}
+
+/** The kcal and protein of a row or a subtotal, rounded for display. */
+export function kcalProteinText({ kcal, proteinG }: { kcal: number; proteinG: number }): string {
+  return `${roundForDisplay(kcal)} kcal · ${roundForDisplay(proteinG)} g protein`
+}
