@@ -521,3 +521,24 @@ describe('DayScreen summary card', () => {
     expect(none.container.querySelector('.summary-caption')).toHaveTextContent('kcal eaten')
   })
 })
+
+describe('DayScreen summary layout', () => {
+  it('lays the three macros in a row inside the card, below calories', () => {
+    const { container } = renderScreen()
+    const card = container.querySelector('.day-summary')!
+    const row = card.querySelector('.macro-row')!
+    expect(within(row as HTMLElement).getAllByRole('meter').map((meter) => meter.getAttribute('aria-label'))).toEqual([
+      'Protein',
+      'Carbs',
+      'Fat',
+    ])
+    expect(within(card as HTMLElement).getByRole('meter', { name: 'Calories' })).not.toBe(row)
+    expect(row.contains(screen.getByRole('meter', { name: 'Calories' }))).toBe(false)
+  })
+
+  it('keeps every row of the summary at least 8dp apart', () => {
+    for (const selector of ['.day-summary', '.macro-row', '.macro-bar']) {
+      expect(cssRule(selector)).toMatch(/gap: var\(--md-sys-spacing-(?:[2-9]|\d\d)\)/)
+    }
+  })
+})

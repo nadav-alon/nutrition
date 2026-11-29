@@ -207,8 +207,9 @@ export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenE
         <>
           <div class="day-summary">
             <SummaryHeadline eaten={total('kcal')} target={memberTargets?.kcal} />
-            <div class="macro-bars">
-              {MACROS.map((macro) => (
+            <MacroBar macro={MACROS[0]} eaten={total('kcal')} target={memberTargets?.kcal} />
+            <div class="macro-row">
+              {MACROS.slice(1).map((macro) => (
                 <MacroBar key={macro.key} macro={macro} eaten={total(macro.key)} target={memberTargets?.[macro.key]} />
               ))}
             </div>

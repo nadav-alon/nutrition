@@ -63,11 +63,18 @@ main.screen.sign-in .ui-button {
   letter-spacing: var(--md-sys-typescale-label-medium-tracking);
 }
 
+/* Protein, Carbs and Fat side by side under the headline. */
+.macro-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--md-sys-spacing-2);
+}
+
 /* The Day screen's macro bars: eaten against Target, turning to the error colour when over. */
 .macro-bar {
   display: flex;
   flex-direction: column;
-  gap: var(--md-sys-spacing-1);
+  gap: var(--md-sys-spacing-2);
 }
 
 .macro-bar progress {
