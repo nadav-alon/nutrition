@@ -2,6 +2,7 @@ import { useRef, useState } from 'preact/hooks'
 import type { JSX } from 'preact'
 import { nutrition } from 'data-platform'
 import { Button } from 'household-ui/ui/Button.tsx'
+import { Checkbox } from 'household-ui/ui/Checkbox.tsx'
 import { TextField } from 'household-ui/ui/TextField.tsx'
 import type { EstimateLink } from '../estimate-link.ts'
 import { BackArrow } from '../BackArrow.tsx'
@@ -203,14 +204,7 @@ export function QuickEntryForm({ log, foods, day, now, estimate, initialName, on
             error={touched.has(key) ? macroErrors[key] : undefined}
           />
         ))}
-        <label>
-          <input
-            type="checkbox"
-            checked={saveAsFood}
-            onChange={(event) => setSaveAsFood(event.currentTarget.checked)}
-          />{' '}
-          Save as Food
-        </label>
+        <Checkbox label="Save as Food" checked={saveAsFood} onChange={(event) => setSaveAsFood(event.currentTarget.checked)} />
         {saveAsFood && (
           <>
             <TextField label="Place (optional)" value={place} onInput={(event) => setPlace(event.currentTarget.value)} />
@@ -221,14 +215,7 @@ export function QuickEntryForm({ log, foods, day, now, estimate, initialName, on
             />
           </>
         )}
-        <label>
-          <input
-            type="checkbox"
-            checked={estimated}
-            onChange={(event) => setEstimated(event.currentTarget.checked)}
-          />{' '}
-          Estimated
-        </label>
+        <Checkbox label="Estimated" checked={estimated} onChange={(event) => setEstimated(event.currentTarget.checked)} />
         {fields}
         {error !== null && <p role="alert">{error}</p>}
         <Button type="submit" variant="filled" disabled={!valid || saving}>
