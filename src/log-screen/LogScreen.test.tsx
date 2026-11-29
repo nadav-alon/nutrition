@@ -69,6 +69,47 @@ describe('LogScreen Recents', () => {
   })
 })
 
+describe('LogScreen with nothing typed', () => {
+  it('lists a Food never logged under Recents, by name after the logged ones, and picking it opens the confirm step', async () => {
+    const { foods } = await setup()
+    await foods.add({ ...schnitzelFields, name: 'Lentil soup', place: 'Home' })
+    await foods.add({ ...schnitzelFields, name: 'Apple', place: 'Home' })
+    const recentsSection = await screen.findByRole('region', { name: 'Recents' })
+    await within(recentsSection).findByText('Lentil soup')
+    const names = within(recentsSection)
+      .getAllByRole('listitem')
+      .map((row) => row.textContent ?? '')
+    const indexOf = (text: string) => names.findIndex((n) => n.includes(text))
+    expect(indexOf('Apple')).toBeLessThan(indexOf('Lentil soup'))
+    expect(indexOf('Schnitzel plate')).toBeLessThan(indexOf('Apple'))
+    expect(indexOf('Toast')).toBeLessThan(indexOf('Apple'))
+    expect(within(recentsSection).queryByRole('button', { name: 'Log Lentil soup now' })).toBeNull()
+    expect(within(recentsSection).getByRole('button', { name: 'Log Schnitzel plate now' })).toBeInTheDocument()
+    expect(within(recentsSection).getAllByText('Schnitzel plate')).toHaveLength(1)
+    fireEvent.click(within(recentsSection).getByText('Lentil soup'))
+    expect(await screen.findByRole('heading', { name: 'Lentil soup', level: 2 })).toBeInTheDocument()
+  })
+
+  it('still filters when typing', async () => {
+    const { foods } = await setup()
+    await foods.add({ ...schnitzelFields, name: 'Lentil soup', place: 'Home' })
+    await foods.add({ ...schnitzelFields, name: 'Apple', place: 'Home' })
+    await screen.findByText('Lentil soup')
+    fireEvent.input(screen.getByLabelText('Search foods'), { target: { value: 'soup' } })
+    const found = await screen.findByRole('region', { name: 'Foods' })
+    expect(within(found).getByText('Lentil soup')).toBeInTheDocument()
+    expect(within(found).queryByText('Schnitzel plate')).toBeNull()
+    expect(within(found).queryByText('Apple')).toBeNull()
+  })
+
+  it('lists a Food under Recents when nothing has been logged', async () => {
+    await setup({ withRecents: false })
+    const recentsSection = await screen.findByRole('region', { name: 'Recents' })
+    expect(within(recentsSection).getByRole('heading', { name: 'Recents', level: 3 })).toBeInTheDocument()
+    expect(await within(recentsSection).findByText('Schnitzel plate')).toBeInTheDocument()
+  })
+})
+
 describe('LogScreen Recents, beyond the list', () => {
   it('puts the search field above Recents, and Food results replace Recents while a query is typed', async () => {
     await setup()
@@ -103,8 +144,9 @@ describe('LogScreen Recents, beyond the list', () => {
     expect(await screen.findByRole('heading', { name: 'Quick entry', level: 2 })).toBeInTheDocument()
   })
 
-  it('shows no Recents heading when there are none', async () => {
-    await setup({ withRecents: false })
+  it('shows no Recents heading when there are no Foods and nothing logged', async () => {
+    renderInAppBar(<LogScreen log={fakeLogStore()} foods={fakeFoods()} day={TODAY} now={NOW} onDone={vi.fn()} />)
+    await screen.findByLabelText('Search foods')
     expect(screen.queryByText('Recents')).toBeNull()
   })
 
