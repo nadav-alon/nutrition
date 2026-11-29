@@ -11,6 +11,7 @@ import { kcalProteinText, roundForDisplay, sumNutrition } from '../foods/support
 import type { LogEntry, LogStore } from '../log/log-store.ts'
 import type { SyncChip } from '../google-health/use-google-health-push.ts'
 import { MACROS, type MacroKey } from '../macros.ts'
+import { mealTypeLabel } from '../log/meal-type-label.ts'
 import { useSwipe } from './use-swipe.ts'
 import { useDayEntries } from '../log/use-day-entries.ts'
 import type { Targets, TargetsPort } from '../targets/targets-port.ts'
@@ -32,13 +33,6 @@ export interface DayScreenProps {
   onSetTargets: () => void
   /** Entries waiting on Google Health; null when nothing waits or the Member does not push. */
   syncChip: SyncChip | null
-}
-
-const MEAL_TYPE_LABELS: Record<nutrition.MealType, string> = {
-  breakfast: 'Breakfast',
-  lunch: 'Lunch',
-  dinner: 'Dinner',
-  snack: 'Snack',
 }
 
 const CALORIES = MACROS.find((macro) => macro.key === 'kcal')!
@@ -219,7 +213,7 @@ export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenE
               return (
                 <section key={mealType} role="group" aria-labelledby={`meal-${mealType}-name`}>
                   <h3 class="ui-section-heading meal-heading">
-                    <span id={`meal-${mealType}-name`}>{MEAL_TYPE_LABELS[mealType]}</span>
+                    <span id={`meal-${mealType}-name`}>{mealTypeLabel(mealType)}</span>
                     <span class="meal-subtotal">{kcalProteinText({ kcal: sumNutrition(group, 'kcal'), proteinG: sumNutrition(group, 'proteinG') })}</span>
                   </h3>
                   <ul class="entry-list">
