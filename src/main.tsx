@@ -4,8 +4,16 @@ import 'household-ui/ui/tokens.css'
 import 'household-ui/ui/base.css'
 import './theme.css'
 import './screens.css'
+import { UpdateNotice } from 'household-ui/ui/UpdateNotice.tsx'
+import { startUpdateWatch } from 'household-ui/ui/updates.ts'
 import { Root } from './Root.tsx'
 
-render(<Root />, document.getElementById('app')!)
+render(
+  <>
+    <UpdateNotice />
+    <Root />
+  </>,
+  document.getElementById('app')!,
+)
 
-registerSW({ immediate: true })
+startUpdateWatch((options) => registerSW({ ...options, immediate: true }))
