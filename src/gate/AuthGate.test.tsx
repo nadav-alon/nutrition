@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/preact'
+import { render, screen, waitFor, within } from '@testing-library/preact'
 import { fireEvent } from '@testing-library/preact'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FirebaseClient } from 'data-platform/client'
@@ -191,7 +191,7 @@ describe('AuthGate account', () => {
     expect(await screen.findByRole('button', { name: /sign in with google/i })).toBeInTheDocument()
   })
 
-  it('is a basic dialog whose Close and Sign out are end-aligned text buttons, with no Close icon', async () => {
+  function renderAccount() {
     render(
       <AuthGate client={client}>
         <TopAppBar title="Home">
@@ -200,11 +200,19 @@ describe('AuthGate account', () => {
       </AuthGate>,
     )
     mocks.listener!(user)
+  }
+
+  async function openAccountDialog() {
+    renderAccount()
     fireEvent.click(await screen.findByRole('button', { name: 'Account' }))
-    const dialog = screen.getByText('a@example.com').closest('dialog')!
+    return screen.getByRole('dialog', { name: 'Account' }) as HTMLDialogElement
+  }
+
+  it('is a basic dialog whose Close and Sign out are end-aligned text buttons, with no Close icon', async () => {
+    const dialog = await openAccountDialog()
     expect(dialog).not.toHaveClass('ui-dialog--full-screen')
     const actions = dialog.querySelector('.ui-dialog-actions__main')!
-    const buttons = Array.from(dialog.querySelectorAll('button'))
+    const buttons = within(dialog).getAllByRole('button')
     expect(buttons.map((button) => button.textContent)).toEqual(['Close', 'Sign out'])
     for (const button of buttons) {
       expect(button).toHaveClass('ui-button--text')
@@ -212,6 +220,49 @@ describe('AuthGate account', () => {
     }
     fireEvent.click(buttons[0]!)
     expect(dialog.open).toBe(false)
+    expect(mocks.signOut).not.toHaveBeenCalled()
+  })
+
+  it('is not full screen at 412px', async () => {
+    const original = window.matchMedia
+    // Every media query matches, so the compact (<=412px) viewport query does too.
+    window.matchMedia = ((query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      onchange: null,
+      dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia
+    try {
+      const dialog = await openAccountDialog()
+      expect(dialog).not.toHaveClass('ui-dialog--full-screen')
+    } finally {
+      window.matchMedia = original
+    }
+  })
+
+  it.each([
+    ['Escape', (dialog: HTMLDialogElement) => fireEvent(dialog, new Event('cancel', { cancelable: true }))],
+    [
+      'a scrim tap',
+      (dialog: HTMLDialogElement) => {
+        // jsdom has no layout, so every point is outside the zero-sized box: a press and release on the dialog element itself is the scrim.
+        fireEvent.mouseDown(dialog, { clientX: 1, clientY: 1 })
+        fireEvent.click(dialog, { clientX: 1, clientY: 1 })
+      },
+    ],
+    ['browser Back', () => fireEvent(window, new PopStateEvent('popstate'))],
+  ])('is dismissed by %s without signing out', async (_name, dismiss) => {
+    const dialog = await openAccountDialog()
+    expect(dialog.open).toBe(true)
+    // Back is only heard once the dialog has pushed its history entry.
+    await waitFor(() => {
+      dismiss(dialog)
+      expect(dialog.open).toBe(false)
+    })
     expect(mocks.signOut).not.toHaveBeenCalled()
   })
 })
