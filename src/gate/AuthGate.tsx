@@ -78,7 +78,7 @@ export function AuthGate({ client, children }: AuthGateProps) {
       return (
         <TopAppBar title="Sign in">
           <main class="screen sign-in">
-            <h1>{APP_NAME}</h1>
+            <p class="sign-in__name">{APP_NAME}</p>
             <p>Log what you eat against your daily Targets.</p>
             <Button variant="filled" onClick={() => void auth.signIn()}>
               Sign in with Google
