@@ -2,6 +2,7 @@ import type { nutrition } from 'data-platform'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { Button } from 'household-ui/ui/Button.tsx'
 import { showSnackbar } from 'household-ui/ui/Snackbar.tsx'
+import { SectionHeading } from 'household-ui/ui/SectionHeading.tsx'
 import { ListRow } from 'household-ui/ui/ListRow.tsx'
 import { TextField } from 'household-ui/ui/TextField.tsx'
 import { type Day } from '../day.ts'
@@ -159,8 +160,8 @@ export function LogScreen({ log, foods, day, now, onDone, estimate }: LogScreenP
       {loadError !== null && <p role="alert">{loadError}</p>}
       {actionError !== null && <p role="alert">{actionError}</p>}
       {searching ? (
-        <section aria-labelledby="foods-heading">
-          <h3 id="foods-heading">Foods</h3>
+        <section aria-label="Foods">
+          <SectionHeading level={3}>Foods</SectionHeading>
           {found.length === 0 ? (
             <>
               <p>No Foods match.</p>
@@ -185,8 +186,8 @@ export function LogScreen({ log, foods, day, now, onDone, estimate }: LogScreenP
       ) : (
         <>
           {offered.length > 0 && (
-            <section aria-labelledby="recents-heading">
-              <h3 id="recents-heading">Recents</h3>
+            <section aria-label="Recents">
+              <SectionHeading level={3}>Recents</SectionHeading>
               <ul class="entry-list">
                 {offered.map((row) => (
                   <ListRow

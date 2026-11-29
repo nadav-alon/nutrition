@@ -39,7 +39,7 @@ export function ConfirmStep({ log, picked, day, now, onSaved, onBack }: ConfirmS
   return (
     <main class="screen log-confirm">
       <BackArrow onClick={onBack} />
-      <h2>{picked.name}</h2>
+      <h2 class="screen-headline">{picked.name}</h2>
       {picked.servingLabel !== undefined && <p>1 serving: {picked.servingLabel}</p>}
       {eaten !== undefined && (
         <p aria-label="Nutrition for these Servings">

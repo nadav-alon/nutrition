@@ -37,6 +37,11 @@ function renderScreen(props: Partial<DayScreenProps> = {}) {
 }
 
 describe('DayScreen day navigation', () => {
+  it('keeps the Day heading an h2', () => {
+    renderScreen()
+    expect(screen.getByRole('heading', { name: 'Today', level: 2 })).toBeInTheDocument()
+  })
+
   it('gives the Previous day and Next day buttons a tooltip equal to their label', () => {
     renderScreen()
     expect(screen.getByRole('button', { name: 'Previous day' })).toHaveAttribute('title', 'Previous day')
@@ -103,6 +108,13 @@ describe('DayScreen entries', () => {
     expect(await screen.findByRole('heading', { name: /Breakfast.*250 kcal · 20 g protein/ })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: /Lunch.*300 kcal · 10 g protein/ })).toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'Breakfast' })).toBeInTheDocument()
+  })
+
+  it('keeps each Meal Type heading an h3', async () => {
+    const log = fakeLogStore()
+    await log.create(entry('Toast', 'breakfast', 8))
+    renderScreen({ log })
+    expect(await screen.findByRole('heading', { name: /Breakfast/, level: 3 })).toBeInTheDocument()
   })
 
   it('rounds a subtotal from the summed values, as the Day totals do, not from the rounded rows', async () => {
