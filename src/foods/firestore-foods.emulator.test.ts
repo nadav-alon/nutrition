@@ -76,6 +76,15 @@ describe('firestoreFoods with the network off', () => {
       },
     }
   }
+  it('resolves add and lists the Food, and the server holds it once back online', async () => {
+    const { foods, server, goOffline, comeOnline } = await offline()
+    await goOffline()
+    const id = await foods.add(schnitzel)
+    expect(await listed(foods, (list) => list.length > 0)).toEqual([{ ...schnitzel, id }])
+    await comeOnline()
+    expect(await listed(server, (list) => list.length > 0)).toEqual([{ ...schnitzel, id }])
+  })
+
   it('resolves edit and lists the change, and the server holds it once back online', async () => {
     const { foods, server, goOffline, comeOnline } = await offline()
     const id = await foods.add(schnitzel)

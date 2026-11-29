@@ -1,4 +1,4 @@
-import { addDoc, collection, deleteField, doc, getDoc, getDocFromCache, onSnapshot, serverTimestamp, updateDoc, type DocumentReference, type DocumentSnapshot, type Firestore } from 'firebase/firestore'
+import { collection, deleteField, doc, getDoc, getDocFromCache, onSnapshot, serverTimestamp, setDoc, updateDoc, type DocumentReference, type DocumentSnapshot, type Firestore } from 'firebase/firestore'
 import { nutrition } from 'data-platform'
 import { byName, type Foods, type SavedFood } from './foods.ts'
 
@@ -24,14 +24,17 @@ export function firestoreFoods(db: Firestore): Foods {
       }, (error) => onError?.(error))
     },
     async add({ name, place, servingLabel, perServing, estimated }) {
-      const created = await addDoc(foods, {
-        name,
-        ...(place === undefined ? {} : { place }),
-        ...(servingLabel === undefined ? {} : { servingLabel }),
-        perServing,
-        ...(estimated ? { estimated: true } : {}),
-      })
-      return nutrition.foodId(created.id)
+      const ref = doc(foods)
+      settleInBackground(
+        setDoc(ref, {
+          name,
+          ...(place === undefined ? {} : { place }),
+          ...(servingLabel === undefined ? {} : { servingLabel }),
+          perServing,
+          ...(estimated ? { estimated: true } : {}),
+        }),
+      )
+      return nutrition.foodId(ref.id)
     },
     async edit(id, { name, place, servingLabel, perServing, estimated }) {
       const cleared = (value: string | null) => (value === null ? deleteField() : value)
