@@ -72,7 +72,7 @@ export type QuickEntryFormProps = LogStepProps & {
  * with "Save as Food", saved as a Food first and logged as an entry of that Food.
  */
 export function QuickEntryForm({ log, foods, day, now, estimate, initialName, onSaved, onBack }: QuickEntryFormProps) {
-  const { values, fields } = useConfirmFields(day, now, estimate?.servings)
+  const { values, fields } = useConfirmFields(day, now, { servings: estimate?.servings })
   const [name, setName] = useState(estimate?.name ?? initialName ?? '')
   const [macroText, setMacroText] = useState<MacroText>({
     kcal: estimate?.kcal ?? '',

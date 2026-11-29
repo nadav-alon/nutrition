@@ -21,17 +21,35 @@ export function defaultConfirmValues(day: Day, now: Date): ConfirmValues {
   return { servings: toServings(1), mealType: guessMealType(eatenAt), eatenAt }
 }
 
+/** Where the confirm fields start, when not at the defaults. */
+export interface ConfirmInitial {
+  servings?: string
+  eatenText?: string
+  mealType?: nutrition.MealType
+}
+
 /**
  * The fields shared by logging a Food, a Recent and a Quick Entry: servings (default 1, fractions
  * allowed), Meal Type, and eaten time. The eaten time starts at the Day module's default; the Meal
  * Type follows the eaten time until the Member picks one themselves. `values` is undefined while
- * any field is invalid, `servings` is the parsed Servings alone (undefined while that field is invalid), and `fields` shows the message for each. `initialServings` is the text the
- * servings field starts with.
+ * any field is invalid, `servings` is the parsed Servings alone (undefined while that field is invalid), and `fields` shows the message for each. `initial` overrides where
+ * the fields start: the servings text, the eaten-time text, and a Meal Type that then counts as
+ * already picked, so moving the eaten time leaves it alone. `dirty` is whether any field differs
+ * from where it started, judged on the raw text so an invalid field still counts.
  */
-export function useConfirmFields(day: Day, now: Date, initialServings = '1'): { values: ConfirmValues | undefined; servings: Servings | undefined; fields: ComponentChildren } {
-  const [servingsText, setServingsText] = useState(initialServings)
-  const [eatenText, setEatenText] = useState<string>(() => toLocalInput(defaultEatenTime(day, now)))
-  const [pickedMealType, setPickedMealType] = useState<nutrition.MealType | null>(null)
+export function useConfirmFields(
+  day: Day,
+  now: Date,
+  initial: ConfirmInitial = {},
+): { values: ConfirmValues | undefined; servings: Servings | undefined; dirty: boolean; fields: ComponentChildren } {
+  const [start] = useState(() => ({
+    servings: initial.servings ?? '1',
+    eatenText: initial.eatenText ?? toLocalInput(defaultEatenTime(day, now)),
+    mealType: initial.mealType ?? null,
+  }))
+  const [servingsText, setServingsText] = useState(start.servings)
+  const [eatenText, setEatenText] = useState<string>(start.eatenText)
+  const [pickedMealType, setPickedMealType] = useState<nutrition.MealType | null>(start.mealType)
 
   const parsedServings = Number(servingsText)
   const servingsValid = servingsText.trim() !== '' && isServings(parsedServings)
@@ -61,5 +79,7 @@ export function useConfirmFields(day: Day, now: Date, initialServings = '1'): { 
       />
     </>
   )
-  return { values, servings: servingsValid ? toServings(parsedServings) : undefined, fields }
+  const dirty =
+    servingsText !== start.servings || eatenText !== start.eatenText || pickedMealType !== start.mealType
+  return { values, servings: servingsValid ? toServings(parsedServings) : undefined, dirty, fields }
 }
