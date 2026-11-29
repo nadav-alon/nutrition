@@ -11,6 +11,7 @@ import { quickToast, schnitzel } from '../log/log-store.contract.ts'
 import type { EstimateLink } from '../estimate-link.ts'
 import { expectOneBackInAppBar, renderInAppBar } from '../test/render-in-app-bar.tsx'
 import { expectKitCheckbox } from '../test/kit-checkbox.ts'
+import { expectMealType, pickMealType } from '../test/meal-type-field.ts'
 import { clearKitSearchBar, expectKitSearchBar } from '../test/kit-search-bar.ts'
 import { LogScreen } from './LogScreen.tsx'
 
@@ -214,7 +215,7 @@ describe('LogScreen confirm step', () => {
     fireEvent.click(await screen.findByRole('button', { name: /^(?!Log ).*Schnitzel plate/ }))
 
     expect(screen.getByLabelText('Servings')).toHaveValue(1)
-    expect(screen.getByLabelText('Meal type')).toHaveValue('lunch')
+    expectMealType('Lunch')
     expect(screen.getByLabelText('Eaten at')).toHaveValue('2026-03-10T13:05')
 
     fireEvent.input(screen.getByLabelText('Servings'), { target: { value: '1.5' } })
@@ -320,10 +321,10 @@ describe('LogScreen confirm step', () => {
     await setup()
     fireEvent.click(await screen.findByRole('button', { name: /^(?!Log ).*Schnitzel plate/ }))
     fireEvent.input(screen.getByLabelText('Eaten at'), { target: { value: '2026-03-10T08:00' } })
-    expect(screen.getByLabelText('Meal type')).toHaveValue('breakfast')
-    fireEvent.change(screen.getByLabelText('Meal type'), { target: { value: 'snack' } })
+    expectMealType('Breakfast')
+    pickMealType('Snack')
     fireEvent.input(screen.getByLabelText('Eaten at'), { target: { value: '2026-03-10T18:00' } })
-    expect(screen.getByLabelText('Meal type')).toHaveValue('snack')
+    expectMealType('Snack')
   })
 
   it('defaults the eaten time on an earlier Day to that Day at the current clock time', async () => {
@@ -381,7 +382,7 @@ describe('LogScreen Quick Entry', () => {
     const { log, onDone } = await setup({ withRecents: false })
     fillQuick('  Apple ', apple)
     fireEvent.input(screen.getByLabelText('Servings'), { target: { value: '2' } })
-    expect(screen.getByLabelText('Meal type')).toHaveValue('lunch')
+    expectMealType('Lunch')
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(onDone).toHaveBeenCalled())
     expect(entriesOn(log, TODAY)).toEqual([
@@ -618,7 +619,7 @@ describe('LogScreen opened from an estimate link', () => {
     expect(screen.getByLabelText('Servings')).toHaveValue(1.5)
     expect(screen.getByLabelText('Save as Food')).toBeChecked()
     expect(screen.getByLabelText('Estimated')).toBeChecked()
-    expect(screen.getByLabelText('Meal type')).toHaveValue('lunch')
+    expectMealType('Lunch')
     expect(screen.getByLabelText('Eaten at')).toHaveValue('2026-03-10T13:05')
   })
 
