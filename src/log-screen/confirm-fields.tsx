@@ -1,11 +1,10 @@
 import { useState } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
 import { nutrition } from 'data-platform'
-import { Select } from 'household-ui/ui/Select.tsx'
 import { TextField } from 'household-ui/ui/TextField.tsx'
 import { defaultEatenTime, type Day } from '../day.ts'
 import { fromLocalInput, toLocalInput } from '../log/local-datetime.ts'
-import { isMealType, mealTypeLabel } from '../log/meal-type-label.ts'
+import { MealTypeField } from '../log/MealTypeField.tsx'
 import { isServings, servings as toServings, type Servings } from '../log/servings.ts'
 import { guessMealType } from '../meal-type.ts'
 
@@ -52,18 +51,7 @@ export function useConfirmFields(day: Day, now: Date, initialServings = '1'): { 
         onInput={(event) => setServingsText(event.currentTarget.value)}
         error={servingsValid ? undefined : 'Servings must be a positive number.'}
       />
-      <Select
-        label="Meal type"
-        value={mealType}
-        onChange={(event) => {
-          const { value } = event.currentTarget
-          if (isMealType(value)) setPickedMealType(value)
-        }}
-      >
-        {nutrition.MEAL_TYPES.map((type) => (
-          <option value={type}>{mealTypeLabel(type)}</option>
-        ))}
-      </Select>
+      <MealTypeField value={mealType} onChange={setPickedMealType} />
       <TextField
         label="Eaten at"
         type="datetime-local"
