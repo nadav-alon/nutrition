@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { fireEvent, screen, waitFor, within } from '@testing-library/preact'
 import { SnackbarHost, resetSnackbar } from 'household-ui/ui/Snackbar.tsx'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -11,6 +10,7 @@ import type { LogEntry, LogStore } from '../log/log-store.ts'
 import { quickToast, schnitzel } from '../log/log-store.contract.ts'
 import type { EstimateLink } from '../estimate-link.ts'
 import { expectOneBackInAppBar, renderInAppBar } from '../test/render-in-app-bar.tsx'
+import { cssRule } from '../test/css-rule.ts'
 import { expectKitCheckbox } from '../test/kit-checkbox.ts'
 import { expectMealType, pickMealType } from '../test/meal-type-field.ts'
 import { clearKitSearchBar, expectKitSearchBar } from '../test/kit-search-bar.ts'
@@ -166,9 +166,12 @@ describe('LogScreen rows', () => {
     await setup({ extraEntries: [{ ...quickToast, name: 'Guess', estimated: true }] })
     const recentsSection = await screen.findByRole('region', { name: 'Recents' })
     expect(within(recentsSection).getByText('Estimated')).toHaveClass('estimated-mark')
-    const rule = readFileSync('src/screens.css', 'utf8').match(/\.estimated-mark\s*\{([^}]*)\}/)?.[1] ?? ''
+    const rule = cssRule('.estimated-mark')
     expect(rule).toContain('color: var(--md-sys-color-on-surface-variant)')
-    for (const part of ['size', 'line-height', 'weight', 'tracking']) expect(rule).toContain(`var(--md-sys-typescale-label-small-${part})`)
+    expect(rule).toContain('var(--md-sys-typescale-label-small-size)')
+    expect(rule).toContain('var(--md-sys-typescale-label-small-line-height)')
+    expect(rule).toContain('var(--md-sys-typescale-label-small-weight)')
+    expect(rule).toContain('var(--md-sys-typescale-label-small-tracking)')
   })
 })
 
