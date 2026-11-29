@@ -25,7 +25,7 @@
   gap: var(--md-sys-spacing-4);
 }
 
-/* The signed-out screen: the app's line and its one action, centred, with a tap target of at least 48px. */
+/* The signed-out screen: the app's line and its one action, centred. */
 main.screen.sign-in {
   align-items: center;
   justify-content: center;
@@ -49,10 +49,6 @@ main.screen.sign-in p {
   line-height: var(--md-sys-typescale-body-large-line-height);
   font-weight: var(--md-sys-typescale-body-large-weight);
   letter-spacing: var(--md-sys-typescale-body-large-tracking);
-}
-
-main.screen.sign-in .ui-button {
-  min-height: 3rem;
 }
 
 /* The Day summary: a filled card with calories left as its headline. */

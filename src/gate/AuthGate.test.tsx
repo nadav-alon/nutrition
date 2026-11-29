@@ -70,6 +70,10 @@ describe('AuthGate', () => {
     expect(sentenceRule).toContain('var(--md-sys-typescale-body-large-size)')
   })
 
+  it('leaves the sign-in button height to the kit', () => {
+    expect(() => cssRule('main.screen.sign-in .ui-button')).toThrow()
+  })
+
   it('signs in from a household-ui filled Button', async () => {
     renderGate()
     mocks.listener!(null)
