@@ -1,9 +1,12 @@
 import { fireEvent, screen, within } from '@testing-library/preact'
+import { nutrition } from 'data-platform'
 import { expect } from 'vitest'
+import { mealTypeLabel } from '../log/meal-type-label.ts'
+import { expectKitSegmentedButton } from './kit-segmented-button.ts'
 
 function mealTypeGroup(): HTMLElement {
   const group = screen.getByRole('group', { name: 'Meal type' })
-  expect(group.classList.contains('ui-segmented')).toBe(true)
+  expectKitSegmentedButton(group)
   return group
 }
 
@@ -12,9 +15,9 @@ export function pickMealType(label: string): void {
   fireEvent.click(within(mealTypeGroup()).getByRole('button', { name: label }))
 }
 
-/** Asserts the segmented Meal type is offering all four options and has exactly `label` selected. */
+/** Asserts the segmented Meal type offers the platform's Meal Types, in order, and has exactly `label` selected. */
 export function expectMealType(label: string): void {
   const buttons = within(mealTypeGroup()).getAllByRole('button')
-  expect(buttons).toHaveLength(4)
+  expect(buttons.map((b) => b.textContent)).toEqual(nutrition.MEAL_TYPES.map(mealTypeLabel))
   expect(buttons.filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent)).toEqual([label])
 }
