@@ -181,3 +181,24 @@ main.screen.sign-in .ui-button {
   justify-content: space-between;
   align-items: baseline;
 }
+
+/* The four nutrition facts as a grid, four across: labels quiet above, values in on-surface. */
+.nutrition-facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--md-sys-spacing-2);
+  margin: 0;
+}
+
+.nutrition-facts dt {
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--md-sys-typescale-label-medium-size);
+  line-height: var(--md-sys-typescale-label-medium-line-height);
+  font-weight: var(--md-sys-typescale-label-medium-weight);
+  letter-spacing: var(--md-sys-typescale-label-medium-tracking);
+}
+
+.nutrition-facts dd {
+  margin: 0;
+  color: var(--md-sys-color-on-surface);
+}

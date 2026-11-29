@@ -252,3 +252,11 @@ describe('LogEntryScreen leaving', () => {
     await waitFor(() => expect(unload()).toBe(true))
   })
 })
+
+describe('LogEntryScreen nutrition facts', () => {
+  it('labels each of the four facts in the shared grid', async () => {
+    await setup()
+    const terms = [...document.querySelectorAll('.nutrition-facts dt')].map((dt) => dt.textContent)
+    expect(terms).toEqual(['Calories', 'Protein', 'Carbs', 'Fat'])
+  })
+})
