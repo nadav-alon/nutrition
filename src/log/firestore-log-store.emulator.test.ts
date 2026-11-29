@@ -40,6 +40,15 @@ describe('firestoreLogStore with the network off', () => {
     }
   }
 
+  it('resolves create and shows the entry on the Day, and the server holds it once back online', async () => {
+    const { store, server, goOffline, comeOnline } = await offline()
+    await goOffline()
+    const id = await store.create(schnitzel)
+    expect(await entryOf(store, id)).toEqual({ ...schnitzel, id })
+    await comeOnline()
+    expect(await entryOf(server, id)).toEqual({ ...schnitzel, id })
+  })
+
   it('resolves update and shows the edit on the Day, and the server holds it once back online', async () => {
     const { store, server, goOffline, comeOnline } = await offline()
     const id = await store.create(schnitzel)

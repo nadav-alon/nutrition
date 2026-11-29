@@ -1,6 +1,5 @@
 import {
   Timestamp,
-  addDoc,
   collection,
   deleteField,
   doc,
@@ -9,9 +8,9 @@ import {
   onSnapshot,
   orderBy,
   query,
-  runTransaction,
   updateDoc,
   serverTimestamp,
+  setDoc,
   startAfter,
   where,
   type DocumentData,
@@ -67,8 +66,11 @@ export function firestoreLogStore(db: Firestore, uid: core.Uid): LogStore {
       return live.slice(0, count)
     },
     async create(entry: NewLogEntry) {
-      const created = await addDoc(entries, toDocument(entry))
-      return nutrition.logEntryId(created.id)
+      servings(entry.servings)
+      if (entry.name === '') throw new Error('A Log Entry needs a name')
+      const ref = doc(entries)
+      settleInBackground(setDoc(ref, toDocument(entry)))
+      return nutrition.logEntryId(ref.id)
     },
     async update(entry, edit) {
       const edited = applyEdit(entry, edit)
@@ -86,18 +88,11 @@ export function firestoreLogStore(db: Firestore, uid: core.Uid): LogStore {
       settleInBackground(updateDoc(doc(entries, id), { deletedAt: serverTimestamp() }))
     },
     async recordPushed(id, googleHealthId) {
-      const ref = doc(entries, id)
-      await runTransaction(db, async (transaction) => {
-        if (!(await transaction.get(ref)).exists()) throw new Error(`No Log Entry ${id}`)
-        transaction.update(ref, { googleHealthId, googleHealthStale: deleteField() })
-      })
+      // Queued behind any write still pending for the entry, so it lands after a create that has not reached the server.
+      await updateDoc(doc(entries, id), { googleHealthId, googleHealthStale: deleteField() })
     },
     async recordRemoved(id) {
-      const ref = doc(entries, id)
-      await runTransaction(db, async (transaction) => {
-        if (!(await transaction.get(ref)).exists()) throw new Error(`No Log Entry ${id}`)
-        transaction.update(ref, { googleHealthId: deleteField(), googleHealthStale: deleteField() })
-      })
+      await updateDoc(doc(entries, id), { googleHealthId: deleteField(), googleHealthStale: deleteField() })
     },
     async unsynced() {
       // Firestore cannot query for an absent field, so every entry is read and the outstanding ones kept.
