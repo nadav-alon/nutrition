@@ -1,4 +1,10 @@
 /* Layout shared by the screens inside the app's top app bar (the pre-Household screens sit on household-ui's CentredCard instead), written for a 360px phone first: one centred column that never outgrows the viewport. */
+:root:has(.shell-navigation) body {
+  /* Clear the kit's navigation: the bar below 600px, the rail from there up. */
+  padding-block-end: var(--shell-bar-height, 0px);
+  padding-inline-start: var(--shell-rail-width, 0px);
+}
+
 .screen {
   box-sizing: border-box;
   display: flex;
@@ -113,13 +119,6 @@ main.screen.sign-in .ui-button {
   background: var(--md-sys-color-error);
 }
 
-/* Foods and Targets in the top app bar, styled as navigation beside the account action. */
-.app-nav {
-  display: flex;
-  align-items: center;
-  gap: var(--md-sys-spacing-1);
-}
-
 /* The Day screen's header: previous day, the Day centred between, next day, on one row. */
 .day-nav {
   display: flex;
@@ -156,7 +155,8 @@ main.screen.sign-in .ui-button {
 /* Log stays at the foot of the viewport however long the Day's entries run. */
 .day-log-bar {
   position: sticky;
-  bottom: 0;
+  /* Sit above the kit's navigation bar, which is fixed at the foot on a phone. */
+  bottom: var(--shell-bar-height, 0px);
   z-index: 1;
   display: flex;
   justify-content: flex-end;

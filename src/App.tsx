@@ -1,5 +1,5 @@
-import { TopAppBar, TopAppBarActions } from 'household-ui/shell/TopAppBar.tsx'
-import { Button } from 'household-ui/ui/Button.tsx'
+import { Navigation, type NavigationDestination } from 'household-ui/shell/Navigation.tsx'
+import { TopAppBar } from 'household-ui/shell/TopAppBar.tsx'
 import { SnackbarHost } from 'household-ui/ui/Snackbar.tsx'
 import type { nutrition } from 'data-platform'
 import { StatusScreen } from './StatusScreen.tsx'
@@ -14,12 +14,15 @@ import { LogScreen } from './log-screen/LogScreen.tsx'
 import { LogEntryScreen } from './log/LogEntryScreen.tsx'
 import type { LogStore } from './log/log-store.ts'
 import { useDayEntries } from './log/use-day-entries.ts'
-import type { Route } from './routes.ts'
+import { activeDestination, routeFor, type Destination, type Route } from './routes.ts'
 import type { SettingsPort } from './settings/settings-port.ts'
 import { TargetsScreen } from './targets/TargetsScreen.tsx'
 import type { TargetsPort } from './targets/targets-port.ts'
 import { useNow } from './use-now.ts'
 import { useRoute } from './use-route.ts'
+import Restaurant from '~icons/material-symbols/restaurant'
+import Target from '~icons/material-symbols/target'
+import Today from '~icons/material-symbols/today'
 
 /** The ports of the signed-in Member's data that the screens work against. */
 export interface AppPorts {
@@ -34,32 +37,16 @@ export interface AppPorts {
 export function App({ log: store, foods, targets, settings, googleHealth }: AppPorts) {
   const { log, chip } = useGoogleHealthPush(store, settings, googleHealth)
   const { now, today } = useNow()
-  const { route, go, back, backToAny, replace } = useRoute(today)
+  const { route, hashFor, go, back, backToAny, replace } = useRoute(today)
   const home: Route = { name: 'day', day: today }
+  const destinations = DESTINATIONS.map((destination) => ({ ...destination, href: hashFor(routeFor(destination.key, today)) }))
   /** Back to the Day the Member came from, whichever it was, else on to today's. */
   const leaveToDay = () => backToAny(home, (from) => from.name === 'day')
   const backToDay = (day: Day) => back({ name: 'day', day })
   return (
     <TopAppBar title={titleOf(route, now)}>
-      <TopAppBarActions>
-        <nav class="app-nav" aria-label="Main">
-          <Button
-            variant={route.name === 'foods' ? 'tonal' : 'text'}
-            aria-current={route.name === 'foods' ? 'page' : undefined}
-            onClick={() => go({ name: 'foods' })}
-          >
-            Foods
-          </Button>
-          <Button
-            variant={route.name === 'targets' ? 'tonal' : 'text'}
-            aria-current={route.name === 'targets' ? 'page' : undefined}
-            onClick={() => go({ name: 'targets' })}
-          >
-            Targets
-          </Button>
-        </nav>
-      </TopAppBarActions>
       <AccountAction />
+      <Navigation destinations={destinations} active={activeDestination(route)} onSelect={(key) => go(routeFor(key, today))} />
       {route.name === 'day' && (
         <DayScreen
           log={log}
@@ -101,6 +88,12 @@ export function App({ log: store, foods, targets, settings, googleHealth }: AppP
     </TopAppBar>
   )
 }
+
+const DESTINATIONS: Omit<NavigationDestination<Destination>, 'href'>[] = [
+  { key: 'day', label: 'Day', icon: Today },
+  { key: 'foods', label: 'Foods', icon: Restaurant },
+  { key: 'targets', label: 'Targets', icon: Target },
+]
 
 /** The app bar's title for `route`: the app's name on the Day, the screen's own elsewhere, the Log screen's naming the Day it logs to. */
 function titleOf(route: Route, now: Date): string {
