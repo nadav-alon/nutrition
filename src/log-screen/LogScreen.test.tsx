@@ -236,16 +236,19 @@ describe('LogScreen confirm step', () => {
     await setup()
     fireEvent.click(await screen.findByRole('button', { name: /^(?!Log ).*Schnitzel plate/ }))
     const summary = screen.getByLabelText('Nutrition for these Servings')
-    expect(summary).toHaveTextContent('500 kcal · 30 g protein · 50 g carbs · 20 g fat')
+    expect(summary).toHaveClass('nutrition-grid')
+    const facts = () =>
+      [...summary.querySelectorAll('div')].map((row) => [row.querySelector('dt')?.textContent, row.querySelector('dd')?.textContent])
+    expect(facts()).toEqual([['Calories', '500 kcal'], ['Protein', '30 g'], ['Carbs', '50 g'], ['Fat', '20 g']])
     fireEvent.input(screen.getByLabelText('Servings'), { target: { value: '1.5' } })
-    expect(summary).toHaveTextContent('750 kcal · 45 g protein · 75 g carbs · 30 g fat')
+    expect(facts()).toEqual([['Calories', '750 kcal'], ['Protein', '45 g'], ['Carbs', '75 g'], ['Fat', '30 g']])
   })
 
   it('keeps showing kcal and macros for the Servings while the eaten time is cleared', async () => {
     await setup()
     fireEvent.click(await screen.findByRole('button', { name: /^(?!Log ).*Schnitzel plate/ }))
     fireEvent.input(screen.getByLabelText('Eaten at'), { target: { value: '' } })
-    expect(screen.getByLabelText('Nutrition for these Servings')).toHaveTextContent('500 kcal')
+    expect(within(screen.getByLabelText('Nutrition for these Servings')).getByText('500 kcal')).toBeInTheDocument()
   })
 
   it('logging an Estimated Food stores estimated on the entry', async () => {

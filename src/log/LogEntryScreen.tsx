@@ -3,7 +3,7 @@ import type { JSX } from 'preact'
 import { Button } from 'household-ui/ui/Button.tsx'
 import { TextField } from 'household-ui/ui/TextField.tsx'
 import { BackArrow } from '../BackArrow.tsx'
-import { roundForDisplay } from '../foods/supporting-line.ts'
+import { NutritionGrid } from '../NutritionGrid.tsx'
 import { errorMessage } from '../error-message.ts'
 import type { LogEntry, LogEntryEdit, LogStore } from './log-store.ts'
 import { fromLocalInput, toLocalInput } from './local-datetime.ts'
@@ -69,21 +69,11 @@ export function LogEntryScreen({ store, entry, onDone }: LogEntryScreenProps) {
     await runExclusive(() => store.softDelete(entry.id), 'Could not delete.')
   }
 
-  const { kcal, proteinG, carbsG, fatG } = entry.nutrition
   return (
     <main class="screen log-entry">
       <BackArrow onClick={() => confirmLeave() && onDone()} />
       <h2 class="screen-headline">{entry.name}</h2>
-      <dl class="totals">
-        <dt>Calories</dt>
-        <dd>{roundForDisplay(kcal)} kcal</dd>
-        <dt>Protein</dt>
-        <dd>{roundForDisplay(proteinG)} g</dd>
-        <dt>Carbs</dt>
-        <dd>{roundForDisplay(carbsG)} g</dd>
-        <dt>Fat</dt>
-        <dd>{roundForDisplay(fatG)} g</dd>
-      </dl>
+      <NutritionGrid nutrition={entry.nutrition} />
       <form class="stack" onSubmit={handleSubmit}>
         <TextField
           label="Servings"
