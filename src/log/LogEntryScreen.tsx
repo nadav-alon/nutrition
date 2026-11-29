@@ -46,33 +46,29 @@ export function LogEntryScreen({ store, entry, onDone }: LogEntryScreenProps) {
   const canSave = servingsValid && parsedEatenAt !== undefined && Object.keys(edit).length > 0
   const { confirmLeave } = useLeaveGuard(dirty)
 
-  async function handleSubmit(event: JSX.TargetedEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!canSave || inFlight.current) return
+  /** Runs one action at a time: owns both in-flight flags, and re-opens the screen if the action fails. */
+  async function runExclusive(action: () => Promise<void>, fallbackMessage: string) {
     inFlight.current = true
     setBusy(true)
     try {
-      await store.update(entry.id, edit)
+      await action()
       onDone()
     } catch (err) {
-      setError(errorMessage(err, 'Could not save.'))
+      setError(errorMessage(err, fallbackMessage))
       inFlight.current = false
       setBusy(false)
     }
   }
 
+  async function handleSubmit(event: JSX.TargetedEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!canSave || inFlight.current) return
+    await runExclusive(() => store.update(entry.id, edit), 'Could not save.')
+  }
+
   async function handleDelete() {
     if (inFlight.current || !confirm(`Delete "${entry.name}"?`)) return
-    inFlight.current = true
-    setBusy(true)
-    try {
-      await store.softDelete(entry.id)
-      onDone()
-    } catch (err) {
-      setError(errorMessage(err, 'Could not delete.'))
-      inFlight.current = false
-      setBusy(false)
-    }
+    await runExclusive(() => store.softDelete(entry.id), 'Could not delete.')
   }
 
   const { kcal, proteinG, carbsG, fatG } = entry.nutrition
