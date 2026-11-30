@@ -8,7 +8,7 @@ import { errorMessage } from '../error-message.ts'
 import { useConfirmFields, type ConfirmInitial, type ConfirmValues } from '../log-screen/confirm-fields.tsx'
 import type { LogEntry, LogEntryEdit, LogStore } from './log-store.ts'
 import { toLocalInput } from './local-datetime.ts'
-import { useLeaveGuard } from './use-leave-guard.ts'
+import { useLeaveGuard } from './use-leave-guard.tsx'
 
 export interface LogEntryScreenProps {
   store: LogStore
@@ -43,7 +43,7 @@ export function LogEntryScreen({ store, entry, onDone, onSaved }: LogEntryScreen
 
   const edit: LogEntryEdit = values ? editOf(values, entry) : {}
   const canSave = values !== undefined && Object.keys(edit).length > 0
-  const { confirmLeave } = useLeaveGuard(dirty)
+  const { leave, discardDialog } = useLeaveGuard(dirty)
 
   /** Runs one action at a time: owns both in-flight flags, and re-opens the screen if the action fails. */
   async function runExclusive(action: () => Promise<void>, fallbackMessage: string) {
@@ -73,7 +73,7 @@ export function LogEntryScreen({ store, entry, onDone, onSaved }: LogEntryScreen
 
   return (
     <main class="screen log-entry">
-      <BackArrow onClick={() => confirmLeave() && onDone()} />
+      <BackArrow onClick={() => leave(onDone)} />
       <div class="headline-row">
         <h2 class="screen-headline">{entry.name}</h2>
         {estimatedMark(entry.estimated)}
@@ -89,6 +89,7 @@ export function LogEntryScreen({ store, entry, onDone, onSaved }: LogEntryScreen
       <Button variant="text" destructive disabled={busy} onClick={handleDelete}>
         Delete
       </Button>
+      {discardDialog}
     </main>
   )
 }

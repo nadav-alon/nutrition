@@ -6,7 +6,7 @@ import { Checkbox } from 'household-ui/ui/Checkbox.tsx'
 import { TextField } from 'household-ui/ui/TextField.tsx'
 import { BackArrow } from '../BackArrow.tsx'
 import { errorMessage } from '../error-message.ts'
-import { useLeaveGuard } from '../log/use-leave-guard.ts'
+import { useLeaveGuard } from '../log/use-leave-guard.tsx'
 import { MACROS, type MacroKey } from '../macros.ts'
 import type { FoodChanges, FoodFields, Foods, SavedFood } from '../foods/foods.ts'
 
@@ -53,7 +53,7 @@ export function FoodForm({ foods, food, onDone }: FoodFormProps) {
   const [saveError, setSaveError] = useState<string | null>(null)
 
   const dirty = Object.keys(badInput).length > 0 || JSON.stringify(draft) !== JSON.stringify(initial)
-  const { confirmLeave } = useLeaveGuard(dirty)
+  const { leave, discardDialog } = useLeaveGuard(dirty)
 
   /** The message for each field that cannot be saved, or the Food the fields stand for when all can. */
   function parse(): { errors: Errors } | { fields: FoodFields } {
@@ -114,7 +114,7 @@ export function FoodForm({ foods, food, onDone }: FoodFormProps) {
 
   return (
     <main class="screen food-form">
-      <BackArrow onClick={() => confirmLeave() && onDone()} />
+      <BackArrow onClick={() => leave(onDone)} />
       <form class="stack" noValidate onSubmit={handleSubmit}>
         <TextField label="Name" value={draft.name} error={errors.name} onInput={(event) => setDraft({ ...draft, name: event.currentTarget.value })} />
         <TextField label="Place" value={draft.place} onInput={(event) => setDraft({ ...draft, place: event.currentTarget.value })} />
@@ -151,6 +151,7 @@ export function FoodForm({ foods, food, onDone }: FoodFormProps) {
           Delete
         </Button>
       )}
+      {discardDialog}
     </main>
   )
 }
