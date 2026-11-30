@@ -571,3 +571,22 @@ describe('DayScreen macro bar colours', () => {
     expect(cssRule('.macro-bar.over progress::-moz-progress-bar')).toContain('background: var(--md-sys-color-error)')
   })
 })
+
+describe('DayScreen refused writes', () => {
+  it('tells the Member a Log Entry could not be saved when the server refuses a write', () => {
+    const log = fakeLogStore()
+    renderScreen({ log })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    act(() => log.refuseWrite())
+    expect(screen.getByRole('alert')).toHaveTextContent('A Log Entry could not be saved and was rolled back.')
+  })
+
+  it('stops listening once the Day screen is gone', () => {
+    const log = fakeLogStore()
+    const watch = vi.spyOn(log, 'watchRefusals')
+    const { unmount } = renderScreen({ log })
+    unmount()
+    expect(() => act(() => log.refuseWrite())).not.toThrow()
+    expect(watch).toHaveBeenCalledTimes(1)
+  })
+})
