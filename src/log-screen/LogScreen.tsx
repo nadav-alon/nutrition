@@ -183,12 +183,7 @@ export function LogScreen({ log, foods, day, now, onDone, onSaved, estimate }: L
         <section aria-label="Foods">
           <SectionHeading level={3}>Foods</SectionHeading>
           {found.length === 0 ? (
-            <>
-              <p>No Foods match.</p>
-              <Button variant="tonal" onClick={() => enter({ kind: 'quick', name: query.trim() })}>
-                Quick entry for “{query.trim()}”
-              </Button>
-            </>
+            <p>No Foods match.</p>
           ) : (
             <ul class="entry-list">
               {found.map((food) => (
@@ -202,6 +197,9 @@ export function LogScreen({ log, foods, day, now, onDone, onSaved, estimate }: L
               ))}
             </ul>
           )}
+          <Button variant="tonal" onClick={() => enter({ kind: 'quick', name: query.trim() })}>
+            Quick entry for “{query.trim()}”
+          </Button>
         </section>
       ) : (
         <>

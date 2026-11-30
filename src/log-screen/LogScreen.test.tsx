@@ -256,6 +256,15 @@ describe('LogScreen search', () => {
     expect(screen.getByText('No Foods match.')).toBeInTheDocument()
   })
 
+  it('opens Quick Entry with the trimmed query even when Foods match', async () => {
+    await setup({ withRecents: false })
+    fireEvent.input(screen.getByLabelText('Search foods'), { target: { value: ' schnitzel ' } })
+    const found = await screen.findByRole('region', { name: 'Foods' })
+    expect(within(found).getByText('Schnitzel plate')).toBeInTheDocument()
+    fireEvent.click(within(found).getByRole('button', { name: 'Quick entry for “schnitzel”' }))
+    expect(screen.getByLabelText('Name')).toHaveValue('schnitzel')
+  })
+
   it('searches through the kit search bar, and clearing it restores Recents', async () => {
     await setup()
     await screen.findByRole('region', { name: 'Recents' })
