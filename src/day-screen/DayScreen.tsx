@@ -102,6 +102,11 @@ function SummaryHeadline({ eaten, target }: SummaryHeadlineProps) {
   )
 }
 
+/** What the Sync chip's button says it syncs: "N entries", or "1 entry". */
+function syncLabel(queued: number): string {
+  return `Sync ${queued} ${queued === 1 ? 'entry' : 'entries'} to Google Health`
+}
+
 /** One Day's Log Entries against the Member's Targets; stepping to earlier Days. */
 export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenEntry, onLog, onSetTargets, syncChip }: DayScreenProps) {
   const today = dayOf(now)
@@ -203,9 +208,9 @@ export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenE
       {syncChip ? (
         <div class="sync-chip">
           <Button variant="tonal" onClick={syncChip.connect}>
-            {`Sync ${syncChip.queued} to Google Health`}
+            {syncLabel(syncChip.queued)}
           </Button>
-          {syncChip.error === undefined ? null : <p role="alert">{syncChip.error}</p>}
+          {syncChip.error === undefined ? null : <p role="alert" class="sync-chip-error">{syncChip.error}</p>}
         </div>
       ) : null}
       {targetsState.status === 'failed' ? <p>Targets unavailable.</p> : null}

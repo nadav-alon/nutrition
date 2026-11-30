@@ -13,6 +13,7 @@ import { servings } from './log/servings.ts'
 import { fakeSettingsPort } from './settings/fake-settings-port.ts'
 import { fakeTargetsPort } from './targets/fake-targets-port.ts'
 import { expectOneBackInAppBar } from './test/render-in-app-bar.tsx'
+import { cssRule } from './test/css-rule.ts'
 
 const today = dayOf(new Date())
 
@@ -521,7 +522,7 @@ describe('Sync chip', () => {
 
   it('offers "Sync N to Google Health" when no token is live, and connects and syncs on the tap', async () => {
     const { health } = await appWithQueue()
-    fireEvent.click(await screen.findByRole('button', { name: 'Sync 2 to Google Health' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Sync 2 entries to Google Health' }))
     await waitFor(() => expect(screen.queryByRole('button', { name: /Sync/ })).not.toBeInTheDocument())
     expect(health.created).toHaveLength(2)
   })
@@ -545,22 +546,26 @@ describe('Sync chip', () => {
       count: 1,
       prepare: (health) => health.fail(new HealthRequestError(500, 'Google Health is down')),
     })
-    expect(await screen.findByRole('button', { name: 'Sync 1 to Google Health' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Sync 1 entry to Google Health' })).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent('Google Health is down')
   })
 
   it('tells a Member whose account is not linked to link it in the Google Health app', async () => {
     await appWithQueue({ connected: true, count: 1, prepare: (health) => health.fail(new NotLinkedError()) })
-    await screen.findByRole('button', { name: 'Sync 1 to Google Health' })
+    await screen.findByRole('button', { name: 'Sync 1 entry to Google Health' })
     expect(screen.getByRole('alert')).toHaveTextContent('Link your Google account in the Google Health app')
   })
 
   it('keeps the chip with the error when consent is refused', async () => {
     const { health } = await appWithQueue({ count: 1 })
     health.refuseConsent('Popup closed')
-    fireEvent.click(await screen.findByRole('button', { name: 'Sync 1 to Google Health' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Popup closed')
-    expect(screen.getByRole('button', { name: 'Sync 1 to Google Health' })).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: 'Sync 1 entry to Google Health' }))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent("Couldn't connect to Google Health. Try again.")
+    expect(alert).not.toHaveTextContent('Popup closed')
+    expect(alert).toHaveClass('sync-chip-error')
+    expect(cssRule('.sync-chip-error')).toContain('color: var(--md-sys-color-error)')
+    expect(screen.getByRole('button', { name: 'Sync 1 entry to Google Health' })).toBeInTheDocument()
   })
 
   it('pushes every entry logged while the switch was off once it is on again, leaving those already pushed', async () => {

@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from '@testing-library/preact'
+import { act, renderHook, waitFor } from '@testing-library/preact'
 import { describe, expect, it } from 'vitest'
 import { nutrition } from 'data-platform'
 import { fakeLogStore } from '../log/fake-log-store.ts'
@@ -48,5 +48,17 @@ describe('pushing on save', () => {
     await Promise.resolve()
     expect(health.created).toEqual([])
     expect(await log.unsynced()).toHaveLength(1)
+  })
+})
+
+describe('connecting from the chip', () => {
+  it('a refused connect shows a plain message, not the library text', async () => {
+    const { health, hook, ready } = setup({ switchOn: true, connected: false })
+    await ready
+    await saved(hook).create(toast)
+    await waitFor(() => expect(hook.result.current.chip).not.toBeNull())
+    health.refuseConsent('popup_closed_by_user')
+    act(() => hook.result.current.chip?.connect())
+    await waitFor(() => expect(hook.result.current.chip?.error).toBe("Couldn't connect to Google Health. Try again."))
   })
 })

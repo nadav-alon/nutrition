@@ -13,8 +13,14 @@ export interface SyncChip {
   readonly connect: () => void
 }
 
+/** Connecting to Google failed, whatever the library said. */
+class ConnectError extends Error {
+  override readonly name = 'ConnectError'
+}
+
 /** What the Member sees for a failed attempt. */
 function describeFailure(error: Error): string {
+  if (error instanceof ConnectError) return "Couldn't connect to Google Health. Try again."
   return error instanceof NotLinkedError ? 'Link your Google account in the Google Health app' : error.message
 }
 
@@ -113,7 +119,7 @@ export function useGoogleHealthPush(
               connecting.current = true
               googleHealth
                 .connect()
-                .then(sync, failWith)
+                .then(sync, () => failWith(new ConnectError()))
                 .finally(() => {
                   connecting.current = false
                 })
