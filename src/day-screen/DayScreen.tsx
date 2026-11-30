@@ -5,6 +5,7 @@ import { Fab } from 'household-ui/ui/Fab.tsx'
 import { Icon } from 'household-ui/ui/Icon.tsx'
 import { IconButton } from 'household-ui/ui/IconButton.tsx'
 import 'household-ui/ui/SectionHeading.css'
+import { ProgressIndicator } from 'household-ui/ui/ProgressIndicator.tsx'
 import { ListRow } from 'household-ui/ui/ListRow.tsx'
 import Add from '~icons/material-symbols/add'
 import ArrowDropDown from '~icons/material-symbols/arrow-drop-down'
@@ -77,7 +78,9 @@ function MacroBar({ macro: { label, unit }, eaten: rawEaten, target, headlined =
     >
       <span>{`${label} ${headlined ? eatenFigure : figures}`}</span>
       {target === undefined || target <= 0 ? null : (
-        <progress aria-hidden="true" max={target} value={Math.min(eaten, target)} />
+        <div aria-hidden="true">
+          <ProgressIndicator variant="linear" label={label} value={eaten} max={target} exceeded={state === 'over'} />
+        </div>
       )}
     </div>
   )

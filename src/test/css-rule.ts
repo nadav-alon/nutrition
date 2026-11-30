@@ -17,3 +17,9 @@ export function matchesWideRule(element: Element): boolean {
   )
   return selectors.some((selector) => element.matches(selector))
 }
+
+/** Whether any rule in screens.css has a selector matching `pattern`. */
+export function hasRuleMatching(pattern: RegExp): boolean {
+  const css = readFileSync('src/screens.css', 'utf8')
+  return [...css.matchAll(/([^{}]+)\{[^}]*\}/g)].some((rule) => pattern.test(rule[1]))
+}
