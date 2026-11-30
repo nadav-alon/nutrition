@@ -216,3 +216,11 @@ main.screen.sign-in p {
   font-weight: var(--md-sys-typescale-label-small-weight);
   letter-spacing: var(--md-sys-typescale-label-small-tracking);
 }
+
+/* From 600px a form's buttons hug their label and sit at the end of the column; on a phone they keep the column's full width. */
+@media (min-width: 600px) {
+  .screen > .ui-button,
+  .stack > .ui-button {
+    align-self: flex-end;
+  }
+}
