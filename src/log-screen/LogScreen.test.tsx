@@ -912,6 +912,13 @@ describe('LogScreen Recents, log now', () => {
     expect(await addedAtNow(log)).toHaveLength(1)
   })
 
+  it('offers relog as an icon button, not a labelled tonal button', async () => {
+    await setup()
+    const button = await logNowOf('Schnitzel plate')
+    expect(button).toHaveClass('ui-icon-button')
+    expect(button).toHaveTextContent('')
+  })
+
   it('names each Log now button after its row', async () => {
     await setup()
     const section = await screen.findByRole('region', { name: 'Recents' })

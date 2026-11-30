@@ -1,6 +1,8 @@
 import type { nutrition } from 'data-platform'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { Button } from 'household-ui/ui/Button.tsx'
+import { IconButton } from 'household-ui/ui/IconButton.tsx'
+import Add from '~icons/material-symbols/add'
 import { showSnackbar } from 'household-ui/ui/Snackbar.tsx'
 import { SectionHeading } from 'household-ui/ui/SectionHeading.tsx'
 import { ListRow } from 'household-ui/ui/ListRow.tsx'
@@ -219,9 +221,7 @@ export function LogScreen({ log, foods, day, now, onDone, onSaved, estimate }: L
                       <>
                         {estimatedMark(row.estimated)}
                         {row.recent && (
-                          <Button variant="tonal" aria-label={`Log ${row.name} now`} disabled={busy} onClick={() => void logNow(row)}>
-                            Log now
-                          </Button>
+                          <IconButton symbol={Add} label={`Log ${row.name} now`} disabled={busy} onClick={() => void logNow(row)} />
                         )}
                       </>
                     }
