@@ -8,6 +8,7 @@ import { servings } from '../log/servings.ts'
 import type { LogStore, NewLogEntry } from '../log/log-store.ts'
 import { fakeLogStore } from '../log/fake-log-store.ts'
 import { fakeTargetsPort } from '../targets/fake-targets-port.ts'
+import { readFileSync } from 'node:fs'
 import { cssRule, matchesWideRule } from '../test/css-rule.ts'
 import { DayScreen, type DayScreenProps } from './DayScreen.tsx'
 
@@ -352,7 +353,7 @@ describe('DayScreen robustness', () => {
     await targets.write({ kcal: kcal(0) })
     renderScreen({ targets })
     expect(within(bar('Calories')).getByText('Calories 0 kcal eaten')).toBeInTheDocument()
-    expect(bar('Calories').querySelector('progress')).toBeNull()
+    expect(bar('Calories').querySelector('[role="progressbar"]')).toBeNull()
   })
 
   it('says so, not "Nothing logged", when the Log cannot be read', () => {
@@ -567,21 +568,40 @@ describe('DayScreen summary layout', () => {
   })
 })
 
-describe('DayScreen macro bar colours', () => {
-  it('fills in primary on a secondary-container track, 4dp tall, rounded, in every engine', () => {
-    const bar = cssRule('.macro-bar progress')
-    expect(bar).toContain('appearance: none')
-    expect(bar).toContain('height: 0.25rem')
-    expect(bar).toContain('border: 0')
-    expect(bar).toContain('border-radius')
-    expect(bar).toContain('background: var(--md-sys-color-secondary-container)')
-    expect(cssRule('.macro-bar progress::-webkit-progress-bar')).toContain('background: var(--md-sys-color-secondary-container)')
-    expect(cssRule('.macro-bar progress::-webkit-progress-value')).toContain('background: var(--md-sys-color-primary)')
-    expect(cssRule('.macro-bar progress::-moz-progress-bar')).toContain('background: var(--md-sys-color-primary)')
+describe('DayScreen macro bars', () => {
+  const indicator = (name: string) => screen.getByRole('meter', { name }).querySelector<HTMLElement>('.ui-progress--determinate')!
+  const fill = (name: string) => indicator(name).querySelector<HTMLElement>('.ui-progress__active')!.style.width
+
+  it("draws each bar with the kit's determinate indicator, not a <progress>", async () => {
+    const targets = fakeTargetsPort()
+    await targets.write({ kcal: kcal(2000) })
+    const { container } = renderScreen({ targets })
+    expect(indicator('Calories')).not.toBeNull()
+    expect(container.querySelector('progress')).toBeNull()
   })
 
-  it('fills an over-target bar in error', () => {
-    expect(cssRule('.macro-bar.over progress::-webkit-progress-value')).toContain('background: var(--md-sys-color-error)')
-    expect(cssRule('.macro-bar.over progress::-moz-progress-bar')).toContain('background: var(--md-sys-color-error)')
+  it('fills to eaten against Target, capped at full, in error only when over', async () => {
+    const log = fakeLogStore()
+    await log.create(entry('Toast', 'breakfast', 8, 100))
+    const targets = fakeTargetsPort()
+    await targets.write({ kcal: kcal(200), proteinG: grams(1) })
+    renderScreen({ log, targets })
+    expect(indicator('Calories')).toHaveAttribute('aria-valuemax', '200')
+    expect(fill('Calories')).toBe('50%')
+    expect(indicator('Calories')).not.toHaveClass('ui-progress--exceeded')
+  })
+
+  it('caps an over-target bar at full and draws it in error', async () => {
+    const log = fakeLogStore()
+    await log.create(entry('Toast', 'breakfast', 8, 300))
+    const targets = fakeTargetsPort()
+    await targets.write({ kcal: kcal(200) })
+    renderScreen({ log, targets })
+    expect(fill('Calories')).toBe('100%')
+    expect(indicator('Calories')).toHaveClass('ui-progress--exceeded')
+  })
+
+  it('leaves no .macro-bar progress rule in the stylesheet', () => {
+    expect(readFileSync('src/screens.css', 'utf8')).not.toMatch(/\.macro-bar[^{]*progress/)
   })
 })
