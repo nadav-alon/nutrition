@@ -122,19 +122,19 @@ describe('firestoreLogStore when the server refuses a write', () => {
   it('reports a create the rules reject', async () => {
     const { store, onRefused } = await refused()
     await store.create(schnitzel)
-    await vi.waitFor(() => expect(onRefused).toHaveBeenCalledTimes(1))
+    await vi.waitFor(() => expect(onRefused).toHaveBeenCalledWith(expect.objectContaining({ code: 'permission-denied' })))
   })
 
   it('reports an update the rules reject', async () => {
     const { store, onRefused } = await refused()
     await store.update({ ...schnitzel, id: nutrition.logEntryId('theirs') }, { mealType: 'dinner' })
-    await vi.waitFor(() => expect(onRefused).toHaveBeenCalledTimes(1))
+    await vi.waitFor(() => expect(onRefused).toHaveBeenCalledWith(expect.objectContaining({ code: 'permission-denied' })))
   })
 
   it('reports a softDelete the rules reject', async () => {
     const { store, onRefused } = await refused()
     await store.softDelete(nutrition.logEntryId('theirs'))
-    await vi.waitFor(() => expect(onRefused).toHaveBeenCalledTimes(1))
+    await vi.waitFor(() => expect(onRefused).toHaveBeenCalledWith(expect.objectContaining({ code: 'permission-denied' })))
   })
 
   it('stops reporting to a subscriber that unsubscribed', async () => {
