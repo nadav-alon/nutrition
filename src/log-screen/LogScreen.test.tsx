@@ -253,7 +253,9 @@ describe('LogScreen search', () => {
     expect(screen.queryByText('Lentil soup')).toBeNull()
 
     fireEvent.input(search, { target: { value: 'pizza' } })
-    expect(screen.getByText('No Foods match.')).toBeInTheDocument()
+    const none = screen.getByRole('region', { name: 'Foods' })
+    expect(within(none).getByText('No Foods match.')).toBeInTheDocument()
+    expect(within(none).getByRole('button', { name: 'Quick entry for “pizza”' })).toBeInTheDocument()
   })
 
   it('opens Quick Entry with the trimmed query even when Foods match', async () => {
@@ -261,7 +263,9 @@ describe('LogScreen search', () => {
     fireEvent.input(screen.getByLabelText('Search foods'), { target: { value: ' schnitzel ' } })
     const found = await screen.findByRole('region', { name: 'Foods' })
     expect(within(found).getByText('Schnitzel plate')).toBeInTheDocument()
-    fireEvent.click(within(found).getByRole('button', { name: 'Quick entry for “schnitzel”' }))
+    const button = within(found).getByRole('button', { name: 'Quick entry for “schnitzel”' })
+    expect(within(found).getByText('Schnitzel plate').compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    fireEvent.click(button)
     expect(screen.getByLabelText('Name')).toHaveValue('schnitzel')
   })
 
