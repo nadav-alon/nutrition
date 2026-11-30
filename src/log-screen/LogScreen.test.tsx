@@ -888,7 +888,7 @@ describe('LogScreen Recents, relog', () => {
   it('logs 1 serving at the default eaten time with the guessed Meal Type, stays on the screen, and Undo soft-deletes it', async () => {
     const { log } = await setup()
     fireEvent.click(await relogOf('Schnitzel plate'))
-    expect(await screen.findByText('Logged Schnitzel plate')).toBeInTheDocument()
+    expect(await screen.findByText('Logged Schnitzel plate to Lunch')).toBeInTheDocument()
     const added = await addedAtNow(log)
     expect(added).toHaveLength(1)
     expect(added[0]).toMatchObject({ name: 'Schnitzel plate', servings: 1, mealType: 'lunch', nutrition: schnitzelFields.perServing })
@@ -921,7 +921,7 @@ describe('LogScreen Recents, relog', () => {
     const button = await relogOf('Schnitzel plate')
     fireEvent.click(button)
     fireEvent.click(button)
-    await screen.findByText('Logged Schnitzel plate')
+    await screen.findByText('Logged Schnitzel plate to Lunch')
     expect(await addedAtNow(log)).toHaveLength(1)
   })
 
@@ -931,7 +931,7 @@ describe('LogScreen Recents, relog', () => {
     expect(button).toBeEnabled()
     fireEvent.click(button)
     expect(button).toBeDisabled()
-    await screen.findByText('Logged Schnitzel plate')
+    await screen.findByText('Logged Schnitzel plate to Lunch')
   })
 
   it('offers relog as an icon button, not a labelled tonal button', async () => {
