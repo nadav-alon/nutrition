@@ -123,7 +123,7 @@ main.screen.sign-in p {
   letter-spacing: var(--md-sys-typescale-headline-small-tracking);
 }
 
-/* A headline with its Estimated mark beside it. */
+/* A screen headline with something beside it, baseline-aligned. */
 .headline-row {
   display: flex;
   align-items: baseline;
@@ -226,7 +226,7 @@ main.screen.sign-in p {
   color: var(--md-sys-color-on-surface);
 }
 
-/* The Estimated mark in a row's trailing slot: quiet, not as large as the headline. */
+/* The Estimated mark in a row's trailing slot or beside a screen headline: quiet, not as large as the headline. */
 .estimated-mark {
   color: var(--md-sys-color-on-surface-variant);
   font-size: var(--md-sys-typescale-label-small-size);
