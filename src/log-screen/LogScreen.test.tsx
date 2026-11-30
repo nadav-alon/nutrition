@@ -208,8 +208,9 @@ describe('LogScreen confirm step rhythm', () => {
     expect(cssRule('.screen p')).toMatch(/margin:\s*0\s*;/)
   })
 
-  it('clears the nutrition grid 16dp more before the Servings field, whose floating label overhangs the field', () => {
-    expect(cssRule('.log-confirm .nutrition-grid')).toContain('margin-block-end: var(--md-sys-spacing-4)')
+  it('clears whatever sits above the Servings field 8dp more, so its overhanging floating label ends up 16dp below', () => {
+    expect(cssRule('.log-confirm form')).toContain('margin-block-start: var(--md-sys-spacing-2)')
+    expect(() => cssRule('.log-confirm .nutrition-grid')).toThrow()
   })
 })
 
