@@ -103,6 +103,14 @@ function SummaryHeadline({ eaten, target }: SummaryHeadlineProps) {
 export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenEntry, onLog, onSetTargets, syncChip }: DayScreenProps) {
   const today = dayOf(now)
   const [picking, setPicking] = useState(false)
+  // Counts the heading's taps, so each one mounts a fresh input and asks for the native picker again.
+  const [opened, setOpened] = useState(0)
+  // Set when the native picker cannot be shown: the input is then left visible, as the way to pick a Day.
+  const [inlinePicker, setInlinePicker] = useState(false)
+  const closePicker = () => {
+    setPicking(false)
+    setInlinePicker(false)
+  }
   const toPrevious = () => onDayChange(previousDay(viewed))
   const toNext = () => onDayChange(nextDay(viewed, now))
   // Dragging right pulls the earlier Day in, as turning a page back does.
@@ -129,13 +137,19 @@ export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenE
       <header class="day-nav">
         <IconButton symbol={ChevronLeft} label="Previous day" onClick={toPrevious} />
         <h2 class="screen-headline">
-          <button type="button" class="day-heading" title="Pick a day" onClick={() => setPicking(true)}>
+          <button type="button" class="day-heading" title="Pick a day" onClick={() => {
+              setOpened((count) => count + 1)
+              setPicking(true)
+            }}>
             {dayLabel(viewed, now)}
-            <Icon symbol={ArrowDropDown} size="1.5rem" />
+            <span data-testid="day-caret" class="day-caret">
+              <Icon symbol={ArrowDropDown} size="1.5rem" />
+            </span>
           </button>
           {picking ? (
             <input
-              class="day-picker"
+              key={opened}
+              class={inlinePicker ? 'day-picker day-picker-inline' : 'day-picker'}
               type="date"
               aria-label="Pick a day"
               value={viewed}
@@ -145,23 +159,29 @@ export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenE
                 // Focus alone does not open the native picker on phones; ask for it where supported.
                 input.focus()
                 try {
-                  input.showPicker?.()
+                  if (input.showPicker === undefined) setInlinePicker(true)
+                  else input.showPicker()
                 } catch {
-                  // Not allowed here (no user activation): the focused input still works.
+                  // Not allowed here (no user activation): show the focused input itself.
+                  setInlinePicker(true)
                 }
               }}
               onChange={(event) => {
                 const chosen = event.currentTarget.value
-                // Clear empties the field; the viewed Day stays as it was.
-                if (chosen === '') setPicking(false)
-                if (!isDay(chosen)) return
-                setPicking(false)
+                if (!isDay(chosen)) {
+                  // Clear empties the field; the viewed Day stays as it was.
+                  if (chosen === '') closePicker()
+                  return
+                }
+                closePicker()
                 onDayChange(chosen > today ? today : chosen)
               }}
               onKeyDown={(event) => {
-                if (event.key === 'Escape') setPicking(false)
+                if (event.key === 'Escape') closePicker()
               }}
-              onBlur={() => setPicking(false)}
+              // The native popup takes Escape itself; the input reports its dismissal as cancel.
+              onCancel={closePicker}
+              onBlur={closePicker}
             />
           ) : null}
         </h2>
