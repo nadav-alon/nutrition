@@ -104,8 +104,6 @@ export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenE
   // Dragging right pulls the earlier Day in, as turning a page back does.
   const swipe = useSwipe({ onRight: toPrevious, onLeft: toNext })
   const dayEntries = useDayEntries(log, viewed)
-  const [refused, setRefused] = useState(false)
-  useEffect(() => log.watchRefusals(() => setRefused(true)), [log])
   const [targetsState, setTargetsState] = useState<TargetsState>({ status: 'loading' })
   useEffect(() => {
     return targets.subscribe(
@@ -177,7 +175,6 @@ export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenE
           {syncChip.error === undefined ? null : <p role="alert">{syncChip.error}</p>}
         </div>
       ) : null}
-      {refused ? <p role="alert">A Log Entry could not be saved and was rolled back.</p> : null}
       {targetsState.status === 'failed' ? <p>Targets unavailable.</p> : null}
       {noTargets ? (
         <p>

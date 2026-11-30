@@ -1,7 +1,8 @@
 import { Navigation, type NavigationDestination } from 'household-ui/shell/Navigation.tsx'
 import { TopAppBar } from 'household-ui/shell/TopAppBar.tsx'
-import { SnackbarHost } from 'household-ui/ui/Snackbar.tsx'
+import { SnackbarHost, showSnackbar } from 'household-ui/ui/Snackbar.tsx'
 import type { nutrition } from 'data-platform'
+import { useEffect } from 'preact/hooks'
 import { StatusScreen } from './StatusScreen.tsx'
 import { AccountAction } from './gate/account.tsx'
 import { dayLabel, type Day } from './day.ts'
@@ -36,6 +37,8 @@ export interface AppPorts {
 /** The signed-in app: the Member's Day as home, with the screens reached from it. */
 export function App({ log: store, foods, targets, settings, googleHealth }: AppPorts) {
   const { log, chip } = useGoogleHealthPush(store, settings, googleHealth)
+  // Whichever screen the Member is on, a write the server rolled back is told to them.
+  useEffect(() => log.watchRefusals(() => showSnackbar({ text: 'A Log Entry could not be saved and was rolled back.' })), [log])
   const { now, today } = useNow()
   const { route, hashFor, go, back, backToAny, replace } = useRoute(today)
   const home: Route = { name: 'day', day: today }

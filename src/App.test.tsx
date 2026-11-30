@@ -3,11 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nutrition } from 'data-platform'
 import { HealthRequestError, NotLinkedError } from './google-health/google-health.ts'
 import type { NewLogEntry } from './log/log-store.ts'
+import { resetSnackbar } from 'household-ui/ui/Snackbar.tsx'
 import { App, type AppPorts } from './App.tsx'
 import { dayOf, previousDay } from './day.ts'
 import { fakeFoods } from './foods/fake-foods.ts'
 import { fakeGoogleHealth, type FakeGoogleHealth } from './google-health/fake-google-health.ts'
-import { fakeLogStore } from './log/fake-log-store.ts'
+import { fakeLogStore, type FakeLogStore } from './log/fake-log-store.ts'
 import { servings } from './log/servings.ts'
 import { fakeSettingsPort } from './settings/fake-settings-port.ts'
 import { fakeTargetsPort } from './targets/fake-targets-port.ts'
@@ -21,6 +22,46 @@ function ports(): AppPorts {
 
 beforeEach(() => {
   location.hash = ''
+  resetSnackbar()
+})
+
+describe('App refused writes', () => {
+  const rolledBack = 'A Log Entry could not be saved and was rolled back.'
+
+  it('tells the Member on the Day when the server refuses a write', () => {
+    const p = ports()
+    const log = p.log as FakeLogStore
+    render(<App {...p} />)
+    act(() => log.refuseWrite())
+    expect(screen.getByText(rolledBack)).toBeInTheDocument()
+  })
+
+  it('tells the Member on a screen other than the Day, where an offline write is refused later', () => {
+    const p = ports()
+    const log = p.log as FakeLogStore
+    render(<App {...p} />)
+    fireEvent.click(screen.getByRole('link', { name: 'Targets' }))
+    act(() => log.refuseWrite())
+    expect(screen.getByText(rolledBack)).toBeInTheDocument()
+  })
+
+  it('stops listening once the app is gone', () => {
+    const p = ports()
+    const log = p.log as FakeLogStore
+    const unsubscribe = vi.fn()
+    const original = log.watchRefusals
+    const watch = vi.spyOn(log, 'watchRefusals').mockImplementation((onRefused) => {
+      const stop = original(onRefused)
+      return () => {
+        unsubscribe()
+        stop()
+      }
+    })
+    const { unmount } = render(<App {...p} />)
+    expect(watch).toHaveBeenCalled()
+    unmount()
+    expect(unsubscribe).toHaveBeenCalledTimes(watch.mock.calls.length)
+  })
 })
 
 describe('App routes', () => {
