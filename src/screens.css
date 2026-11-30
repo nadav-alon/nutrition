@@ -198,6 +198,7 @@ main.screen.sign-in p {
   align-items: baseline;
 }
 
+/* A Meal Type's subtotal: supporting text, quieter than its name. */
 .day-screen .meal-subtotal {
   color: var(--md-sys-color-on-surface-variant);
   font-size: var(--md-sys-typescale-body-medium-size);
