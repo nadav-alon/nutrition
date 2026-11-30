@@ -204,17 +204,17 @@ describe('LogScreen clearance for the relog snackbar', () => {
 })
 
 describe('LogScreen rows', () => {
-  it('shows place · kcal and the Estimated mark on Recents and on results, telling same-named Foods apart', async () => {
+  it('shows place · kcal · protein and the Estimated mark on Recents and on results, telling same-named Foods apart', async () => {
     const { foods } = await setup()
     await foods.add({ ...schnitzelFields, place: 'Home', perServing: { ...schnitzelFields.perServing, kcal: kcal(420) }, estimated: true })
     const recentsSection = await screen.findByRole('region', { name: 'Recents' })
-    expect(within(recentsSection).getByText('Canteen · 500 kcal')).toBeInTheDocument()
-    expect(within(recentsSection).getByText('180 kcal')).toBeInTheDocument()
+    expect(within(recentsSection).getByText('Canteen · 500 kcal · 30 g protein')).toBeInTheDocument()
+    expect(within(recentsSection).getByText('180 kcal · 6 g protein')).toBeInTheDocument()
 
     fireEvent.input(screen.getByLabelText('Search foods'), { target: { value: 'schnitzel' } })
     const found = await screen.findByRole('region', { name: 'Foods' })
-    expect(within(found).getByText('Canteen · 500 kcal')).toBeInTheDocument()
-    expect(within(found).getByText('Home · 420 kcal')).toBeInTheDocument()
+    expect(within(found).getByText('Canteen · 500 kcal · 30 g protein')).toBeInTheDocument()
+    expect(within(found).getByText('Home · 420 kcal · 30 g protein')).toBeInTheDocument()
     expect(within(found).getAllByText('Estimated')).toHaveLength(1)
   })
 

@@ -18,7 +18,7 @@ function Foods({ foods: port }: { foods: FoodsPort }) {
 }
 
 describe('FoodsScreen list', () => {
-  it('lists live Foods by name with place and per-Serving kcal, and marks Estimated ones', async () => {
+  it('lists live Foods by name with place and per-Serving kcal and protein, and marks Estimated ones', async () => {
     const foods = fakeFoods()
     await foods.add(schnitzel)
     await foods.add(apple)
@@ -26,10 +26,10 @@ describe('FoodsScreen list', () => {
     const items = await screen.findAllByRole('listitem')
     expect(items).toHaveLength(2)
     expect(items[0]).toHaveTextContent('Apple')
-    expect(items[0]).toHaveTextContent('95 kcal')
+    expect(items[0]).toHaveTextContent('95 kcal · 0.5 g protein')
     expect(items[0]).not.toHaveTextContent('Estimated')
     expect(items[1]).toHaveTextContent('Canteen schnitzel')
-    expect(items[1]).toHaveTextContent('Work canteen · 620 kcal')
+    expect(items[1]).toHaveTextContent('Work canteen · 620 kcal · 34 g protein')
     expect(items[1]).toHaveTextContent('Estimated')
     expect(within(items[1]).getByText('Estimated')).toHaveClass('estimated-mark')
     const rule = cssRule('.estimated-mark')
@@ -135,7 +135,7 @@ describe('FoodsScreen add', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     const row = await screen.findByRole('listitem')
     expect(row).toHaveTextContent('Falafel')
-    expect(row).toHaveTextContent('Corner stall · 450 kcal')
+    expect(row).toHaveTextContent('Corner stall · 450 kcal · 15 g protein')
     expect(row).toHaveTextContent('Estimated')
     expect(await listed(foods)).toEqual([
       expect.objectContaining({

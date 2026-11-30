@@ -5,10 +5,10 @@ export function roundForDisplay(value: number): number {
   return Math.round(value * 10) / 10
 }
 
-/** The supporting line of a Food's row: its place, when it has one, then the kcal of one Serving. */
+/** The supporting line of a Food's row: its place, when it has one, then the kcal and protein of one Serving. */
 export function supportingLine({ place, perServing }: { place?: string; perServing: nutrition.Nutrition }): string {
-  const kcal = `${roundForDisplay(perServing.kcal)} kcal`
-  return place === undefined ? kcal : `${place} · ${kcal}`
+  const macros = kcalProteinText({ kcal: perServing.kcal, proteinG: perServing.proteinG })
+  return place === undefined ? macros : `${place} · ${macros}`
 }
 
 /** The sum of one macro across `entries`; the one way the Day and each Meal Type add up. */
