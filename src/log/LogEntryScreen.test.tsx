@@ -47,6 +47,15 @@ describe('LogEntryScreen', () => {
     expect(screen.getAllByRole('spinbutton')).toEqual([screen.getByLabelText('Servings')])
   })
 
+  it('marks an estimated entry Estimated beside its headline, and a measured one not', async () => {
+    const view = await setup({ ...schnitzel, estimated: true })
+    expect(screen.getByText('Estimated')).toHaveClass('estimated-mark')
+    expect(screen.getByRole('heading', { level: 2 })).toHaveAccessibleName('Schnitzel plate')
+    view.unmount()
+    await setup()
+    expect(screen.queryByText('Estimated')).not.toBeInTheDocument()
+  })
+
   it('saves changed servings through update, so the totals rescale from the snapshot', async () => {
     const { stored, onDone } = await setup()
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()

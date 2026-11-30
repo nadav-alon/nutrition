@@ -86,6 +86,16 @@ function entry(name: string, mealType: NewLogEntry['mealType'], hour: number, kc
 }
 
 describe('DayScreen entries', () => {
+  it('marks an estimated entry Estimated in its row, and a measured one not', async () => {
+    const log = fakeLogStore()
+    await log.create({ ...entry('Falafel', 'lunch', 12), estimated: true })
+    await log.create(entry('Toast', 'breakfast', 8))
+    renderScreen({ log })
+    const falafel = (await screen.findByText('Falafel')).closest('li')!
+    expect(within(falafel).getByText('Estimated')).toHaveClass('estimated-mark')
+    expect(within(screen.getByText('Toast').closest('li')!).queryByText('Estimated')).not.toBeInTheDocument()
+  })
+
   it('groups entries by Meal Type with name, servings, kcal and protein, hiding empty groups', async () => {
     const log = fakeLogStore()
     await log.create(entry('Toast', 'breakfast', 8, 180, 2))
