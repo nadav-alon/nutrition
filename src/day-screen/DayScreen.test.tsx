@@ -641,6 +641,11 @@ describe('DayScreen summary layout', () => {
     expect(row.contains(calories)).toBe(false)
   })
 
+  it('leaves 16dp between the card and the first Meal Type heading', () => {
+    expect(cssRule('.day-screen')).toContain('gap: var(--md-sys-spacing-2)')
+    expect(cssRule('.day-screen .day-summary')).toContain('margin-bottom: calc(var(--md-sys-spacing-4) - var(--md-sys-spacing-2))')
+  })
+
   it('keeps every row of the summary at least 8dp apart', () => {
     for (const selector of ['.day-summary', '.macro-row', '.macro-bar']) {
       expect(cssRule(selector)).toMatch(/gap: var\(--md-sys-spacing-(?:[2-9]|\d\d)\)/)

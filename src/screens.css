@@ -193,6 +193,11 @@ main.screen.sign-in p {
   gap: var(--md-sys-spacing-2);
 }
 
+/* The Day summary card sits 16dp above the first Meal Type: the screen's 8dp gap plus this margin. */
+.day-screen .day-summary {
+  margin-bottom: calc(var(--md-sys-spacing-4) - var(--md-sys-spacing-2));
+}
+
 .day-screen .entry-list {
   margin: 0;
   padding: 0;
