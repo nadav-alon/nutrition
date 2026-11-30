@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks'
-import type { nutrition } from 'data-platform'
+import { nutrition } from 'data-platform'
 import { fireEvent, screen, waitFor, within } from '@testing-library/preact'
 import { describe, expect, it, vi } from 'vitest'
 import type { Foods as FoodsPort } from '../foods/foods.ts'
@@ -38,6 +38,13 @@ describe('FoodsScreen list', () => {
     expect(rule).toContain('var(--md-sys-typescale-label-small-line-height)')
     expect(rule).toContain('var(--md-sys-typescale-label-small-weight)')
     expect(rule).toContain('var(--md-sys-typescale-label-small-tracking)')
+  })
+
+  it('rounds the kcal and protein of a row to one decimal', async () => {
+    const foods = fakeFoods()
+    await foods.add({ ...apple, perServing: { ...apple.perServing, kcal: nutrition.kcal(95.04), proteinG: nutrition.grams(12.34) } })
+    renderInAppBar(<Foods foods={foods} />)
+    expect(await screen.findByText('95 kcal · 12.3 g protein')).toBeInTheDocument()
   })
 
   it('says so when there are no Foods', async () => {

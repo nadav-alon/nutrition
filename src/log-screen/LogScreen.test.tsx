@@ -218,6 +218,15 @@ describe('LogScreen rows', () => {
     expect(within(found).getAllByText('Estimated')).toHaveLength(1)
   })
 
+  it('shows just kcal · protein on a search result whose Food has no place', async () => {
+    const { foods } = await setup()
+    const { place: _place, ...noPlace } = schnitzelFields
+    await foods.add({ ...noPlace, name: 'Schnitzel wrap', perServing: { ...noPlace.perServing, kcal: kcal(350) } })
+    fireEvent.input(screen.getByLabelText('Search foods'), { target: { value: 'wrap' } })
+    const found = await screen.findByRole('region', { name: 'Foods' })
+    expect(within(found).getByText('350 kcal · 30 g protein')).toBeInTheDocument()
+  })
+
   it('marks an Estimated Quick Entry Recent', async () => {
     await setup({ extraEntries: [{ ...quickToast, name: 'Guess', estimated: true }] })
     const recentsSection = await screen.findByRole('region', { name: 'Recents' })
