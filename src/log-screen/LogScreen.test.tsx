@@ -191,6 +191,18 @@ describe('LogScreen Recents, beyond the list', () => {
   })
 })
 
+describe('LogScreen clearance for the relog snackbar', () => {
+  it('pads the Log screen by the snackbar offset above the bar plus its height while it has a message, and only then', () => {
+    const rule = cssRule('body:has(.ui-snackbar:not(:empty)) .log-screen')
+    expect(rule).toContain('--fab-height: 3.5rem')
+    expect(rule).toContain('--snackbar-height: 4rem')
+    expect(rule).toContain('padding-block-end: calc(2 * var(--md-sys-spacing-4) + var(--fab-height) + var(--snackbar-height))')
+    // The body already clears the navigation, so the bar's clearance is not counted again.
+    expect(rule).not.toContain('--shell-bottom-clearance')
+    expect(() => cssRule('.log-screen')).toThrow()
+  })
+})
+
 describe('LogScreen rows', () => {
   it('shows place · kcal and the Estimated mark on Recents and on results, telling same-named Foods apart', async () => {
     const { foods } = await setup()
