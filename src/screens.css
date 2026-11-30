@@ -166,7 +166,8 @@ main.screen.sign-in p {
   cursor: pointer;
 }
 
-/* A screen's floating action button is fixed over the content; leave room under the last row so it can scroll clear of the FAB. */
+/* A screen's floating action button is fixed over the content; leave room under the last row so it can scroll clear of the FAB.
+   3.5rem is the kit's 56dp FAB height (Fab.css has no token for it); the margin above and below it is spacing-4. */
 .screen:has(> .ui-fab) {
   padding-block-end: calc(3.5rem + 2 * var(--md-sys-spacing-4));
 }
@@ -217,10 +218,20 @@ main.screen.sign-in p {
   letter-spacing: var(--md-sys-typescale-label-small-tracking);
 }
 
-/* From 600px a form's buttons hug their label and sit at the end of the column; on a phone they keep the column's full width. */
+/* From 600px a form's buttons hug their label and sit at the end of the column; on a phone they keep the column's full width.
+   Listed by form, not as every button in a screen: the sign-in button stays centred and the Day's Today button stays put. */
 @media (min-width: 600px) {
-  .screen > .ui-button,
-  .stack > .ui-button {
+  .stack > .ui-button,
+  .log-screen > .ui-button,
+  .food-form > .ui-button,
+  .log-entry > .ui-button {
     align-self: flex-end;
+  }
+
+  /* Quick entry for a search with no match sits in a plain section, not a flex column. */
+  .log-screen section > .ui-button {
+    display: flex;
+    width: fit-content;
+    margin-inline-start: auto;
   }
 }

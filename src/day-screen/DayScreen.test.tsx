@@ -8,7 +8,7 @@ import { servings } from '../log/servings.ts'
 import type { LogStore, NewLogEntry } from '../log/log-store.ts'
 import { fakeLogStore } from '../log/fake-log-store.ts'
 import { fakeTargetsPort } from '../targets/fake-targets-port.ts'
-import { cssRule } from '../test/css-rule.ts'
+import { cssRule, matchesWideRule } from '../test/css-rule.ts'
 import { DayScreen, type DayScreenProps } from './DayScreen.tsx'
 
 // 2026-03-10 12:00 in America/New_York (the test time zone).
@@ -496,12 +496,20 @@ describe('DayScreen Log in reach', () => {
     const { container } = renderScreen()
     const log = screen.getByRole('button', { name: 'Log' })
     expect(log).toHaveClass('ui-fab', 'ui-fab--extended')
+    expect(log.parentElement).toHaveClass('screen', 'day-screen')
     expect(log).toHaveTextContent('Log')
     expect(container.querySelector('.day-log-bar')).toBeNull()
   })
 
   it('leaves room under the last row for the FAB', () => {
-    expect(cssRule('.screen:has(> .ui-fab)')).toContain('padding-block-end')
+    expect(cssRule('.screen:has(> .ui-fab)')).toContain('padding-block-end: calc(3.5rem + 2 * var(--md-sys-spacing-4))')
+  })
+
+  it('leaves the Today shortcut where it is on wide windows', () => {
+    renderScreen()
+    fireEvent.click(screen.getByRole('button', { name: 'Previous day' }))
+    const today = screen.getAllByRole('button', { name: 'Today' }).find((button) => !button.closest('h2'))!
+    expect(matchesWideRule(today)).toBe(false)
   })
 })
 

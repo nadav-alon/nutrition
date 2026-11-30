@@ -7,3 +7,13 @@ export function cssRule(selector: string): string {
   if (!match) throw new Error(`No rule for ${selector}`)
   return match[1]
 }
+
+/** Whether the element is matched by a rule inside an `@media (min-width: 600px)` block of screens.css. */
+export function matchesWideRule(element: Element): boolean {
+  const css = readFileSync('src/screens.css', 'utf8')
+  const blocks = [...css.matchAll(/@media \(min-width: 600px\) \{([\s\S]*?\n)\}/g)].map((match) => match[1])
+  const selectors = blocks.flatMap((block) =>
+    [...block.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{[^}]*\}/g)].flatMap((rule) => rule[1].split(',').map((selector) => selector.trim())),
+  )
+  return selectors.some((selector) => element.matches(selector))
+}
