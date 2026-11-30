@@ -6,7 +6,7 @@ import type { Foods as FoodsPort } from '../foods/foods.ts'
 import { fakeFoods } from '../foods/fake-foods.ts'
 import { apple, listed, schnitzel } from '../foods/foods.contract.ts'
 import { expectOneBackInAppBar, renderInAppBar } from '../test/render-in-app-bar.tsx'
-import { cssRule } from '../test/css-rule.ts'
+import { cssRule, matchesWideRule } from '../test/css-rule.ts'
 import { expectKitCheckbox } from '../test/kit-checkbox.ts'
 import { clearKitSearchBar, expectKitSearchBar } from '../test/kit-search-bar.ts'
 import { FoodsScreen } from './FoodsScreen.tsx'
@@ -108,6 +108,21 @@ function fillNutrition(kcal: string, protein: string, carbs: string, fat: string
 }
 
 describe('FoodsScreen add', () => {
+  it('shows Add food as an extended FAB, a direct child of the screen', async () => {
+    const foods = fakeFoods()
+    await foods.add(apple)
+    renderInAppBar(<Foods foods={foods} />)
+    const add = await screen.findByRole('button', { name: 'Add food' })
+    expect(add).toHaveClass('ui-fab', 'ui-fab--extended')
+    expect(add.parentElement).toHaveClass('foods')
+  })
+
+  it('aligns Save to the end on wide windows', async () => {
+    renderInAppBar(<Foods foods={fakeFoods()} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Add food' }))
+    expect(matchesWideRule(screen.getByRole('button', { name: 'Save' }))).toBe(true)
+  })
+
   it('saves a new Food from the form and returns to the list showing it', async () => {
     const foods = fakeFoods()
     renderInAppBar(<Foods foods={foods} />)

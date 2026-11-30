@@ -11,7 +11,7 @@ import type { LogEntry, LogStore } from '../log/log-store.ts'
 import { quickToast, schnitzel } from '../log/log-store.contract.ts'
 import type { EstimateLink } from '../estimate-link.ts'
 import { expectOneBackInAppBar, renderInAppBar } from '../test/render-in-app-bar.tsx'
-import { cssRule } from '../test/css-rule.ts'
+import { cssRule, matchesWideRule } from '../test/css-rule.ts'
 import { expectKitCheckbox } from '../test/kit-checkbox.ts'
 import { expectMealType, pickMealType } from '../test/meal-type-field.ts'
 import { clearKitSearchBar, expectKitSearchBar } from '../test/kit-search-bar.ts'
@@ -149,6 +149,13 @@ describe('LogScreen Recents, beyond the list', () => {
     renderInAppBar(<LogScreen log={fakeLogStore()} foods={fakeFoods()} day={TODAY} now={NOW} onDone={vi.fn()} />)
     await screen.findByLabelText('Search foods')
     expect(screen.queryByText('Recents')).toBeNull()
+  })
+
+  it('aligns both Quick entry buttons to the end on wide windows', async () => {
+    await setup({ withRecents: false })
+    expect(matchesWideRule(screen.getByRole('button', { name: 'Quick entry' }))).toBe(true)
+    fireEvent.input(screen.getByLabelText('Search foods'), { target: { value: 'Pizza slice' } })
+    expect(matchesWideRule(await screen.findByRole('button', { name: /Quick entry for/ }))).toBe(true)
   })
 
   it('offers a Quick Entry with the typed name prefilled when no Food matches', async () => {

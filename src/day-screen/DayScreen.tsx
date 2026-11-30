@@ -1,9 +1,11 @@
 import { nutrition } from 'data-platform'
 import { useEffect, useState } from 'preact/hooks'
 import { Button } from 'household-ui/ui/Button.tsx'
+import { Fab } from 'household-ui/ui/Fab.tsx'
 import { IconButton } from 'household-ui/ui/IconButton.tsx'
 import 'household-ui/ui/SectionHeading.css'
 import { ListRow } from 'household-ui/ui/ListRow.tsx'
+import Add from '~icons/material-symbols/add'
 import ChevronLeft from '~icons/material-symbols/chevron-left'
 import ChevronRight from '~icons/material-symbols/chevron-right'
 import { dayLabel, dayOf, isDay, nextDay, previousDay, type Day } from '../day.ts'
@@ -232,11 +234,7 @@ export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenE
           )}
         </>
       )}
-      <div class="day-log-bar">
-        <Button variant="filled" onClick={() => onLog(viewed)}>
-          Log
-        </Button>
-      </div>
+      <Fab extended symbol={Add} label="Log" onClick={() => onLog(viewed)} />
     </section>
   )
 }

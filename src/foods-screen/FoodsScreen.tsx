@@ -1,8 +1,9 @@
 import { nutrition } from 'data-platform'
 import { useEffect, useState } from 'preact/hooks'
-import { Button } from 'household-ui/ui/Button.tsx'
+import { Fab } from 'household-ui/ui/Fab.tsx'
 import { ListRow } from 'household-ui/ui/ListRow.tsx'
 import { SearchBar } from 'household-ui/ui/SearchBar.tsx'
+import Add from '~icons/material-symbols/add'
 import { BackArrow } from '../BackArrow.tsx'
 import { StatusScreen } from '../StatusScreen.tsx'
 import { errorMessage } from '../error-message.ts'
@@ -71,9 +72,7 @@ export function FoodsScreen({ foods, form, onOpenForm, onCloseForm, onLeave }: F
           ))}
         </ul>
       )}
-      <Button variant="filled" onClick={() => onOpenForm('new')}>
-        Add food
-      </Button>
+      <Fab extended symbol={Add} label="Add food" onClick={() => onOpenForm('new')} />
     </main>
   )
 }

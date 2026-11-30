@@ -28,7 +28,7 @@ import { TopAppBar } from 'household-ui/shell/TopAppBar.tsx'
 import { AccountAction } from './account.tsx'
 import { AuthGate } from './AuthGate.tsx'
 import { APP_NAME } from '../app-name.ts'
-import { cssRule } from '../test/css-rule.ts'
+import { cssRule, matchesWideRule } from '../test/css-rule.ts'
 
 const client = { app: {}, db: {} } as FirebaseClient
 const user = { uid: 'u1', email: 'a@example.com' }
@@ -69,6 +69,12 @@ describe('AuthGate', () => {
     const sentenceRule = cssRule('main.screen.sign-in p')
     expect(sentenceRule).toContain('color: var(--md-sys-color-on-surface-variant)')
     expect(sentenceRule).toContain('var(--md-sys-typescale-body-large-size)')
+  })
+
+  it('keeps the sign-in button centred on wide windows', async () => {
+    renderGate()
+    mocks.listener!(null)
+    expect(matchesWideRule(await screen.findByRole('button', { name: /sign in with google/i }))).toBe(false)
   })
 
   it('leaves the sign-in button height to the kit', () => {
