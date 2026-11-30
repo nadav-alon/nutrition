@@ -2,10 +2,12 @@ import { nutrition } from 'data-platform'
 import { useEffect, useState } from 'preact/hooks'
 import { Button } from 'household-ui/ui/Button.tsx'
 import { Fab } from 'household-ui/ui/Fab.tsx'
+import { Icon } from 'household-ui/ui/Icon.tsx'
 import { IconButton } from 'household-ui/ui/IconButton.tsx'
 import 'household-ui/ui/SectionHeading.css'
 import { ListRow } from 'household-ui/ui/ListRow.tsx'
 import Add from '~icons/material-symbols/add'
+import ArrowDropDown from '~icons/material-symbols/arrow-drop-down'
 import ChevronLeft from '~icons/material-symbols/chevron-left'
 import ChevronRight from '~icons/material-symbols/chevron-right'
 import { dayLabel, dayOf, isDay, nextDay, previousDay, type Day } from '../day.ts'
@@ -127,8 +129,13 @@ export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenE
       <header class="day-nav">
         <IconButton symbol={ChevronLeft} label="Previous day" onClick={toPrevious} />
         <h2 class="screen-headline">
+          <button type="button" class="day-heading" title="Pick a day" onClick={() => setPicking(true)}>
+            {dayLabel(viewed, now)}
+            <Icon symbol={ArrowDropDown} size="1.5rem" />
+          </button>
           {picking ? (
             <input
+              class="day-picker"
               type="date"
               aria-label="Pick a day"
               value={viewed}
@@ -151,11 +158,7 @@ export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenE
               }}
               onBlur={() => setPicking(false)}
             />
-          ) : (
-            <button type="button" class="day-heading" title="Pick a day" onClick={() => setPicking(true)}>
-              {dayLabel(viewed, now)}
-            </button>
-          )}
+          ) : null}
         </h2>
         <IconButton
           symbol={ChevronRight}

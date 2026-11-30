@@ -151,12 +151,24 @@ main.screen.sign-in p {
 }
 
 .day-nav .screen-headline {
+  position: relative;
   flex: 1;
   text-align: center;
 }
 
-/* The Day heading is a button that opens the day picker; it reads as the heading. */
+/* The Day heading is a button that opens the day picker; it reads as the heading, with a caret marking it as a control.
+   The picker's date input stays visually hidden so the heading remains on screen while picking. */
+.day-picker {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
 .day-heading {
+  display: inline-flex;
+  align-items: center;
   min-height: 3rem;
   padding: 0 var(--md-sys-spacing-2);
   border: 0;

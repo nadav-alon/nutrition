@@ -433,6 +433,21 @@ describe('DayScreen day picker', () => {
     expect(screen.getByLabelText('Pick a day')).toBeInTheDocument()
   })
 
+  const headingButton = () => within(screen.getByRole('heading', { level: 2 })).getByRole('button')
+
+  it('marks the heading as a control with a caret and keeps its name', () => {
+    renderScreen()
+    expect(headingButton()).toHaveAccessibleName('Today')
+    expect(headingButton().querySelector('svg')).not.toBeNull()
+  })
+
+  it('keeps the heading rendered while the picker is open', () => {
+    renderScreen()
+    fireEvent.click(headingButton())
+    expect(screen.getByLabelText('Pick a day')).toBeInTheDocument()
+    expect(headingButton()).toHaveAccessibleName('Today')
+  })
+
   it('opens the native picker when the heading is tapped', () => {
     const showPicker = vi.fn()
     HTMLInputElement.prototype.showPicker = showPicker
