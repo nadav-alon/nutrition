@@ -118,6 +118,21 @@ describe('DayScreen entries', () => {
     expect(await screen.findByRole('heading', { name: /Breakfast/, level: 3 })).toBeInTheDocument()
   })
 
+  it('sets a Meal Type subtotal in body-medium on-surface-variant, leaving the name unstyled so it keeps the section-heading style', async () => {
+    const log = fakeLogStore()
+    await log.create(entry('Toast', 'breakfast', 8, 400))
+    renderScreen({ log })
+    const name = (await screen.findByRole('heading', { name: /Breakfast/ })).firstElementChild!
+    expect(name).toHaveTextContent('Breakfast')
+    expect(name).not.toHaveAttribute('class')
+    const subtotal = cssRule('.day-screen .meal-subtotal')
+    expect(subtotal).toContain('color: var(--md-sys-color-on-surface-variant)')
+    for (const property of ['size', 'line-height', 'weight', 'tracking']) {
+      expect(subtotal).toContain(`var(--md-sys-typescale-body-medium-${property})`)
+    }
+    expect(cssRule('.day-screen .meal-heading')).toMatch(/align-items:\s*baseline/)
+  })
+
   it('rounds a subtotal from the summed values, as the Day totals do, not from the rounded rows', async () => {
     const log = fakeLogStore()
     for (const name of ['A', 'B', 'C']) {
