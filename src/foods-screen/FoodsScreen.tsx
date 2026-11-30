@@ -25,7 +25,7 @@ export interface FoodsScreenProps {
   onLeave: () => void
 }
 
-/** The Household's Foods: listed by name with place and per-Serving kcal, Estimated ones marked. */
+/** The Household's Foods: listed by name with place and per-Serving kcal and protein, Estimated ones marked. */
 export function FoodsScreen({ foods, form, onOpenForm, onCloseForm, onLeave }: FoodsScreenProps) {
   const [list, setList] = useState<readonly SavedFood[] | null>(null)
   const [query, setQuery] = useState('')

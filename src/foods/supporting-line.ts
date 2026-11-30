@@ -7,8 +7,8 @@ export function roundForDisplay(value: number): number {
 
 /** The supporting line of a Food's row: its place, when it has one, then the kcal and protein of one Serving. */
 export function supportingLine({ place, perServing }: { place?: string; perServing: nutrition.Nutrition }): string {
-  const macros = kcalProteinText({ kcal: perServing.kcal, proteinG: perServing.proteinG })
-  return place === undefined ? macros : `${place} · ${macros}`
+  const kcalProtein = kcalProteinText(perServing)
+  return place === undefined ? kcalProtein : `${place} · ${kcalProtein}`
 }
 
 /** The sum of one macro across `entries`; the one way the Day and each Meal Type add up. */
