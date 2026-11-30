@@ -18,6 +18,11 @@
   overflow-wrap: anywhere;
 }
 
+/* Paragraphs take their spacing from the screen's gap, not the browser's margins. */
+.screen p {
+  margin: 0;
+}
+
 /* A column of controls inside a card, which pads itself. */
 .stack {
   display: flex;

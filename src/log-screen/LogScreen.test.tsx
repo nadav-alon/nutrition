@@ -203,6 +203,12 @@ describe('LogScreen clearance for the relog snackbar', () => {
   })
 })
 
+describe('LogScreen confirm step rhythm', () => {
+  it('keeps no browser-default margin on paragraphs inside a screen, so the serving line sits one 16dp gap from its neighbours', () => {
+    expect(cssRule('.screen p')).toMatch(/margin:\s*0\s*;/)
+  })
+})
+
 describe('LogScreen rows', () => {
   it('shows place · kcal and the Estimated mark on Recents and on results, telling same-named Foods apart', async () => {
     const { foods } = await setup()
