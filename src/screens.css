@@ -101,6 +101,11 @@ main.screen.sign-in p {
   color: var(--md-sys-color-error);
 }
 
+/* A failed Sync chip attempt, in the error colour. */
+.sync-chip-error {
+  color: var(--md-sys-color-error);
+}
+
 /* The Day screen's header: previous day, the Day centred between, next day, on one row. */
 .day-nav {
   display: flex;

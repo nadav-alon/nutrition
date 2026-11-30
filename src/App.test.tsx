@@ -13,6 +13,7 @@ import { servings } from './log/servings.ts'
 import { fakeSettingsPort } from './settings/fake-settings-port.ts'
 import { fakeTargetsPort } from './targets/fake-targets-port.ts'
 import { expectOneBackInAppBar } from './test/render-in-app-bar.tsx'
+import { cssRule } from './test/css-rule.ts'
 
 const today = dayOf(new Date())
 
@@ -559,7 +560,11 @@ describe('Sync chip', () => {
     const { health } = await appWithQueue({ count: 1 })
     health.refuseConsent('Popup closed')
     fireEvent.click(await screen.findByRole('button', { name: 'Sync 1 entry to Google Health' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Popup closed')
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent("Couldn't connect to Google Health. Try again.")
+    expect(alert).not.toHaveTextContent('Popup closed')
+    expect(alert).toHaveClass('sync-chip-error')
+    expect(cssRule('.sync-chip-error')).toContain('color: var(--md-sys-color-error)')
     expect(screen.getByRole('button', { name: 'Sync 1 entry to Google Health' })).toBeInTheDocument()
   })
 

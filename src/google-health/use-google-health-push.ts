@@ -13,6 +13,9 @@ export interface SyncChip {
   readonly connect: () => void
 }
 
+/** What the Member sees when connecting to Google fails, whatever the library said. */
+const CONNECT_FAILED = "Couldn't connect to Google Health. Try again."
+
 /** What the Member sees for a failed attempt. */
 function describeFailure(error: Error): string {
   return error instanceof NotLinkedError ? 'Link your Google account in the Google Health app' : error.message
@@ -113,7 +116,7 @@ export function useGoogleHealthPush(
               connecting.current = true
               googleHealth
                 .connect()
-                .then(sync, failWith)
+                .then(sync, () => failWith(new Error(CONNECT_FAILED)))
                 .finally(() => {
                   connecting.current = false
                 })

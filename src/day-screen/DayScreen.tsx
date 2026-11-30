@@ -205,7 +205,7 @@ export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenE
           <Button variant="tonal" onClick={syncChip.connect}>
             {`Sync ${syncChip.queued} ${syncChip.queued === 1 ? 'entry' : 'entries'} to Google Health`}
           </Button>
-          {syncChip.error === undefined ? null : <p role="alert">{syncChip.error}</p>}
+          {syncChip.error === undefined ? null : <p role="alert" class="sync-chip-error">{syncChip.error}</p>}
         </div>
       ) : null}
       {targetsState.status === 'failed' ? <p>Targets unavailable.</p> : null}
