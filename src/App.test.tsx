@@ -193,6 +193,24 @@ describe('App routes', () => {
     expect(location.hash).toBe('')
   })
 
+  it('swallows the stray second tap of a double-tapped Save instead of opening a Log Entry', async () => {
+    const p = ports()
+    await p.foods.add({
+      name: 'Protein bar',
+      perServing: { kcal: nutrition.kcal(200), proteinG: nutrition.grams(20), carbsG: nutrition.grams(20), fatG: nutrition.grams(5) },
+      estimated: false,
+    })
+    render(<App {...p} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Log' }))
+    fireEvent.input(await screen.findByLabelText('Search foods'), { target: { value: 'pro' } })
+    fireEvent.click(await screen.findByRole('button', { name: /Protein bar/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Save' }))
+    const row = await screen.findByRole('button', { name: /Protein bar/ })
+    fireEvent.click(row)
+    expect(location.hash).not.toContain('/entry/')
+    expect(screen.getByRole('heading', { name: 'Today' })).toBeInTheDocument()
+  })
+
   it("leaves a route meaning today when stepping forward reaches today's Day", () => {
     location.hash = `#/day/${previousDay(today)}`
     render(<App {...ports()} />)

@@ -2,7 +2,7 @@ import { Navigation, type NavigationDestination } from 'household-ui/shell/Navig
 import { TopAppBar } from 'household-ui/shell/TopAppBar.tsx'
 import { SnackbarHost, showSnackbar } from 'household-ui/ui/Snackbar.tsx'
 import type { nutrition } from 'data-platform'
-import { useEffect } from 'preact/hooks'
+import { useEffect, useRef } from 'preact/hooks'
 import { StatusScreen } from './StatusScreen.tsx'
 import { AccountAction } from './gate/account.tsx'
 import { dayLabel, type Day } from './day.ts'
@@ -19,6 +19,7 @@ import { activeDestination, routeFor, type Destination, type Route } from './rou
 import type { SettingsPort } from './settings/settings-port.ts'
 import { TargetsScreen } from './targets/TargetsScreen.tsx'
 import type { TargetsPort } from './targets/targets-port.ts'
+import { swallowStrayTaps } from './swallow-stray-taps.ts'
 import { useNow } from './use-now.ts'
 import { useRoute } from './use-route.ts'
 import Restaurant from '~icons/material-symbols/restaurant'
@@ -45,7 +46,13 @@ export function App({ log: store, foods, targets, settings, googleHealth }: AppP
   const destinations = DESTINATIONS.map((destination) => ({ ...destination, href: hashFor(routeFor(destination.key, today)) }))
   /** Back to the Day the Member came from, whichever it was, else on to today's. */
   const leaveToDay = () => backToAny(home, (from) => from.name === 'day')
-  const backToDay = (day: Day) => back({ name: 'day', day })
+  const endStrayTapWindow = useRef(() => {})
+  useEffect(() => () => endStrayTapWindow.current(), [])
+  const backToDay = (day: Day) => {
+    endStrayTapWindow.current()
+    endStrayTapWindow.current = swallowStrayTaps()
+    back({ name: 'day', day })
+  }
   return (
     <TopAppBar title={titleOf(route, now)}>
       <AccountAction />
