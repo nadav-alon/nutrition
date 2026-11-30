@@ -175,6 +175,16 @@ main.screen.sign-in p {
 /* Meal sections sit close together so a full Day needs less scrolling. */
 .day-screen {
   gap: var(--md-sys-spacing-2);
+  /* A horizontal drag is the Day swipe, not the browser's back gesture; vertical scrolling stays. */
+  touch-action: pan-y;
+}
+
+/* The Day's content, apart from the Log button, so the slide can move it alone. */
+.day-slide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--md-sys-spacing-2);
+  min-width: 0;
 }
 
 .day-screen .entry-list {
@@ -233,5 +243,34 @@ main.screen.sign-in p {
     display: flex;
     width: fit-content;
     margin-inline-start: auto;
+  }
+}
+
+/* A swipe that changes the Day brings the new one in from the side the finger came from. The Log button stays put. */
+.day-slide[data-slide="from-left"] {
+  animation: day-slide-from-left var(--md-sys-motion-duration-medium1, 250ms) ease-out;
+}
+
+.day-slide[data-slide="from-right"] {
+  animation: day-slide-from-right var(--md-sys-motion-duration-medium1, 250ms) ease-out;
+}
+
+@keyframes day-slide-from-left {
+  from {
+    transform: translateX(-2rem);
+    opacity: 0;
+  }
+}
+
+@keyframes day-slide-from-right {
+  from {
+    transform: translateX(2rem);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .day-slide[data-slide] {
+    animation: none;
   }
 }
