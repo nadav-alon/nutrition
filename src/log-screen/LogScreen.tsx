@@ -128,7 +128,8 @@ export function LogScreen({ log, foods, day, now, onDone, onSaved, estimate }: L
   }
 
   const [query, setQuery] = useState('')
-  const found = query.trim() === '' ? [] : savedFoods.filter((food) => matches(food, query))
+  const typed = query.trim()
+  const found = typed === '' ? [] : savedFoods.filter((food) => matches(food, query))
   const foodsById = new Map(savedFoods.map((food) => [food.id, food]))
   const offered = recents(recentEntries, foodsById).flatMap((recent) => recentRow(recent, foodsById) ?? [])
   const offeredFoodIds = new Set(offered.map((row) => row.key))
@@ -172,7 +173,7 @@ export function LogScreen({ log, foods, day, now, onDone, onSaved, estimate }: L
   if (mode.kind === 'quick') {
     return <QuickEntryForm log={log} foods={foods} day={day} now={now} estimate={estimate} onSaved={saved} onBack={backToChoosing} initialName={mode.name} />
   }
-  const searching = query.trim() !== ''
+  const searching = typed !== ''
   return (
     <main class="screen log-screen">
       <BackArrow onClick={onDone} />
@@ -183,12 +184,7 @@ export function LogScreen({ log, foods, day, now, onDone, onSaved, estimate }: L
         <section aria-label="Foods">
           <SectionHeading level={3}>Foods</SectionHeading>
           {found.length === 0 ? (
-            <>
-              <p>No Foods match.</p>
-              <Button variant="tonal" onClick={() => enter({ kind: 'quick', name: query.trim() })}>
-                Quick entry for “{query.trim()}”
-              </Button>
-            </>
+            <p>No Foods match.</p>
           ) : (
             <ul class="entry-list">
               {found.map((food) => (
@@ -202,6 +198,9 @@ export function LogScreen({ log, foods, day, now, onDone, onSaved, estimate }: L
               ))}
             </ul>
           )}
+          <Button variant="tonal" onClick={() => enter({ kind: 'quick', name: typed })}>
+            Quick entry for “{typed}”
+          </Button>
         </section>
       ) : (
         <>
