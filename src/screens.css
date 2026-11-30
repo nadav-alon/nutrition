@@ -18,6 +18,11 @@
   overflow-wrap: anywhere;
 }
 
+/* Paragraphs take their spacing from the screen's gap, not the browser's margins. */
+.screen p {
+  margin: 0;
+}
+
 /* A column of controls inside a card, which pads itself. */
 .stack {
   display: flex;
@@ -43,7 +48,6 @@ main.screen.sign-in .sign-in__name {
 }
 
 main.screen.sign-in p {
-  margin: 0;
   color: var(--md-sys-color-on-surface-variant);
   font-size: var(--md-sys-typescale-body-large-size);
   line-height: var(--md-sys-typescale-body-large-line-height);
@@ -99,6 +103,13 @@ main.screen.sign-in p {
 
 .macro-bar.over {
   color: var(--md-sys-color-error);
+}
+
+/* The Sync chip: its button and, after a failed attempt, the error under it, one 8dp gap apart (the screen's paragraph reset leaves the error no margin of its own). */
+.sync-chip {
+  display: flex;
+  flex-direction: column;
+  gap: var(--md-sys-spacing-2);
 }
 
 /* A failed Sync chip attempt, in the error colour. */
@@ -213,6 +224,11 @@ main.screen.sign-in p {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--md-sys-spacing-2);
   margin: 0;
+}
+
+/* On the confirm step the Servings field's floating label overhangs the field's top edge by about 8dp, so the content above the form (the grid, or the serving line when the grid is not shown) ends 8dp above the label on the screen's 16dp gap alone. This extra 8dp puts 16dp of clear space before the label. */
+.log-confirm form {
+  margin-block-start: var(--md-sys-spacing-2);
 }
 
 .nutrition-grid dt {
