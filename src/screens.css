@@ -106,6 +106,13 @@ main.screen.sign-in p {
   color: var(--md-sys-color-error);
 }
 
+/* The Sync chip: its button and, after a failed attempt, the error under it, one 8dp gap apart (the screen's paragraph reset leaves the error no margin of its own). */
+.sync-chip {
+  display: flex;
+  flex-direction: column;
+  gap: var(--md-sys-spacing-2);
+}
+
 /* A failed Sync chip attempt, in the error colour. */
 .sync-chip-error {
   color: var(--md-sys-color-error);

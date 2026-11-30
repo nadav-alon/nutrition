@@ -565,6 +565,10 @@ describe('Sync chip', () => {
     expect(alert).not.toHaveTextContent('Popup closed')
     expect(alert).toHaveClass('sync-chip-error')
     expect(cssRule('.sync-chip-error')).toContain('color: var(--md-sys-color-error)')
+    // The screen's paragraph reset zeroes the error's margin, so the chip spaces it from the button.
+    const chipRule = cssRule('.sync-chip')
+    expect(chipRule).toContain('flex-direction: column')
+    expect(chipRule).toContain('gap: var(--md-sys-spacing-2)')
     expect(screen.getByRole('button', { name: 'Sync 1 entry to Google Health' })).toBeInTheDocument()
   })
 
