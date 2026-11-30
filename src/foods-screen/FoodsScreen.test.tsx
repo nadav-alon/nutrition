@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks'
-import type { nutrition } from 'data-platform'
+import { nutrition } from 'data-platform'
 import { fireEvent, screen, waitFor, within } from '@testing-library/preact'
 import { describe, expect, it, vi } from 'vitest'
 import type { Foods as FoodsPort } from '../foods/foods.ts'
@@ -18,7 +18,7 @@ function Foods({ foods: port }: { foods: FoodsPort }) {
 }
 
 describe('FoodsScreen list', () => {
-  it('lists live Foods by name with place and per-Serving kcal, and marks Estimated ones', async () => {
+  it('lists live Foods by name with place and per-Serving kcal and protein, and marks Estimated ones', async () => {
     const foods = fakeFoods()
     await foods.add(schnitzel)
     await foods.add(apple)
@@ -26,10 +26,10 @@ describe('FoodsScreen list', () => {
     const items = await screen.findAllByRole('listitem')
     expect(items).toHaveLength(2)
     expect(items[0]).toHaveTextContent('Apple')
-    expect(items[0]).toHaveTextContent('95 kcal')
+    expect(items[0]).toHaveTextContent('95 kcal · 0.5 g protein')
     expect(items[0]).not.toHaveTextContent('Estimated')
     expect(items[1]).toHaveTextContent('Canteen schnitzel')
-    expect(items[1]).toHaveTextContent('Work canteen · 620 kcal')
+    expect(items[1]).toHaveTextContent('Work canteen · 620 kcal · 34 g protein')
     expect(items[1]).toHaveTextContent('Estimated')
     expect(within(items[1]).getByText('Estimated')).toHaveClass('estimated-mark')
     const rule = cssRule('.estimated-mark')
@@ -38,6 +38,13 @@ describe('FoodsScreen list', () => {
     expect(rule).toContain('var(--md-sys-typescale-label-small-line-height)')
     expect(rule).toContain('var(--md-sys-typescale-label-small-weight)')
     expect(rule).toContain('var(--md-sys-typescale-label-small-tracking)')
+  })
+
+  it('rounds the kcal and protein of a row to one decimal', async () => {
+    const foods = fakeFoods()
+    await foods.add({ ...apple, perServing: { ...apple.perServing, kcal: nutrition.kcal(95.04), proteinG: nutrition.grams(12.34) } })
+    renderInAppBar(<Foods foods={foods} />)
+    expect(await screen.findByText('95 kcal · 12.3 g protein')).toBeInTheDocument()
   })
 
   it('says so when there are no Foods', async () => {
@@ -135,7 +142,7 @@ describe('FoodsScreen add', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     const row = await screen.findByRole('listitem')
     expect(row).toHaveTextContent('Falafel')
-    expect(row).toHaveTextContent('Corner stall · 450 kcal')
+    expect(row).toHaveTextContent('Corner stall · 450 kcal · 15 g protein')
     expect(row).toHaveTextContent('Estimated')
     expect(await listed(foods)).toEqual([
       expect.objectContaining({
