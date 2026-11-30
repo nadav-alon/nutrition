@@ -222,7 +222,7 @@ describe('DayScreen entries', () => {
     renderScreen()
     expect(screen.getByText('Nothing logged this day.')).toBeInTheDocument()
     expect(screen.queryByRole('group')).not.toBeInTheDocument()
-    expect(screen.getByRole('meter', { name: 'Protein' })).toHaveTextContent('Protein 0 g eaten')
+    expect(screen.getByRole('meter', { name: 'Protein' })).toHaveTextContent('Protein0 g')
   })
 })
 
@@ -286,9 +286,13 @@ describe('DayScreen without Targets', () => {
 describe('DayScreen targets', () => {
   const bar = (name: string) => screen.getByRole('meter', { name })
   // Calories' visible text keeps to what was eaten: the headline carries what is left or over.
-  const expectMeterReads = (name: string, figures: string) => {
-    const visible = name === 'Calories' ? figures.split(' · ')[0] : figures
-    expect(within(bar(name)).getByText(`${name} ${visible}`)).toBeInTheDocument()
+  const expectCaloriesReads = (figures: string) => {
+    expect(within(bar('Calories')).getByText(`Calories ${figures.split(' · ')[0]}`)).toBeInTheDocument()
+    expect(bar('Calories')).toHaveAttribute('aria-valuetext', figures)
+  }
+  const expectMacroReads = (name: string, figures: string, shortFigure: string) => {
+    expect(within(bar(name)).getByText(name)).toHaveClass('macro-name')
+    expect(within(bar(name)).getByText(shortFigure)).toHaveClass('macro-figure')
     expect(bar(name)).toHaveAttribute('aria-valuetext', figures)
   }
 
@@ -301,10 +305,10 @@ describe('DayScreen targets', () => {
     renderScreen({ log, targets })
     expect(bar('Calories')).toHaveAttribute('aria-valuenow', '1000')
     expect(bar('Calories')).toHaveAttribute('aria-valuemax', '2000')
-    expectMeterReads('Calories', '1000 kcal eaten · 1000 kcal left')
-    expectMeterReads('Protein', '20 g eaten · 30 g left')
-    expectMeterReads('Carbs', '40 g eaten · 60 g left')
-    expectMeterReads('Fat', '10 g eaten · 10 g left')
+    expectCaloriesReads('1000 kcal eaten · 1000 kcal left')
+    expectMacroReads('Protein', '20 g eaten · 30 g left', '20 / 50 g')
+    expectMacroReads('Carbs', '40 g eaten · 60 g left', '40 / 100 g')
+    expectMacroReads('Fat', '10 g eaten · 10 g left', '10 / 20 g')
   })
 
   it('shows only the total for a macro with no Target', async () => {
@@ -313,7 +317,7 @@ describe('DayScreen targets', () => {
     const targets = fakeTargetsPort()
     await targets.write({ kcal: kcal(2000) })
     renderScreen({ log, targets })
-    expectMeterReads('Protein', '10 g eaten')
+    expectMacroReads('Protein', '10 g eaten', '10 g')
     expect(bar('Protein')).not.toHaveAttribute('aria-valuemax')
   })
 
@@ -321,10 +325,10 @@ describe('DayScreen targets', () => {
     const log = fakeLogStore()
     await log.create(entry('Toast', 'breakfast', 8, 400))
     renderScreen({ log })
-    expectMeterReads('Calories', '400 kcal eaten')
-    expectMeterReads('Protein', '10 g eaten')
-    expectMeterReads('Carbs', '20 g eaten')
-    expectMeterReads('Fat', '5 g eaten')
+    expectCaloriesReads('400 kcal eaten')
+    expectMacroReads('Protein', '10 g eaten', '10 g')
+    expectMacroReads('Carbs', '20 g eaten', '20 g')
+    expectMacroReads('Fat', '5 g eaten', '5 g')
   })
 
   it('shows an over-target macro as over', async () => {
@@ -333,9 +337,26 @@ describe('DayScreen targets', () => {
     const targets = fakeTargetsPort()
     await targets.write({ kcal: kcal(2000) })
     renderScreen({ log, targets })
-    expectMeterReads('Calories', '2500 kcal eaten · 500 kcal over')
+    expectCaloriesReads('2500 kcal eaten · 500 kcal over')
     expect(bar('Calories')).toHaveClass('over')
     expect(bar('Protein')).not.toHaveClass('over')
+  })
+
+  it('shows a macro name over its figure in the declared type and nowrap styles, with no bar when it has no Target', async () => {
+    const log = fakeLogStore()
+    await log.create(entry('Toast', 'breakfast', 8, 400))
+    const targets = fakeTargetsPort()
+    await targets.write({ proteinG: grams(50), fatG: grams(1) })
+    renderScreen({ log, targets })
+    expect(bar('Protein').querySelector('.ui-progress--determinate')).not.toBeNull()
+    expect(bar('Carbs').querySelector('.ui-progress--determinate')).toBeNull()
+    expect(bar('Fat')).toHaveClass('over')
+    expect(bar('Protein')).not.toHaveClass('over')
+    expect(cssRule('.macro-name')).toContain('var(--md-sys-typescale-label-medium-size)')
+    expect(cssRule('.macro-name')).toContain('white-space: nowrap')
+    expect(cssRule('.macro-figure')).toContain('var(--md-sys-typescale-body-medium-size)')
+    expect(cssRule('.macro-figure')).toContain('white-space: nowrap')
+    expect(cssRule('.macro-bar > div')).toContain('margin-top: auto')
   })
 
   it('says so when the Targets cannot be read', () => {
@@ -366,9 +387,12 @@ describe('DayScreen robustness', () => {
     const targets = fakeTargetsPort()
     await targets.write({ proteinG: grams(1), carbsG: grams(0.5) })
     renderScreen({ log, targets })
-    expect(within(bar('Protein')).getByText('Protein 0.3 g eaten · 0.7 g left')).toBeInTheDocument()
-    expect(within(bar('Carbs')).getByText('Carbs 0.6 g eaten · 0.1 g over')).toBeInTheDocument()
-    expect(within(bar('Fat')).getByText('Fat 30 g eaten')).toBeInTheDocument()
+    expect(within(bar('Protein')).getByText('0.3 / 1 g')).toBeInTheDocument()
+    expect(bar('Protein')).toHaveAttribute('aria-valuetext', '0.3 g eaten · 0.7 g left')
+    expect(within(bar('Carbs')).getByText('0.6 / 0.5 g')).toBeInTheDocument()
+    expect(bar('Carbs')).toHaveAttribute('aria-valuetext', '0.6 g eaten · 0.1 g over')
+    expect(within(bar('Fat')).getByText('30 g')).toBeInTheDocument()
+    expect(bar('Fat')).toHaveAttribute('aria-valuetext', '30 g eaten')
     expect(screen.getAllByText('1 serving · 100 kcal · 0.1 g protein')).toHaveLength(3)
   })
 
@@ -687,7 +711,8 @@ describe('DayScreen summary card', () => {
     expect(figure).toHaveTextContent('510')
     expect(card!.querySelector('.summary-caption')).toHaveTextContent('kcal left')
     expect(cssRule('.day-summary')).toContain('background: var(--md-sys-color-surface-container-highest)')
-    expect(cssRule('.summary-figure')).toContain('var(--md-sys-typescale-headline-small-size)')
+    expect(cssRule('.summary-figure')).toContain('var(--md-sys-typescale-display-small-size)')
+    expect(cssRule('.summary-figure')).toContain('var(--md-sys-typescale-display-small-line-height)')
     expect(cssRule('.summary-caption')).toContain('var(--md-sys-typescale-label-medium-size)')
   })
 
@@ -719,6 +744,11 @@ describe('DayScreen summary layout', () => {
     const calories = within(card as HTMLElement).getByRole('meter', { name: 'Calories' })
     expect(calories.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(row.contains(calories)).toBe(false)
+  })
+
+  it('leaves 16dp between the card and the first Meal Type heading', () => {
+    expect(cssRule('.day-screen')).toContain('gap: var(--md-sys-spacing-2)')
+    expect(cssRule('.day-screen .day-summary')).toContain('margin-bottom: calc(var(--md-sys-spacing-4) - var(--md-sys-spacing-2))')
   })
 
   it('keeps every row of the summary at least 8dp apart', () => {

@@ -74,10 +74,10 @@ main.screen.sign-in p {
 }
 
 .summary-figure {
-  font-size: var(--md-sys-typescale-headline-small-size);
-  line-height: var(--md-sys-typescale-headline-small-line-height);
-  font-weight: var(--md-sys-typescale-headline-small-weight);
-  letter-spacing: var(--md-sys-typescale-headline-small-tracking);
+  font-size: var(--md-sys-typescale-display-small-size);
+  line-height: var(--md-sys-typescale-display-small-line-height);
+  font-weight: var(--md-sys-typescale-display-small-weight);
+  letter-spacing: var(--md-sys-typescale-display-small-tracking);
 }
 
 .summary-caption {
@@ -99,6 +99,27 @@ main.screen.sign-in p {
   display: flex;
   flex-direction: column;
   gap: var(--md-sys-spacing-2);
+}
+
+/* Name and figure each stay on one line; the bar is pinned to the cell's bottom so the three share a line. */
+.macro-name {
+  white-space: nowrap;
+  font-size: var(--md-sys-typescale-label-medium-size);
+  line-height: var(--md-sys-typescale-label-medium-line-height);
+  font-weight: var(--md-sys-typescale-label-medium-weight);
+  letter-spacing: var(--md-sys-typescale-label-medium-tracking);
+}
+
+.macro-figure {
+  white-space: nowrap;
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line-height);
+  font-weight: var(--md-sys-typescale-body-medium-weight);
+  letter-spacing: var(--md-sys-typescale-body-medium-tracking);
+}
+
+.macro-bar > div {
+  margin-top: auto;
 }
 
 .macro-bar.over {
@@ -203,6 +224,11 @@ main.screen.sign-in p {
   flex-direction: column;
   gap: var(--md-sys-spacing-2);
   min-width: 0;
+}
+
+/* The Day summary card sits 16dp above the first Meal Type: the screen's 8dp gap plus this margin. */
+.day-screen .day-summary {
+  margin-bottom: calc(var(--md-sys-spacing-4) - var(--md-sys-spacing-2));
 }
 
 .day-screen .entry-list {
