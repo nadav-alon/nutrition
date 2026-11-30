@@ -108,6 +108,16 @@ function fillNutrition(kcal: string, protein: string, carbs: string, fat: string
 }
 
 describe('FoodsScreen add', () => {
+  it('shows Add food as an extended FAB, and leaves room under the last row', async () => {
+    const foods = fakeFoods()
+    await foods.add(apple)
+    renderInAppBar(<Foods foods={foods} />)
+    const add = await screen.findByRole('button', { name: 'Add food' })
+    expect(add).toHaveClass('ui-fab', 'ui-fab--extended')
+    expect(add.parentElement).toHaveClass('foods')
+    expect(cssRule('.screen:has(> .ui-fab)')).toContain('padding-block-end')
+  })
+
   it('saves a new Food from the form and returns to the list showing it', async () => {
     const foods = fakeFoods()
     renderInAppBar(<Foods foods={foods} />)

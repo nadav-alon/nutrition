@@ -492,10 +492,16 @@ describe('DayScreen swipe gestures that are not swipes', () => {
 })
 
 describe('DayScreen Log in reach', () => {
-  it('pins Log in its own bar, outside the scrolling meal sections', () => {
-    renderScreen()
+  it('shows Log as an extended FAB with no sticky strip', () => {
+    const { container } = renderScreen()
     const log = screen.getByRole('button', { name: 'Log' })
-    expect(log.closest('.day-log-bar')).not.toBeNull()
+    expect(log).toHaveClass('ui-fab', 'ui-fab--extended')
+    expect(log).toHaveTextContent('Log')
+    expect(container.querySelector('.day-log-bar')).toBeNull()
+  })
+
+  it('leaves room under the last row for the FAB', () => {
+    expect(cssRule('.screen:has(> .ui-fab)')).toContain('padding-block-end')
   })
 })
 
