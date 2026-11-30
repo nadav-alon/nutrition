@@ -152,9 +152,14 @@ export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenE
               }}
               onChange={(event) => {
                 const chosen = event.currentTarget.value
+                // Clear empties the field; the viewed Day stays as it was.
+                if (chosen === '') setPicking(false)
                 if (!isDay(chosen)) return
                 setPicking(false)
                 onDayChange(chosen > today ? today : chosen)
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') setPicking(false)
               }}
               onBlur={() => setPicking(false)}
             />

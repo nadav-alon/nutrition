@@ -448,6 +448,22 @@ describe('DayScreen day picker', () => {
     expect(headingButton()).toHaveAccessibleName('Today')
   })
 
+  it('closes the picker on Escape and keeps the viewed Day', () => {
+    renderScreen()
+    fireEvent.click(headingButton())
+    fireEvent.keyDown(screen.getByLabelText('Pick a day'), { key: 'Escape' })
+    expect(screen.queryByLabelText('Pick a day')).toBeNull()
+    expect(headingButton()).toHaveAccessibleName('Today')
+  })
+
+  it('closes the picker when it is cleared and keeps the viewed Day', () => {
+    renderScreen()
+    fireEvent.click(headingButton())
+    fireEvent.change(screen.getByLabelText('Pick a day'), { target: { value: '' } })
+    expect(screen.queryByLabelText('Pick a day')).toBeNull()
+    expect(headingButton()).toHaveAccessibleName('Today')
+  })
+
   it('opens the native picker when the heading is tapped', () => {
     const showPicker = vi.fn()
     HTMLInputElement.prototype.showPicker = showPicker
