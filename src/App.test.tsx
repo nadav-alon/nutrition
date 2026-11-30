@@ -193,6 +193,86 @@ describe('App routes', () => {
     expect(location.hash).toBe('')
   })
 
+  describe('a double-tapped Save', () => {
+    const toast: NewLogEntry = {
+      name: 'Toast',
+      source: { kind: 'quick' },
+      nutrition: { kcal: nutrition.kcal(100), proteinG: nutrition.grams(1), carbsG: nutrition.grams(2), fatG: nutrition.grams(3) },
+      servings: servings(1),
+      mealType: 'breakfast',
+      eatenAt: new Date(),
+    }
+
+    async function withProteinBar(p: AppPorts) {
+      await p.foods.add({
+        name: 'Protein bar',
+        perServing: { kcal: nutrition.kcal(200), proteinG: nutrition.grams(20), carbsG: nutrition.grams(20), fatG: nutrition.grams(5) },
+        estimated: false,
+      })
+    }
+
+    it('ends on the Day from the Log confirm step, the stray second tap opening nothing', async () => {
+      const p = ports()
+      await withProteinBar(p)
+      render(<App {...p} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Log' }))
+      fireEvent.input(await screen.findByLabelText('Search foods'), { target: { value: 'pro' } })
+      fireEvent.click(await screen.findByRole('button', { name: /Protein bar/ }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Save' }))
+      fireEvent.click(await screen.findByRole('button', { name: /Protein bar/ }))
+      expect(location.hash).toBe('')
+      expect(screen.getByRole('heading', { name: 'Today' })).toBeInTheDocument()
+    })
+
+    it('ends on the Day from the Quick entry Save, the stray second tap opening nothing', async () => {
+      render(<App {...ports()} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Log' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Quick entry' }))
+      fireEvent.input(screen.getByLabelText('Name'), { target: { value: 'Apple' } })
+      for (const label of ['Calories (kcal)', 'Protein (g)', 'Carbs (g)', 'Fat (g)']) {
+        fireEvent.input(screen.getByLabelText(label), { target: { value: '1' } })
+      }
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+      fireEvent.click(await screen.findByRole('button', { name: /Apple/ }))
+      expect(location.hash).toBe('')
+      expect(screen.getByRole('heading', { name: 'Today' })).toBeInTheDocument()
+    })
+
+    it('ends on the Day from the Log Entry Save, the stray second tap opening nothing', async () => {
+      const p = ports()
+      await p.log.create(toast)
+      render(<App {...p} />)
+      fireEvent.click(await screen.findByText('Toast'))
+      fireEvent.input(await screen.findByLabelText(/Servings/), { target: { value: '2' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+      fireEvent.click(await screen.findByRole('button', { name: /Toast/ }))
+      expect(location.hash).toBe('')
+      expect(screen.getByRole('heading', { name: 'Today' })).toBeInTheDocument()
+    })
+
+    it('lets taps through again once the window has ended', async () => {
+      const p = ports()
+      await p.log.create(toast)
+      render(<App {...p} />)
+      fireEvent.click(await screen.findByText('Toast'))
+      fireEvent.input(await screen.findByLabelText(/Servings/), { target: { value: '2' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+      await screen.findByRole('heading', { name: 'Today' })
+      await waitFor(() => {
+        fireEvent.click(screen.getByRole('button', { name: /Toast/ }))
+        expect(location.hash).toMatch(/\/entry\//)
+      })
+    })
+
+    it('does not swallow the tap after a back arrow', async () => {
+      render(<App {...ports()} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Log' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Back' }))
+      fireEvent.click(await screen.findByRole('link', { name: 'Foods' }))
+      expect(location.hash).toBe('#/foods')
+    })
+  })
+
   it("leaves a route meaning today when stepping forward reaches today's Day", () => {
     location.hash = `#/day/${previousDay(today)}`
     render(<App {...ports()} />)

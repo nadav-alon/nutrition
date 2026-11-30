@@ -19,6 +19,7 @@ import { activeDestination, routeFor, type Destination, type Route } from './rou
 import type { SettingsPort } from './settings/settings-port.ts'
 import { TargetsScreen } from './targets/TargetsScreen.tsx'
 import type { TargetsPort } from './targets/targets-port.ts'
+import { useStrayTapGuard } from './stray-tap-guard.ts'
 import { useNow } from './use-now.ts'
 import { useRoute } from './use-route.ts'
 import Restaurant from '~icons/material-symbols/restaurant'
@@ -45,6 +46,8 @@ export function App({ log: store, foods, targets, settings, googleHealth }: AppP
   const destinations = DESTINATIONS.map((destination) => ({ ...destination, href: hashFor(routeFor(destination.key, today)) }))
   /** Back to the Day the Member came from, whichever it was, else on to today's. */
   const leaveToDay = () => backToAny(home, (from) => from.name === 'day')
+  /** Armed by a Save, so its double tap's second tap does not activate what the Day shows under it. */
+  const armStrayTapGuard = useStrayTapGuard()
   const backToDay = (day: Day) => back({ name: 'day', day })
   return (
     <TopAppBar title={titleOf(route, now)}>
@@ -72,10 +75,11 @@ export function App({ log: store, foods, targets, settings, googleHealth }: AppP
           now={now}
           estimate={route.estimate}
           onDone={() => backToDay(route.day)}
+          onSaved={armStrayTapGuard}
         />
       )}
       {route.name === 'entry' && (
-        <LogEntryLoader log={log} day={route.day} id={route.id} onDone={() => backToDay(route.day)} />
+        <LogEntryLoader log={log} day={route.day} id={route.id} onDone={() => backToDay(route.day)} onSaved={armStrayTapGuard} />
       )}
       {route.name === 'foods' && (
         <FoodsScreen
@@ -115,7 +119,7 @@ function titleOf(route: Route, now: Date): string {
 }
 
 /** The Log Entry `id` on `day`, found by watching the Day, so a refresh on its URL still opens it. */
-function LogEntryLoader({ log, day, id, onDone }: { log: LogStore; day: Day; id: nutrition.LogEntryId; onDone: () => void }) {
+function LogEntryLoader({ log, day, id, onDone, onSaved }: { log: LogStore; day: Day; id: nutrition.LogEntryId; onDone: () => void; onSaved: () => void }) {
   const dayEntries = useDayEntries(log, day)
   if (dayEntries.status === 'loading') {
     return (
@@ -139,5 +143,5 @@ function LogEntryLoader({ log, day, id, onDone }: { log: LogStore; day: Day; id:
       </StatusScreen>
     )
   }
-  return <LogEntryScreen store={log} entry={entry} onDone={onDone} />
+  return <LogEntryScreen store={log} entry={entry} onDone={onDone} onSaved={onSaved} />
 }
