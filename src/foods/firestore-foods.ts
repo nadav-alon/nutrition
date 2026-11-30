@@ -1,5 +1,6 @@
-import { addDoc, collection, deleteField, doc, onSnapshot, runTransaction, serverTimestamp, type DocumentSnapshot, type Firestore } from 'firebase/firestore'
+import { collection, deleteField, doc, getDoc, getDocFromCache, onSnapshot, serverTimestamp, setDoc, updateDoc, type DocumentData, type DocumentReference, type DocumentSnapshot, type Firestore, type UpdateData } from 'firebase/firestore'
 import { nutrition } from 'data-platform'
+import { settleInBackground } from '../settle-in-background.ts'
 import { byName, type Foods, type SavedFood } from './foods.ts'
 
 /**
@@ -24,37 +25,52 @@ export function firestoreFoods(db: Firestore): Foods {
       }, (error) => onError?.(error))
     },
     async add({ name, place, servingLabel, perServing, estimated }) {
-      const created = await addDoc(foods, {
-        name,
-        ...(place === undefined ? {} : { place }),
-        ...(servingLabel === undefined ? {} : { servingLabel }),
-        perServing,
-        ...(estimated ? { estimated: true } : {}),
-      })
-      return nutrition.foodId(created.id)
+      const ref = doc(foods)
+      settleInBackground('Food',
+        setDoc(ref, {
+          name,
+          ...(place === undefined ? {} : { place }),
+          ...(servingLabel === undefined ? {} : { servingLabel }),
+          perServing,
+          ...(estimated ? { estimated: true } : {}),
+        }),
+      )
+      return nutrition.foodId(ref.id)
     },
     async edit(id, { name, place, servingLabel, perServing, estimated }) {
       const cleared = (value: string | null) => (value === null ? deleteField() : value)
-      const ref = doc(foods, id)
-      await runTransaction(db, async (transaction) => {
-        if (!isLive(await transaction.get(ref))) throw new Error(`No such Food: ${id}`)
-        transaction.update(ref, {
-          ...(name === undefined ? {} : { name }),
-          ...(place === undefined ? {} : { place: cleared(place) }),
-          ...(servingLabel === undefined ? {} : { servingLabel: cleared(servingLabel) }),
-          ...(perServing === undefined ? {} : { perServing }),
-          ...(estimated === undefined ? {} : { estimated: estimated ? true : deleteField() }),
-        })
+      await updateLive(id, {
+        ...(name === undefined ? {} : { name }),
+        ...(place === undefined ? {} : { place: cleared(place) }),
+        ...(servingLabel === undefined ? {} : { servingLabel: cleared(servingLabel) }),
+        ...(perServing === undefined ? {} : { perServing }),
+        ...(estimated === undefined ? {} : { estimated: estimated ? true : deleteField() }),
       })
     },
     async softDelete(id) {
-      const ref = doc(foods, id)
-      await runTransaction(db, async (transaction) => {
-        if (!isLive(await transaction.get(ref))) throw new Error(`No such Food: ${id}`)
-        transaction.update(ref, { deletedAt: serverTimestamp() })
-      })
+      await updateLive(id, { deletedAt: serverTimestamp() })
     },
   }
+
+  /** Updates a Food the local cache holds live, resolving on the local write; see `assertLive` for what that trusts. */
+  async function updateLive(id: string, data: UpdateData<DocumentData>): Promise<void> {
+    const ref = doc(foods, id)
+    await assertLive(ref)
+    settleInBackground('Food', updateDoc(ref, data))
+  }
+}
+
+/**
+ * Rejects unless the Food is live. The local cache answers when it holds the document, so a Food just
+ * written or listed is checked without the server; one it has never seen is read from the server,
+ * so with the network off that rejects with Firestore's "client is offline" error rather than `No such Food`.
+ * The cache can be stale: a Food another device soft-deleted still passes until the watch hears of it, so an
+ * edit then lands on the soft-deleted document, a second soft delete rewrites `deletedAt`, and a Food removed
+ * server-side is refused only in the log. This is accepted, as for Log Entries.
+ */
+async function assertLive(ref: DocumentReference): Promise<void> {
+  const snapshot = await getDocFromCache(ref).catch(() => getDoc(ref))
+  if (!isLive(snapshot)) throw new Error(`No such Food: ${ref.id}`)
 }
 
 /** Whether the document exists and has not been soft-deleted. */

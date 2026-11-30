@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { initializeApp, deleteApp, type FirebaseApp } from 'firebase/app'
-import { connectFirestoreEmulator, getFirestore, type Firestore } from 'firebase/firestore'
+import { connectFirestoreEmulator, disableNetwork, enableNetwork, getFirestore, waitForPendingWrites, type Firestore } from 'firebase/firestore'
 import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
 
 const PROJECT_ID = 'demo-nutrition'
@@ -59,4 +59,52 @@ export async function startEmulator(): Promise<Emulator> {
       await env.cleanup()
     },
   }
+}
+
+/** The emulator, shared by one test file's tests, which each take a clean database and a new client for the Member `member`. */
+export interface MemberEmulator {
+  /** A clean emulator and a new client for the Member; writes a test left in flight land before the wipe, not after it. */
+  freshClient(): Promise<Firestore>
+  /** Another client for the Member, reading what the server holds. */
+  serverClient(): Firestore
+  /** A fresh client that can be cut off from the server, and brought back with its writes settled. */
+  offline(): Promise<{ db: Firestore; goOffline(): Promise<void>; comeOnline(): Promise<void> }>
+  seed: Emulator['seed']
+  close(): Promise<void>
+}
+
+export function memberEmulator(): MemberEmulator {
+  let emulator: Emulator | undefined
+  const clients: Firestore[] = []
+  const started = () => emulator ?? fail('the emulator has not started; take a freshClient first')
+  return {
+    async freshClient() {
+      emulator ??= await startEmulator()
+      await Promise.all(clients.map((client) => waitForPendingWrites(client)))
+      await emulator.reset(['member'])
+      const db = emulator.client('member')
+      clients.push(db)
+      return db
+    },
+    serverClient: () => started().client('member'),
+    async offline() {
+      const db = await this.freshClient()
+      return {
+        db,
+        goOffline: () => disableNetwork(db),
+        async comeOnline() {
+          await enableNetwork(db)
+          await waitForPendingWrites(db)
+        },
+      }
+    },
+    seed: (path, data) => started().seed(path, data),
+    close: async () => {
+      await emulator?.close()
+    },
+  }
+}
+
+function fail(message: string): never {
+  throw new Error(message)
 }

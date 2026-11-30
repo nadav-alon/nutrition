@@ -1,23 +1,17 @@
 // @vitest-environment node
-import { afterAll, expect, it } from 'vitest'
-import { getDoc, doc } from 'firebase/firestore'
-import { startEmulator, type Emulator } from '../test/emulator.ts'
+import { afterAll, afterEach, describe, expect, it } from 'vitest'
+import { doc, getDoc } from 'firebase/firestore'
+import { memberEmulator } from '../test/emulator.ts'
 import { firestoreFoods } from './firestore-foods.ts'
-import { foodsContract, schnitzel } from './foods.contract.ts'
+import { apple, foodsContract, listed, schnitzel } from './foods.contract.ts'
 
 const entryPath = 'nutritionLogs/member/entries/e1'
 
-let emulator: Emulator | undefined
+const emulator = memberEmulator()
 
-afterAll(async () => {
-  await emulator?.close()
-})
+afterAll(() => emulator.close())
 
-foodsContract('firestoreFoods', async () => {
-  emulator ??= await startEmulator()
-  await emulator.reset(['member'])
-  return firestoreFoods(emulator.client('member'))
-})
+foodsContract('firestoreFoods', async () => firestoreFoods(await emulator.freshClient()))
 
 it('leaves the Log Entries that point at a soft-deleted Food untouched', async () => {
   const entry = {
@@ -28,9 +22,7 @@ it('leaves the Log Entries that point at a soft-deleted Food untouched', async (
     servings: 1,
     nutrition: { kcal: 620, proteinG: 34, carbsG: 41, fatG: 33 },
   }
-  emulator ??= await startEmulator()
-  await emulator.reset(['member'])
-  const db = emulator.client('member')
+  const db = await emulator.freshClient()
   const foods = firestoreFoods(db)
   const id = await foods.add(schnitzel)
   entry.source.foodId = id
@@ -42,13 +34,61 @@ it('leaves the Log Entries that point at a soft-deleted Food untouched', async (
 })
 
 it('keeps a soft-deleted Food stored, marked with deletedAt', async () => {
-  emulator ??= await startEmulator()
-  await emulator.reset(['member'])
-  const db = emulator.client('member')
+  const db = await emulator.freshClient()
   const foods = firestoreFoods(db)
   const id = await foods.add(schnitzel)
   await foods.softDelete(id)
   const stored = await getDoc(doc(db, `foods/${id}`))
   expect(stored.exists()).toBe(true)
   expect(stored.data()?.deletedAt).toBeDefined()
+})
+
+describe('firestoreFoods with the network off', () => {
+  /**
+   * Foods whose client cannot reach the server, and a second client reading what the server holds. The
+   * Foods are being listened to, as on the Foods screen, so the local cache holds them.
+   */
+  const unwatchers: (() => void)[] = []
+  afterEach(() => {
+    for (const unwatch of unwatchers.splice(0)) unwatch()
+  })
+
+  async function offline() {
+    const { db, goOffline, comeOnline } = await emulator.offline()
+    const foods = firestoreFoods(db)
+    unwatchers.push(foods.watch(() => {}))
+    return { foods, server: firestoreFoods(emulator.serverClient()), goOffline, comeOnline }
+  }
+
+  it('resolves add and lists the Food, and the server holds it once back online', async () => {
+    const { foods, server, goOffline, comeOnline } = await offline()
+    await goOffline()
+    const id = await foods.add(schnitzel)
+    expect(await listed(foods, (list) => list.length > 0)).toEqual([{ ...schnitzel, id }])
+    await comeOnline()
+    expect(await listed(server, (list) => list.length > 0)).toEqual([{ ...schnitzel, id }])
+  })
+
+  it('resolves edit and lists the change, and the server holds it once back online', async () => {
+    const { foods, server, goOffline, comeOnline } = await offline()
+    const id = await foods.add(schnitzel)
+    await goOffline()
+    await foods.edit(id, { name: 'Schnitzel', place: null })
+    const { place: _place, ...withoutPlace } = schnitzel
+    const edited = [{ ...withoutPlace, name: 'Schnitzel', id }]
+    expect(await listed(foods, (list) => list[0]?.name === 'Schnitzel')).toEqual(edited)
+    await comeOnline()
+    expect(await listed(server, (list) => list[0]?.name === 'Schnitzel')).toEqual(edited)
+  })
+
+  it('resolves softDelete and lists without the Food, and the server holds the deletion once back online', async () => {
+    const { foods, server, goOffline, comeOnline } = await offline()
+    const gone = await foods.add(schnitzel)
+    const kept = await foods.add(apple)
+    await goOffline()
+    await foods.softDelete(gone)
+    expect((await listed(foods, (list) => list.length === 1)).map((food) => food.id)).toEqual([kept])
+    await comeOnline()
+    expect((await listed(server, (list) => list.length === 1)).map((food) => food.id)).toEqual([kept])
+  })
 })
