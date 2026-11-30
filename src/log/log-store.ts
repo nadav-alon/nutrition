@@ -53,6 +53,12 @@ export interface LogStore {
     onEntries: (entries: readonly LogEntry[]) => void,
     onError?: (error: Error) => void,
   ): Unsubscribe
+  /**
+   * Calls `onRefused` each time the server later refuses a `create`, `update` or `softDelete` that
+   * had already resolved on the local write, which rolls the entry back out of the Day. Refusals
+   * from before the subscription are not replayed.
+   */
+  watchRefusals(onRefused: (error: unknown) => void): Unsubscribe
   /** The most recent live entries across Days, newest first, at most `limit`; it feeds Recents. */
   recent(limit: number): Promise<readonly LogEntry[]>
   create(entry: NewLogEntry): Promise<nutrition.LogEntryId>

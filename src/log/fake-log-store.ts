@@ -9,8 +9,15 @@ interface Watcher {
   readonly onEntries: (entries: readonly LogEntry[]) => void
 }
 
+/** An in-memory `LogStore` that can also be told the server refused a write. */
+export interface FakeLogStore extends LogStore {
+  /** Reports a refused write to every `watchRefusals` subscriber. */
+  refuseWrite(error?: unknown): void
+}
+
 /** An in-memory `LogStore`; the Firestore adapter must pass the same contract. */
-export function fakeLogStore(): LogStore {
+export function fakeLogStore(): FakeLogStore {
+  const refusalWatchers = new Set<(error: unknown) => void>()
   const entries = new Map<nutrition.LogEntryId, LogEntry>()
   const deleted = new Set<nutrition.LogEntryId>()
   const watchers = new Set<Watcher>()
@@ -26,6 +33,13 @@ export function fakeLogStore(): LogStore {
   }
 
   return {
+    refuseWrite(error = new Error('Refused by the server')) {
+      for (const watcher of refusalWatchers) watcher(error)
+    },
+    watchRefusals(onRefused) {
+      refusalWatchers.add(onRefused)
+      return () => refusalWatchers.delete(onRefused)
+    },
     watchDay(start, end, onEntries): Unsubscribe {
       const watcher = { start, end, onEntries }
       watchers.add(watcher)

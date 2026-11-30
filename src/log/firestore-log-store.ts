@@ -30,7 +30,16 @@ import { assertNewLogEntry, type LogEntry, type LogStore, type NewLogEntry } fro
 export function firestoreLogStore(db: Firestore, uid: core.Uid): LogStore {
   const entries = collection(db, nutrition.NUTRITION_LOGS_COLLECTION, uid, nutrition.LOG_ENTRIES_COLLECTION)
 
+  const refusalWatchers = new Set<(error: unknown) => void>()
+  const refused = (error: unknown) => {
+    for (const watcher of refusalWatchers) watcher(error)
+  }
+
   return {
+    watchRefusals(onRefused) {
+      refusalWatchers.add(onRefused)
+      return () => refusalWatchers.delete(onRefused)
+    },
     watchDay(start, end, onEntries, onError) {
       const day = query(
         entries,
@@ -61,7 +70,7 @@ export function firestoreLogStore(db: Firestore, uid: core.Uid): LogStore {
     async create(entry: NewLogEntry) {
       assertNewLogEntry(entry)
       const ref = doc(entries)
-      settleInBackground('Log Entry', setDoc(ref, toDocument(entry)))
+      settleInBackground('Log Entry', setDoc(ref, toDocument(entry)), refused)
       return nutrition.logEntryId(ref.id)
     },
     async update(entry, edit) {
@@ -74,10 +83,11 @@ export function firestoreLogStore(db: Firestore, uid: core.Uid): LogStore {
           nutrition: edited.nutrition,
           ...(edited.googleHealthStale && { googleHealthStale: true }),
         }),
+        refused,
       )
     },
     async softDelete(id) {
-      settleInBackground('Log Entry', updateDoc(doc(entries, id), { deletedAt: serverTimestamp() }))
+      settleInBackground('Log Entry', updateDoc(doc(entries, id), { deletedAt: serverTimestamp() }), refused)
     },
     async recordPushed(id, googleHealthId) {
       // Queued behind any write still pending for the entry, so it lands after a create that has not reached the server.
