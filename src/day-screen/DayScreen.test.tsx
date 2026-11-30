@@ -532,6 +532,14 @@ describe('DayScreen swipe', () => {
   })
 })
 
+describe('DayScreen touch handling', () => {
+  it('leaves horizontal swipes to the app: pan-y only, and no horizontal overscroll', () => {
+    const rule = cssRule('.day-screen')
+    expect(rule).toMatch(/touch-action:\s*pan-y/)
+    expect(rule).toMatch(/overscroll-behavior-x:\s*(contain|none)/)
+  })
+})
+
 describe('DayScreen swipe gestures that are not swipes', () => {
   it('ignores a cancelled touch and a multi-touch pinch', () => {
     renderScreen()

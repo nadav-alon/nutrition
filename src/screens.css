@@ -170,6 +170,9 @@ main.screen.sign-in p {
 /* Meal sections sit close together so a full Day needs less scrolling. */
 .day-screen {
   gap: var(--md-sys-spacing-2);
+  /* A horizontal drag is the Day swipe, not the browser's back gesture; vertical scrolling stays. */
+  touch-action: pan-y;
+  overscroll-behavior-x: contain;
 }
 
 .day-screen .entry-list {
