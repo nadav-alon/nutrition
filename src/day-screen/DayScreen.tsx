@@ -65,6 +65,7 @@ interface MacroBarProps {
 function MacroBar({ macro: { label, unit }, eaten: rawEaten, target, headlined = false }: MacroBarProps) {
   const { eaten, figure, state } = standing(rawEaten, target)
   const eatenFigure = `${eaten} ${unit} eaten`
+  const shortFigure = target === undefined ? `${eaten} ${unit}` : `${eaten} / ${target} ${unit}`
   const figures = state === 'eaten' ? eatenFigure : `${eatenFigure} · ${figure} ${unit} ${state}`
   return (
     <div
@@ -81,7 +82,7 @@ function MacroBar({ macro: { label, unit }, eaten: rawEaten, target, headlined =
       ) : (
         <>
           <span class="macro-name">{label}</span>
-          <span class="macro-figure">{target === undefined ? `${eaten} ${unit}` : `${eaten} / ${target} ${unit}`}</span>
+          <span class="macro-figure">{shortFigure}</span>
         </>
       )}
       {target === undefined || target <= 0 ? null : (

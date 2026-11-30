@@ -261,13 +261,13 @@ describe('DayScreen without Targets', () => {
 describe('DayScreen targets', () => {
   const bar = (name: string) => screen.getByRole('meter', { name })
   // Calories' visible text keeps to what was eaten: the headline carries what is left or over.
-  const expectMeterReads = (name: string, figures: string, shortFigure?: string) => {
-    if (name === 'Calories') {
-      expect(within(bar(name)).getByText(`${name} ${figures.split(' · ')[0]}`)).toBeInTheDocument()
-    } else {
-      expect(within(bar(name)).getByText(name)).toHaveClass('macro-name')
-      expect(within(bar(name)).getByText(shortFigure!)).toHaveClass('macro-figure')
-    }
+  const expectCaloriesReads = (figures: string) => {
+    expect(within(bar('Calories')).getByText(`Calories ${figures.split(' · ')[0]}`)).toBeInTheDocument()
+    expect(bar('Calories')).toHaveAttribute('aria-valuetext', figures)
+  }
+  const expectMacroReads = (name: string, figures: string, shortFigure: string) => {
+    expect(within(bar(name)).getByText(name)).toHaveClass('macro-name')
+    expect(within(bar(name)).getByText(shortFigure)).toHaveClass('macro-figure')
     expect(bar(name)).toHaveAttribute('aria-valuetext', figures)
   }
 
@@ -280,10 +280,10 @@ describe('DayScreen targets', () => {
     renderScreen({ log, targets })
     expect(bar('Calories')).toHaveAttribute('aria-valuenow', '1000')
     expect(bar('Calories')).toHaveAttribute('aria-valuemax', '2000')
-    expectMeterReads('Calories', '1000 kcal eaten · 1000 kcal left')
-    expectMeterReads('Protein', '20 g eaten · 30 g left', '20 / 50 g')
-    expectMeterReads('Carbs', '40 g eaten · 60 g left', '40 / 100 g')
-    expectMeterReads('Fat', '10 g eaten · 10 g left', '10 / 20 g')
+    expectCaloriesReads('1000 kcal eaten · 1000 kcal left')
+    expectMacroReads('Protein', '20 g eaten · 30 g left', '20 / 50 g')
+    expectMacroReads('Carbs', '40 g eaten · 60 g left', '40 / 100 g')
+    expectMacroReads('Fat', '10 g eaten · 10 g left', '10 / 20 g')
   })
 
   it('shows only the total for a macro with no Target', async () => {
@@ -292,7 +292,7 @@ describe('DayScreen targets', () => {
     const targets = fakeTargetsPort()
     await targets.write({ kcal: kcal(2000) })
     renderScreen({ log, targets })
-    expectMeterReads('Protein', '10 g eaten', '10 g')
+    expectMacroReads('Protein', '10 g eaten', '10 g')
     expect(bar('Protein')).not.toHaveAttribute('aria-valuemax')
   })
 
@@ -300,10 +300,10 @@ describe('DayScreen targets', () => {
     const log = fakeLogStore()
     await log.create(entry('Toast', 'breakfast', 8, 400))
     renderScreen({ log })
-    expectMeterReads('Calories', '400 kcal eaten')
-    expectMeterReads('Protein', '10 g eaten', '10 g')
-    expectMeterReads('Carbs', '20 g eaten', '20 g')
-    expectMeterReads('Fat', '5 g eaten', '5 g')
+    expectCaloriesReads('400 kcal eaten')
+    expectMacroReads('Protein', '10 g eaten', '10 g')
+    expectMacroReads('Carbs', '20 g eaten', '20 g')
+    expectMacroReads('Fat', '5 g eaten', '5 g')
   })
 
   it('shows an over-target macro as over', async () => {
@@ -312,12 +312,12 @@ describe('DayScreen targets', () => {
     const targets = fakeTargetsPort()
     await targets.write({ kcal: kcal(2000) })
     renderScreen({ log, targets })
-    expectMeterReads('Calories', '2500 kcal eaten · 500 kcal over')
+    expectCaloriesReads('2500 kcal eaten · 500 kcal over')
     expect(bar('Calories')).toHaveClass('over')
     expect(bar('Protein')).not.toHaveClass('over')
   })
 
-  it('shows a macro name and figure on their own lines, with no bar when it has no Target', async () => {
+  it('shows a macro name over its figure in the declared type and nowrap styles, with no bar when it has no Target', async () => {
     const log = fakeLogStore()
     await log.create(entry('Toast', 'breakfast', 8, 400))
     const targets = fakeTargetsPort()
@@ -367,6 +367,7 @@ describe('DayScreen robustness', () => {
     expect(within(bar('Carbs')).getByText('0.6 / 0.5 g')).toBeInTheDocument()
     expect(bar('Carbs')).toHaveAttribute('aria-valuetext', '0.6 g eaten · 0.1 g over')
     expect(within(bar('Fat')).getByText('30 g')).toBeInTheDocument()
+    expect(bar('Fat')).toHaveAttribute('aria-valuetext', '30 g eaten')
     expect(screen.getAllByText('1 serving · 100 kcal · 0.1 g protein')).toHaveLength(3)
   })
 
