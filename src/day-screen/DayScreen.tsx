@@ -76,9 +76,9 @@ function MacroBar({ macro: { label, unit }, eaten: rawEaten, target, headlined =
     >
       <span>{`${label} ${headlined ? eatenFigure : figures}`}</span>
       {target === undefined || target <= 0 ? null : (
-        <span aria-hidden="true">
+        <div aria-hidden="true">
           <ProgressIndicator variant="linear" label={label} value={eaten} max={target} exceeded={state === 'over'} />
-        </span>
+        </div>
       )}
     </div>
   )

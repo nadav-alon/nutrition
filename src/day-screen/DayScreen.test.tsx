@@ -8,8 +8,7 @@ import { servings } from '../log/servings.ts'
 import type { LogStore, NewLogEntry } from '../log/log-store.ts'
 import { fakeLogStore } from '../log/fake-log-store.ts'
 import { fakeTargetsPort } from '../targets/fake-targets-port.ts'
-import { readFileSync } from 'node:fs'
-import { cssRule, matchesWideRule } from '../test/css-rule.ts'
+import { cssRule, hasRuleMatching, matchesWideRule } from '../test/css-rule.ts'
 import { DayScreen, type DayScreenProps } from './DayScreen.tsx'
 
 // 2026-03-10 12:00 in America/New_York (the test time zone).
@@ -569,6 +568,7 @@ describe('DayScreen summary layout', () => {
 })
 
 describe('DayScreen macro bars', () => {
+  // The kit's progressbar is aria-hidden, so it is found through its meter and the kit's class, not by role.
   const indicator = (name: string) => screen.getByRole('meter', { name }).querySelector<HTMLElement>('.ui-progress--determinate')!
   const fill = (name: string) => indicator(name).querySelector<HTMLElement>('.ui-progress__active')!.style.width
 
@@ -580,15 +580,30 @@ describe('DayScreen macro bars', () => {
     expect(container.querySelector('progress')).toBeNull()
   })
 
-  it('fills to eaten against Target, capped at full, in error only when over', async () => {
+  it("draws an under-Target bar with the kit's stop-ended remaining track", async () => {
+    const targets = fakeTargetsPort()
+    await targets.write({ kcal: kcal(2000) })
+    renderScreen({ targets })
+    expect(indicator('Calories').querySelector('.ui-progress__remaining')).not.toBeNull()
+  })
+
+  it("keeps the kit's progressbar out of the accessibility tree", async () => {
+    const targets = fakeTargetsPort()
+    await targets.write({ kcal: kcal(2000) })
+    renderScreen({ targets })
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    expect(screen.getByRole('meter', { name: 'Calories' })).toBeInTheDocument()
+  })
+
+  it('fills to eaten against Target, in error only when over', async () => {
     const log = fakeLogStore()
     await log.create(entry('Toast', 'breakfast', 8, 100))
     const targets = fakeTargetsPort()
     await targets.write({ kcal: kcal(200), proteinG: grams(1) })
     renderScreen({ log, targets })
-    expect(indicator('Calories')).toHaveAttribute('aria-valuemax', '200')
     expect(fill('Calories')).toBe('50%')
     expect(indicator('Calories')).not.toHaveClass('ui-progress--exceeded')
+    expect(indicator('Protein')).toHaveClass('ui-progress--exceeded')
   })
 
   it('caps an over-target bar at full and draws it in error', async () => {
@@ -602,6 +617,6 @@ describe('DayScreen macro bars', () => {
   })
 
   it('leaves no .macro-bar progress rule in the stylesheet', () => {
-    expect(readFileSync('src/screens.css', 'utf8')).not.toMatch(/\.macro-bar[^{]*progress/)
+    expect(hasRuleMatching(/\.macro-bar[^{]*progress/)).toBe(false)
   })
 })
