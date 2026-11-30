@@ -868,13 +868,13 @@ describe('LogScreen system back, beyond one visit', () => {
   })
 })
 
-describe('LogScreen Recents, log now', () => {
-  const logNowOf = async (name: string) => within((await screen.findByText(name)).closest('li')!).getByRole('button', { name: /^Log .* now$/ })
+describe('LogScreen Recents, relog', () => {
+  const relogOf = async (name: string) => within((await screen.findByText(name)).closest('li')!).getByRole('button', { name: /^Log .* now$/ })
   const addedAtNow = async (log: LogStore) => (await log.recent(10)).filter((entry) => entry.eatenAt.getTime() === NOW.getTime())
 
   it('logs 1 serving at the default eaten time with the guessed Meal Type, stays on the screen, and Undo soft-deletes it', async () => {
     const { log } = await setup()
-    fireEvent.click(await logNowOf('Schnitzel plate'))
+    fireEvent.click(await relogOf('Schnitzel plate'))
     expect(await screen.findByText('Logged Schnitzel plate')).toBeInTheDocument()
     const added = await addedAtNow(log)
     expect(added).toHaveLength(1)
@@ -886,40 +886,49 @@ describe('LogScreen Recents, log now', () => {
 
   it('carries the Estimated flag of a Quick Entry Recent', async () => {
     const { log } = await setup({ extraEntries: [{ ...quickToast, name: 'Guess', estimated: true, eatenAt: new Date(2026, 2, 9, 8) }] })
-    fireEvent.click(await logNowOf('Guess'))
+    fireEvent.click(await relogOf('Guess'))
     await waitFor(async () => expect((await addedAtNow(log))[0]?.estimated).toBe(true))
   })
 
   it('carries the Estimated flag of a saved Food Recent', async () => {
     const { log } = await setup({ foodEstimated: true })
-    fireEvent.click(await logNowOf('Schnitzel plate'))
+    fireEvent.click(await relogOf('Schnitzel plate'))
     await waitFor(async () => expect((await addedAtNow(log))[0]?.estimated).toBe(true))
   })
 
   it('logs on an earlier Day at that Day at the current clock time', async () => {
     const { log } = await setup({ viewed: day('2026-03-08') })
-    fireEvent.click(await logNowOf('Schnitzel plate'))
+    fireEvent.click(await relogOf('Schnitzel plate'))
     const eatenAt = new Date(2026, 2, 8, 13, 5)
     await waitFor(async () => expect((await log.recent(10)).filter((entry) => entry.eatenAt.getTime() === eatenAt.getTime())).toHaveLength(1))
   })
 
   it('logs once on a double tap', async () => {
     const { log } = await setup()
-    const button = await logNowOf('Schnitzel plate')
+    const button = await relogOf('Schnitzel plate')
     fireEvent.click(button)
     fireEvent.click(button)
     await screen.findByText('Logged Schnitzel plate')
     expect(await addedAtNow(log)).toHaveLength(1)
   })
 
+  it('disables the relog button while a relog is in flight', async () => {
+    await setup()
+    const button = await relogOf('Schnitzel plate')
+    expect(button).toBeEnabled()
+    fireEvent.click(button)
+    expect(button).toBeDisabled()
+    await screen.findByText('Logged Schnitzel plate')
+  })
+
   it('offers relog as an icon button, not a labelled tonal button', async () => {
     await setup()
-    const button = await logNowOf('Schnitzel plate')
+    const button = await relogOf('Schnitzel plate')
     expect(button).toHaveClass('ui-icon-button')
     expect(button).toHaveTextContent('')
   })
 
-  it('names each Log now button after its row', async () => {
+  it('names each relog button after its row', async () => {
     await setup()
     const section = await screen.findByRole('region', { name: 'Recents' })
     expect(within(section).getByRole('button', { name: 'Log Schnitzel plate now' })).toBeInTheDocument()
@@ -929,7 +938,7 @@ describe('LogScreen Recents, log now', () => {
   it('reports a failed Undo on the snackbar', async () => {
     const { log } = await setup()
     vi.spyOn(log, 'softDelete').mockRejectedValue(new Error('offline'))
-    fireEvent.click(await logNowOf('Schnitzel plate'))
+    fireEvent.click(await relogOf('Schnitzel plate'))
     fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
     expect(await screen.findByText('offline')).toBeInTheDocument()
   })
