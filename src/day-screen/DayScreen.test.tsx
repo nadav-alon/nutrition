@@ -606,7 +606,8 @@ describe('DayScreen summary card', () => {
     expect(figure).toHaveTextContent('510')
     expect(card!.querySelector('.summary-caption')).toHaveTextContent('kcal left')
     expect(cssRule('.day-summary')).toContain('background: var(--md-sys-color-surface-container-highest)')
-    expect(cssRule('.summary-figure')).toContain('var(--md-sys-typescale-headline-small-size)')
+    expect(cssRule('.summary-figure')).toContain('var(--md-sys-typescale-display-small-size)')
+    expect(cssRule('.summary-figure')).toContain('var(--md-sys-typescale-display-small-line-height)')
     expect(cssRule('.summary-caption')).toContain('var(--md-sys-typescale-label-medium-size)')
   })
 
