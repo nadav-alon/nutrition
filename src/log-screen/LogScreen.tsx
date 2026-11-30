@@ -16,6 +16,7 @@ import { matches } from '../foods/matches.ts'
 import { supportingLine } from '../foods/supporting-line.ts'
 import { errorMessage } from '../error-message.ts'
 import type { LogEntry, LogStore } from '../log/log-store.ts'
+import { mealTypeLabel } from '../log/meal-type-label.ts'
 import { recents, type Recent } from '../log/recents.ts'
 import { ConfirmStep, type Picked } from './ConfirmStep.tsx'
 import { defaultConfirmValues } from './confirm-fields.tsx'
@@ -150,9 +151,10 @@ export function LogScreen({ log, foods, day, now, onDone, onSaved, estimate }: L
     setBusy(true)
     setActionError(null)
     try {
-      const id = await logPicked(log, row.picked, defaultConfirmValues(day, now))
+      const values = defaultConfirmValues(day, now)
+      const id = await logPicked(log, row.picked, values)
       showSnackbar({
-        text: `Logged ${row.name}`,
+        text: `Logged ${row.name} to ${mealTypeLabel(values.mealType)}`,
         action: {
           label: 'Undo',
           // The snackbar outlives this screen, so an undo failure is reported on the snackbar, not in screen state.

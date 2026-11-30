@@ -42,7 +42,8 @@ async function setup({
   viewed = TODAY,
   extraEntries = [],
   foodEstimated = false,
-}: { withRecents?: boolean; foodEstimated?: boolean; viewed?: Day; extraEntries?: readonly Parameters<LogStore['create']>[0][] } = {}) {
+  now = NOW,
+}: { now?: Date; withRecents?: boolean; foodEstimated?: boolean; viewed?: Day; extraEntries?: readonly Parameters<LogStore['create']>[0][] } = {}) {
   const foods: Foods = fakeFoods()
   const log: LogStore = fakeLogStore()
   const foodId = await foods.add({ ...schnitzelFields, estimated: foodEstimated })
@@ -54,7 +55,7 @@ async function setup({
   const onDone = vi.fn()
   const view = renderInAppBar(
     <>
-      <LogScreen log={log} foods={foods} day={viewed} now={NOW} onDone={onDone} />
+      <LogScreen log={log} foods={foods} day={viewed} now={now} onDone={onDone} />
       <SnackbarHost />
     </>,
   )
@@ -954,13 +955,23 @@ describe('LogScreen Recents, relog', () => {
   it('logs 1 serving at the default eaten time with the guessed Meal Type, stays on the screen, and Undo soft-deletes it', async () => {
     const { log } = await setup()
     fireEvent.click(await relogOf('Schnitzel plate'))
-    expect(await screen.findByText('Logged Schnitzel plate')).toBeInTheDocument()
+    expect(await screen.findByText('Logged Schnitzel plate to Lunch')).toBeInTheDocument()
     const added = await addedAtNow(log)
     expect(added).toHaveLength(1)
     expect(added[0]).toMatchObject({ name: 'Schnitzel plate', servings: 1, mealType: 'lunch', nutrition: schnitzelFields.perServing })
     expect(screen.getByRole('region', { name: 'Recents' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
     await waitFor(async () => expect(await addedAtNow(log)).toHaveLength(0))
+  })
+
+  it('names the Meal Type the entry was saved under, not a fixed one, at a non-lunch time', async () => {
+    const earlyNow = new Date(2026, 2, 10, 10, 56)
+    const { log } = await setup({ now: earlyNow })
+    fireEvent.click(await relogOf('Schnitzel plate'))
+    expect(await screen.findByText('Logged Schnitzel plate to Breakfast')).toBeInTheDocument()
+    const added = (await log.recent(10)).filter((entry) => entry.eatenAt.getTime() === earlyNow.getTime())
+    expect(added).toHaveLength(1)
+    expect(added[0]).toMatchObject({ mealType: 'breakfast' })
   })
 
   it('carries the Estimated flag of a Quick Entry Recent', async () => {
@@ -987,7 +998,7 @@ describe('LogScreen Recents, relog', () => {
     const button = await relogOf('Schnitzel plate')
     fireEvent.click(button)
     fireEvent.click(button)
-    await screen.findByText('Logged Schnitzel plate')
+    await screen.findByText('Logged Schnitzel plate to Lunch')
     expect(await addedAtNow(log)).toHaveLength(1)
   })
 
@@ -997,7 +1008,7 @@ describe('LogScreen Recents, relog', () => {
     expect(button).toBeEnabled()
     fireEvent.click(button)
     expect(button).toBeDisabled()
-    await screen.findByText('Logged Schnitzel plate')
+    await screen.findByText('Logged Schnitzel plate to Lunch')
   })
 
   it('offers relog as an icon button, not a labelled tonal button', async () => {
