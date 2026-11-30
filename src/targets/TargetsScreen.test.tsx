@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/preact'
+import { fireEvent, screen, waitFor, within } from '@testing-library/preact'
 import { describe, expect, it, vi } from 'vitest'
 import { nutrition } from 'data-platform'
 import { fakeTargetsPort } from './fake-targets-port.ts'
@@ -74,7 +74,6 @@ describe('TargetsScreen', () => {
     const port = fakeTargetsPort()
     await port.write({ proteinG: nutrition.grams(150) })
     const write = vi.spyOn(port, 'write')
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     renderScreen({ port })
     const field = await screen.findByLabelText('Protein (g)')
     Object.defineProperty(field, 'validity', { value: { badInput: true }, configurable: true })
@@ -84,7 +83,7 @@ describe('TargetsScreen', () => {
     expect(field).toBeInvalid()
     expect(write).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
-    expect(confirm).toHaveBeenCalled()
+    expect(screen.getByRole('dialog', { name: 'Discard changes?' })).toBeInTheDocument()
   })
 
   it('reports every invalid field at once', async () => {
@@ -187,24 +186,28 @@ describe('TargetsScreen', () => {
       expect(onLeave).toHaveBeenCalled()
     })
 
-    it('asks first with unsaved changes, and stays when the Member declines', async () => {
+    it('asks in the kit dialog with unsaved changes, and stays on Keep editing', async () => {
       const onLeave = vi.fn()
-      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+      const confirm = vi.spyOn(window, 'confirm')
       renderScreen({ onLeave })
       await screen.findByLabelText('Protein (g)')
       type('Protein (g)', '150')
       back()
-      expect(confirm).toHaveBeenCalled()
+      const dialog = screen.getByRole('dialog', { name: 'Discard changes?' })
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Keep editing' }))
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(screen.getByLabelText('Protein (g)')).toHaveValue(150)
       expect(onLeave).not.toHaveBeenCalled()
+      expect(confirm).not.toHaveBeenCalled()
     })
 
-    it('leaves with unsaved changes once the Member agrees to discard them', async () => {
+    it('leaves with unsaved changes once the Member chooses Discard', async () => {
       const onLeave = vi.fn()
-      vi.spyOn(window, 'confirm').mockReturnValue(true)
       renderScreen({ onLeave })
       await screen.findByLabelText('Protein (g)')
       type('Protein (g)', '150')
       back()
+      fireEvent.click(within(screen.getByRole('dialog', { name: 'Discard changes?' })).getByRole('button', { name: 'Discard' }))
       expect(onLeave).toHaveBeenCalled()
     })
 

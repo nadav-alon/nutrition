@@ -5,6 +5,7 @@ import type { Targets, TargetsPort } from './targets-port.ts'
 import { GoogleHealthSwitch } from './GoogleHealthSwitch.tsx'
 import { Button } from 'household-ui/ui/Button.tsx'
 import { BackArrow } from '../BackArrow.tsx'
+import { useLeaveGuard } from '../log/use-leave-guard.tsx'
 import { StatusScreen } from '../StatusScreen.tsx'
 import { MACROS, type MacroKey } from '../macros.ts'
 import { TextField } from 'household-ui/ui/TextField.tsx'
@@ -42,8 +43,6 @@ function toTargets(draft: Draft): Targets {
   }
   return targets
 }
-
-const discardPrompt = 'Discard your unsaved changes?'
 
 export type TargetsScreenProps = {
   targets: TargetsPort
@@ -86,12 +85,7 @@ export function TargetsScreen({ targets: port, settings, onLeave }: TargetsScree
     )
   }, [port])
 
-  useEffect(() => {
-    if (!dirty) return
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [dirty])
+  const { leave, discardDialog } = useLeaveGuard(dirty)
 
   if (draft === null) {
     return portError !== null ? (
@@ -105,10 +99,6 @@ export function TargetsScreen({ targets: port, settings, onLeave }: TargetsScree
     )
   }
   const current = draft
-
-  function handleBack() {
-    if (!dirty || confirm(discardPrompt)) onLeave()
-  }
 
   async function handleSubmit(event: JSX.TargetedEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -130,7 +120,7 @@ export function TargetsScreen({ targets: port, settings, onLeave }: TargetsScree
 
   return (
     <main class="screen targets">
-      <BackArrow onClick={handleBack} />
+      <BackArrow onClick={() => leave(onLeave)} />
       <form class="stack" noValidate onSubmit={handleSubmit}>
         {MACROS.map(({ key, fieldLabel }) => (
           <TextField
@@ -159,6 +149,7 @@ export function TargetsScreen({ targets: port, settings, onLeave }: TargetsScree
         </Button>
       </form>
       <GoogleHealthSwitch settings={settings} />
+      {discardDialog}
     </main>
   )
 }
