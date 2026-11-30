@@ -38,6 +38,23 @@ export interface UnsyncedEntry {
 
 export type Unsubscribe = () => void
 
+/** What hears of a write the server refused: the error it was refused with. */
+export type OnRefused = (error: unknown) => void
+
+/** The subscribers to refused writes, shared by both adapters: `watch` is `watchRefusals`, `report` fans a refusal out. */
+export function refusalChannel(): { watch: (onRefused: OnRefused) => Unsubscribe; report: OnRefused } {
+  const watchers = new Set<OnRefused>()
+  return {
+    watch(onRefused) {
+      watchers.add(onRefused)
+      return () => watchers.delete(onRefused)
+    },
+    report(error) {
+      for (const watcher of watchers) watcher(error)
+    },
+  }
+}
+
 /**
  * The signed-in Member's Log Entries. Soft-deleted entries are never returned by any read except
  * `unsynced()`, which returns those still awaiting removal from Google Health.
@@ -58,7 +75,7 @@ export interface LogStore {
    * had already resolved on the local write, which rolls the entry back out of the Day. Refusals
    * from before the subscription are not replayed.
    */
-  watchRefusals(onRefused: (error: unknown) => void): Unsubscribe
+  watchRefusals(onRefused: OnRefused): Unsubscribe
   /** The most recent live entries across Days, newest first, at most `limit`; it feeds Recents. */
   recent(limit: number): Promise<readonly LogEntry[]>
   create(entry: NewLogEntry): Promise<nutrition.LogEntryId>

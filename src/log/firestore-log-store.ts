@@ -24,22 +24,16 @@ import { nutrition } from 'data-platform'
 import { applyEdit } from './apply-edit.ts'
 import { servings } from './servings.ts'
 import { unsyncedEntry } from './unsynced-entry.ts'
-import { assertNewLogEntry, type LogEntry, type LogStore, type NewLogEntry } from './log-store.ts'
+import { assertNewLogEntry, refusalChannel, type LogEntry, type LogStore, type NewLogEntry } from './log-store.ts'
 
 /** The Firestore adapter for `LogStore`: `nutritionLogs/{uid}/entries`, one document per Log Entry. */
 export function firestoreLogStore(db: Firestore, uid: core.Uid): LogStore {
   const entries = collection(db, nutrition.NUTRITION_LOGS_COLLECTION, uid, nutrition.LOG_ENTRIES_COLLECTION)
 
-  const refusalWatchers = new Set<(error: unknown) => void>()
-  const refused = (error: unknown) => {
-    for (const watcher of refusalWatchers) watcher(error)
-  }
+  const refusals = refusalChannel()
 
   return {
-    watchRefusals(onRefused) {
-      refusalWatchers.add(onRefused)
-      return () => refusalWatchers.delete(onRefused)
-    },
+    watchRefusals: refusals.watch,
     watchDay(start, end, onEntries, onError) {
       const day = query(
         entries,
@@ -70,7 +64,7 @@ export function firestoreLogStore(db: Firestore, uid: core.Uid): LogStore {
     async create(entry: NewLogEntry) {
       assertNewLogEntry(entry)
       const ref = doc(entries)
-      settleInBackground('Log Entry', setDoc(ref, toDocument(entry)), refused)
+      settleInBackground('Log Entry', setDoc(ref, toDocument(entry)), refusals.report)
       return nutrition.logEntryId(ref.id)
     },
     async update(entry, edit) {
@@ -83,11 +77,11 @@ export function firestoreLogStore(db: Firestore, uid: core.Uid): LogStore {
           nutrition: edited.nutrition,
           ...(edited.googleHealthStale && { googleHealthStale: true }),
         }),
-        refused,
+        refusals.report,
       )
     },
     async softDelete(id) {
-      settleInBackground('Log Entry', updateDoc(doc(entries, id), { deletedAt: serverTimestamp() }), refused)
+      settleInBackground('Log Entry', updateDoc(doc(entries, id), { deletedAt: serverTimestamp() }), refusals.report)
     },
     async recordPushed(id, googleHealthId) {
       // Queued behind any write still pending for the entry, so it lands after a create that has not reached the server.
