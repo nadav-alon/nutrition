@@ -492,8 +492,8 @@ describe('LogScreen Quick Entry', () => {
     const { log, onDone } = await setup({ withRecents: false })
     fillQuick('   ', apple)
     expect(screen.getByText('Enter a name.')).toBeInTheDocument()
-    fireEvent.submit(screen.getByRole('button', { name: 'Save' }))
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(onDone).not.toHaveBeenCalled()
     expect(entriesOn(log, TODAY)).toEqual([])
   })
@@ -502,8 +502,8 @@ describe('LogScreen Quick Entry', () => {
     const { log, onDone } = await setup({ withRecents: false })
     fillQuick('Apple', { ...apple, fat: '-1' })
     expect(screen.getByText('Must not be negative.')).toBeInTheDocument()
-    fireEvent.submit(screen.getByRole('button', { name: 'Save' }))
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(onDone).not.toHaveBeenCalled()
     expect(entriesOn(log, TODAY)).toEqual([])
   })
@@ -513,7 +513,30 @@ describe('LogScreen Quick Entry', () => {
     fillQuick('Apple', apple)
     fireEvent.input(screen.getByLabelText('Servings'), { target: { value: '0' } })
     expect(screen.getByText(/Servings must be a positive number/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(screen.getByText(/Servings must be a positive number/)).toBeInTheDocument()
+    expect(onDone).not.toHaveBeenCalled()
+  })
+
+  it('keeps Save enabled and shows a message under Carbs and Fat when they are empty', async () => {
+    const { log, onDone } = await setup({ withRecents: false })
+    fillQuick('Apple', { ...apple, carbs: '', fat: '' })
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(screen.getAllByText('Enter a number.')).toHaveLength(2)
+    expect(screen.getByLabelText('Name')).toBeInTheDocument()
+    expect(onDone).not.toHaveBeenCalled()
+    expect(entriesOn(log, TODAY)).toEqual([])
+  })
+
+  it('shows every message when Save is tapped on an untouched form', async () => {
+    const { onDone } = await setup({ withRecents: false })
+    fireEvent.click(screen.getByRole('button', { name: 'Quick entry' }))
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(screen.getByText('Enter a name.')).toBeInTheDocument()
+    expect(screen.getAllByText('Enter a number.')).toHaveLength(4)
     expect(onDone).not.toHaveBeenCalled()
   })
 
@@ -790,13 +813,15 @@ describe('LogScreen opened from an estimate link', () => {
     expect(entriesOn(log, TODAY)).toEqual([expect.objectContaining({ source: { kind: 'food', foodId: existingId } })])
   })
 
-  it('leaves what a partial link omits empty, blocks Save, and stays editable', async () => {
+  it('leaves what a partial link omits empty, shows its messages on Save, and stays editable', async () => {
     await setupLink({ ...full, place: '', kcal: '', proteinG: '', carbsG: '', fatG: '', servings: '1', estimated: false })
     expect(screen.getByLabelText('Name')).toHaveValue('Shawarma plate')
     expect(screen.getByLabelText('Calories (kcal)')).toHaveValue(null)
     expect(screen.getByLabelText('Servings')).toHaveValue(1)
     expect(screen.getByLabelText('Estimated')).not.toBeChecked()
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(screen.getAllByText('Enter a number.')).toHaveLength(4)
     fireEvent.input(screen.getByLabelText('Calories (kcal)'), { target: { value: '500' } })
     fireEvent.input(screen.getByLabelText('Protein (g)'), { target: { value: '20' } })
     fireEvent.input(screen.getByLabelText('Carbs (g)'), { target: { value: '50' } })
@@ -804,10 +829,12 @@ describe('LogScreen opened from an estimate link', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
   })
 
-  it('blocks Save for an invalid link, with no name and no Nutrition', async () => {
+  it('shows messages on Save for an invalid link, with no name and no Nutrition', async () => {
     await setupLink({ ...full, name: '', place: '', kcal: '', proteinG: '', carbsG: '', fatG: '', servings: '1', estimated: false })
     expect(screen.getByLabelText('Name')).toHaveValue('')
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(screen.getByText('Enter a name.')).toBeInTheDocument()
   })
 })
 
