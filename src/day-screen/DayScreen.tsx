@@ -114,10 +114,26 @@ export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenE
     setPicking(false)
     setInlinePicker(false)
   }
-  const toPrevious = () => onDayChange(previousDay(viewed))
-  const toNext = () => onDayChange(nextDay(viewed, now))
+  // The side the new Day slides in from after a swipe; null for any other way of changing the Day.
+  const [slide, setSlide] = useState<'from-left' | 'from-right' | null>(null)
+  const changeDay = (day: Day) => {
+    setSlide(null)
+    onDayChange(day)
+  }
+  const toPrevious = () => changeDay(previousDay(viewed))
+  const toNext = () => changeDay(nextDay(viewed, now))
   // Dragging right pulls the earlier Day in, as turning a page back does.
-  const swipe = useSwipe({ onRight: toPrevious, onLeft: toNext })
+  const swipe = useSwipe({
+    onRight: () => {
+      onDayChange(previousDay(viewed))
+      setSlide('from-left')
+    },
+    onLeft: () => {
+      if (viewed === today) return
+      onDayChange(nextDay(viewed, now))
+      setSlide('from-right')
+    },
+  })
   const dayEntries = useDayEntries(log, viewed)
   const [targetsState, setTargetsState] = useState<TargetsState>({ status: 'loading' })
   useEffect(() => {
@@ -136,7 +152,7 @@ export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenE
   const kcalEaten = nutrition.kcal(total('kcal'))
   const kcalTarget = memberTargets?.kcal
   return (
-    <section class="screen day-screen" {...swipe}>
+    <section class="screen day-screen" data-slide={slide ?? undefined} onAnimationEnd={() => setSlide(null)} {...swipe}>
       <header class="day-nav">
         <IconButton symbol={ChevronLeft} label="Previous day" onClick={toPrevious} />
         <h2 class="screen-headline">
@@ -177,7 +193,7 @@ export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenE
                   return
                 }
                 closePicker()
-                onDayChange(chosen > today ? today : chosen)
+                changeDay(chosen > today ? today : chosen)
               }}
               onKeyDown={(event) => {
                 if (event.key === 'Escape') closePicker()
@@ -196,7 +212,7 @@ export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenE
         />
       </header>
       {viewed === today ? null : (
-        <Button variant="text" onClick={() => onDayChange(today)}>
+        <Button variant="text" onClick={() => changeDay(today)}>
           Today
         </Button>
       )}

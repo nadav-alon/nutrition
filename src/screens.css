@@ -233,3 +233,32 @@ main.screen.sign-in p {
     margin-inline-start: auto;
   }
 }
+
+/* A swipe that changes the Day brings the new one in from the side the finger came from. The Log button stays put. */
+.day-screen[data-slide="from-left"] > :not(.ui-fab) {
+  animation: day-slide-from-left var(--md-sys-motion-duration-medium1, 250ms) ease-out;
+}
+
+.day-screen[data-slide="from-right"] > :not(.ui-fab) {
+  animation: day-slide-from-right var(--md-sys-motion-duration-medium1, 250ms) ease-out;
+}
+
+@keyframes day-slide-from-left {
+  from {
+    transform: translateX(-2rem);
+    opacity: 0;
+  }
+}
+
+@keyframes day-slide-from-right {
+  from {
+    transform: translateX(2rem);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .day-screen[data-slide] > :not(.ui-fab) {
+    animation: none;
+  }
+}
