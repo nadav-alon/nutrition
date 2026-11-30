@@ -207,6 +207,10 @@ describe('LogScreen confirm step rhythm', () => {
   it('keeps no browser-default margin on paragraphs inside a screen, so the serving line sits one 16dp gap from its neighbours', () => {
     expect(cssRule('.screen p')).toMatch(/margin:\s*0\s*;/)
   })
+
+  it('clears the nutrition grid 16dp more before the Servings field, whose floating label overhangs the field', () => {
+    expect(cssRule('.log-confirm .nutrition-grid')).toContain('margin-block-end: var(--md-sys-spacing-4)')
+  })
 })
 
 describe('LogScreen rows', () => {

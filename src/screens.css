@@ -220,6 +220,11 @@ main.screen.sign-in p {
   margin: 0;
 }
 
+/* On the confirm step the Servings field's floating label sits inside the field's top edge; this extra clearance keeps the grid 16dp above it. */
+.log-confirm .nutrition-grid {
+  margin-block-end: var(--md-sys-spacing-4);
+}
+
 .nutrition-grid dt {
   color: var(--md-sys-color-on-surface-variant);
   font-size: var(--md-sys-typescale-label-medium-size);
