@@ -12,6 +12,7 @@ import ArrowDropDown from '~icons/material-symbols/arrow-drop-down'
 import ChevronLeft from '~icons/material-symbols/chevron-left'
 import ChevronRight from '~icons/material-symbols/chevron-right'
 import { dayLabel, dayOf, isDay, nextDay, previousDay, type Day } from '../day.ts'
+import { estimatedMark } from '../foods/EstimatedMark.tsx'
 import { kcalProteinText, roundForDisplay, sumNutrition } from '../foods/supporting-line.ts'
 import type { LogEntry, LogStore } from '../log/log-store.ts'
 import type { SyncChip } from '../google-health/use-google-health-push.ts'
@@ -283,6 +284,7 @@ export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenE
                         headline={entry.name}
                         supporting={`${entry.servings} ${entry.servings === 1 ? 'serving' : 'servings'} · ${kcalProteinText(entry.nutrition)}`}
                         onActivate={() => onOpenEntry(entry)}
+                        trailing={estimatedMark(entry.estimated)}
                       />
                     ))}
                   </ul>
