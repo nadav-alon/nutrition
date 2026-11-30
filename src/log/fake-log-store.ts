@@ -1,7 +1,7 @@
 import { nutrition } from 'data-platform'
 import { applyEdit } from './apply-edit.ts'
 import { unsyncedEntry } from './unsynced-entry.ts'
-import { assertNewLogEntry, type LogEntry, type LogStore, type NewLogEntry, type Unsubscribe } from './log-store.ts'
+import { assertNewLogEntry, refusalChannel, type LogEntry, type LogStore, type NewLogEntry, type Unsubscribe } from './log-store.ts'
 
 interface Watcher {
   readonly start: Date
@@ -9,8 +9,15 @@ interface Watcher {
   readonly onEntries: (entries: readonly LogEntry[]) => void
 }
 
+/** An in-memory `LogStore` that can also be told the server refused a write. */
+export interface FakeLogStore extends LogStore {
+  /** Reports a refused write to every `watchRefusals` subscriber. */
+  refuseWrite(error?: unknown): void
+}
+
 /** An in-memory `LogStore`; the Firestore adapter must pass the same contract. */
-export function fakeLogStore(): LogStore {
+export function fakeLogStore(): FakeLogStore {
+  const refusals = refusalChannel()
   const entries = new Map<nutrition.LogEntryId, LogEntry>()
   const deleted = new Set<nutrition.LogEntryId>()
   const watchers = new Set<Watcher>()
@@ -26,6 +33,10 @@ export function fakeLogStore(): LogStore {
   }
 
   return {
+    refuseWrite(error = new Error('Refused by the server')) {
+      refusals.report(error)
+    },
+    watchRefusals: refusals.watch,
     watchDay(start, end, onEntries): Unsubscribe {
       const watcher = { start, end, onEntries }
       watchers.add(watcher)

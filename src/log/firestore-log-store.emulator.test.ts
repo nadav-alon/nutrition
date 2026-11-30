@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
-import { core } from 'data-platform'
+import { core, nutrition } from 'data-platform'
 import { memberEmulator } from '../test/emulator.ts'
 import { firestoreLogStore } from './firestore-log-store.ts'
 import { DAY_END, DAY_START, entryOf, logStoreContract, quickToast, schnitzel, watchDay } from './log-store.contract.ts'
@@ -104,5 +104,47 @@ describe('firestoreLogStore with a malformed Log Entry document', () => {
     const health = fakeGoogleHealth({ connected: true })
     expect(await syncToGoogleHealth(store, health)).toEqual({ status: 'synced', pushed: 1, queued: 0 })
     expect(health.created.map((point) => point.entry.name)).toEqual(['Schnitzel plate'])
+  })
+})
+
+describe('firestoreLogStore when the server refuses a write', () => {
+  /** A store writing into another Member's log, which the rules refuse, and what it reports. */
+  async function refused() {
+    const store = firestoreLogStore(await emulator.freshClient(), core.uid('someone-else'))
+    const onRefused = vi.fn()
+    store.watchRefusals(onRefused)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    return { store, onRefused }
+  }
+
+  afterEach(() => vi.restoreAllMocks())
+
+  it('reports a create the rules reject', async () => {
+    const { store, onRefused } = await refused()
+    await store.create(schnitzel)
+    await vi.waitFor(() => expect(onRefused).toHaveBeenCalledWith(expect.objectContaining({ code: 'permission-denied' })))
+  })
+
+  it('reports an update the rules reject', async () => {
+    const { store, onRefused } = await refused()
+    await store.update({ ...schnitzel, id: nutrition.logEntryId('theirs') }, { mealType: 'dinner' })
+    await vi.waitFor(() => expect(onRefused).toHaveBeenCalledWith(expect.objectContaining({ code: 'permission-denied' })))
+  })
+
+  it('reports a softDelete the rules reject', async () => {
+    const { store, onRefused } = await refused()
+    await store.softDelete(nutrition.logEntryId('theirs'))
+    await vi.waitFor(() => expect(onRefused).toHaveBeenCalledWith(expect.objectContaining({ code: 'permission-denied' })))
+  })
+
+  it('stops reporting to a subscriber that unsubscribed', async () => {
+    const { store } = await refused()
+    const gone = vi.fn()
+    store.watchRefusals(gone)()
+    const seen = vi.fn()
+    store.watchRefusals(seen)
+    await store.create(schnitzel)
+    await vi.waitFor(() => expect(seen).toHaveBeenCalled())
+    expect(gone).not.toHaveBeenCalled()
   })
 })
