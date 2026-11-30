@@ -33,6 +33,8 @@ export interface LogScreenProps {
   now: Date
   /** Called when the Member leaves the screen, after saving or without logging. */
   onDone: () => void
+  /** Called just before `onDone` when the Member leaves by saving an entry, not by going back. */
+  onSaved?: () => void
   /** An estimate link's contents: the screen opens on a Quick Entry filled with them. */
   estimate?: EstimateLink
 }
@@ -89,7 +91,7 @@ function recentRow(recent: Recent, foodsById: ReadonlyMap<nutrition.FoodId, Save
 type Mode = { kind: 'choose' } | { kind: 'confirm'; picked: Picked } | { kind: 'quick'; name?: string }
 
 /** Logging one thing on a Day: a Recent, a saved Food, or a Quick Entry. */
-export function LogScreen({ log, foods, day, now, onDone, estimate }: LogScreenProps) {
+export function LogScreen({ log, foods, day, now, onDone, onSaved, estimate }: LogScreenProps) {
   const [mode, setMode] = useState<Mode>(estimate === undefined ? { kind: 'choose' } : { kind: 'quick' })
   const [savedFoods, setSavedFoods] = useState<readonly SavedFood[]>([])
   const [recentEntries, setRecentEntries] = useState<readonly LogEntry[]>([])
@@ -114,7 +116,12 @@ export function LogScreen({ log, foods, day, now, onDone, estimate }: LogScreenP
     }
   }, [log])
 
-  const stepHistory = useStepHistory({ inStep: mode.kind !== 'choose', onPopped: () => setMode({ kind: 'choose' }), onDone })
+  const stepHistory = useStepHistory({ inStep: mode.kind !== 'choose', onPopped: () => setMode({ kind: 'choose' }),
+    onDone: () => {
+      onSaved?.()
+      onDone()
+    },
+  })
   const enter = (next: Mode) => {
     stepHistory.enter()
     setMode(next)

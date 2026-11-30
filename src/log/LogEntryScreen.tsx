@@ -14,6 +14,8 @@ export interface LogEntryScreenProps {
   entry: LogEntry
   /** Called when the screen is done with the entry (after a delete) or the Member leaves it: back to the Day. */
   onDone: () => void
+  /** Called just before `onDone` when the entry was saved or deleted, not when the Member went back. */
+  onSaved?: () => void
 }
 
 /** Where the confirm fields start for an entry: the three editable fields, as the form shows them. */
@@ -31,7 +33,7 @@ function editOf(values: ConfirmValues, entry: LogEntry): LogEntryEdit {
 }
 
 /** One logged entry: its snapshot name and totals read-only, with servings, Meal Type and eaten time editable. */
-export function LogEntryScreen({ store, entry, onDone }: LogEntryScreenProps) {
+export function LogEntryScreen({ store, entry, onDone, onSaved }: LogEntryScreenProps) {
   const { values, dirty, fields } = useConfirmFields(confirmInitialOf(entry))
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -48,6 +50,7 @@ export function LogEntryScreen({ store, entry, onDone }: LogEntryScreenProps) {
     setBusy(true)
     try {
       await action()
+      onSaved?.()
       onDone()
     } catch (err) {
       setError(errorMessage(err, fallbackMessage))
