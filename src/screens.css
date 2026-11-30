@@ -255,11 +255,15 @@ main.screen.sign-in p {
   }
 }
 
-/* The snackbar floats over the foot of the page (see household-ui's Snackbar.css: its offset from the bottom, then its height of
-   one text line plus margins). While it shows, the Log screen keeps that much room so Quick entry and the last Recents row
-   stay clear of it and tappable; with no message the region is empty and the screen adds no band. */
+/* The snackbar floats over the foot of the page (see household-ui's Snackbar.css): its bottom offset is the navigation's clearance
+   plus spacing-4, the FAB's height and spacing-4 again, and it is then as tall as its text. The body already clears the navigation,
+   so while a message shows the Log screen keeps only the offset above the bar plus the snackbar's height, leaving Quick entry and
+   the last Recents row clear of it and tappable. --snackbar-height allows two lines, for a long food name wrapping beside Undo.
+   With no message the region is empty and the screen adds no band. */
 body:has(.ui-snackbar:not(:empty)) .log-screen {
-  padding-block-end: calc(var(--shell-bottom-clearance) + var(--md-sys-spacing-4) + 3.5rem + var(--md-sys-spacing-4) + 3.5rem + var(--md-sys-spacing-4));
+  --fab-height: 3.5rem;
+  --snackbar-height: 4rem;
+  padding-block-end: calc(2 * var(--md-sys-spacing-4) + var(--fab-height) + var(--snackbar-height));
 }
 
 /* A swipe that changes the Day brings the new one in from the side the finger came from. The Log button stays put. */
