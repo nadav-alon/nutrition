@@ -666,6 +666,21 @@ describe('DayScreen summary card', () => {
     expect(cssRule('.summary-caption')).toContain('var(--md-sys-typescale-label-medium-size)')
   })
 
+  it('sets a Meal Type subtotal in body-medium on-surface-variant, leaving the name in the section-heading style', async () => {
+    const log = fakeLogStore()
+    await log.create(entry('Toast', 'breakfast', 8, 400))
+    const { container } = renderScreen({ log })
+    const heading = container.querySelector('.meal-heading')
+    expect(heading).toHaveClass('ui-section-heading')
+    expect(heading!.querySelector('.meal-subtotal')).toHaveTextContent('400 kcal')
+    const subtotal = cssRule('.day-screen .meal-subtotal')
+    expect(subtotal).toContain('color: var(--md-sys-color-on-surface-variant)')
+    for (const property of ['size', 'line-height', 'weight', 'tracking']) {
+      expect(subtotal).toContain(`var(--md-sys-typescale-body-medium-${property})`)
+    }
+    expect(cssRule('.day-screen .meal-heading')).toMatch(/align-items:\s*baseline/)
+  })
+
   it('names calories over target and eaten without one', async () => {
     const log = fakeLogStore()
     await log.create(entry('Feast', 'dinner', 19, 2500))
