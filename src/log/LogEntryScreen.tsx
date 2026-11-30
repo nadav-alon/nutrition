@@ -3,6 +3,7 @@ import type { JSX } from 'preact'
 import { Button } from 'household-ui/ui/Button.tsx'
 import { BackArrow } from '../BackArrow.tsx'
 import { NutritionGrid } from '../NutritionGrid.tsx'
+import { estimatedMark } from '../foods/EstimatedMark.tsx'
 import { errorMessage } from '../error-message.ts'
 import { useConfirmFields, type ConfirmInitial, type ConfirmValues } from '../log-screen/confirm-fields.tsx'
 import type { LogEntry, LogEntryEdit, LogStore } from './log-store.ts'
@@ -73,7 +74,10 @@ export function LogEntryScreen({ store, entry, onDone, onSaved }: LogEntryScreen
   return (
     <main class="screen log-entry">
       <BackArrow onClick={() => confirmLeave() && onDone()} />
-      <h2 class="screen-headline">{entry.name}</h2>
+      <div class="headline-row">
+        <h2 class="screen-headline">{entry.name}</h2>
+        {estimatedMark(entry.estimated)}
+      </div>
       <NutritionGrid nutrition={entry.nutrition} />
       <form class="stack" onSubmit={handleSubmit}>
         {fields}

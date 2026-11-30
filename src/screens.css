@@ -123,6 +123,13 @@ main.screen.sign-in p {
   letter-spacing: var(--md-sys-typescale-headline-small-tracking);
 }
 
+/* A headline with its Estimated mark beside it. */
+.headline-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--md-sys-spacing-2);
+}
+
 .day-nav .screen-headline {
   position: relative;
   flex: 1;
