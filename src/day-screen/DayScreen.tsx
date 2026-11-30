@@ -2,10 +2,12 @@ import { nutrition } from 'data-platform'
 import { useEffect, useState } from 'preact/hooks'
 import { Button } from 'household-ui/ui/Button.tsx'
 import { Fab } from 'household-ui/ui/Fab.tsx'
+import { Icon } from 'household-ui/ui/Icon.tsx'
 import { IconButton } from 'household-ui/ui/IconButton.tsx'
 import 'household-ui/ui/SectionHeading.css'
 import { ListRow } from 'household-ui/ui/ListRow.tsx'
 import Add from '~icons/material-symbols/add'
+import ArrowDropDown from '~icons/material-symbols/arrow-drop-down'
 import ChevronLeft from '~icons/material-symbols/chevron-left'
 import ChevronRight from '~icons/material-symbols/chevron-right'
 import { dayLabel, dayOf, isDay, nextDay, previousDay, type Day } from '../day.ts'
@@ -101,6 +103,14 @@ function SummaryHeadline({ eaten, target }: SummaryHeadlineProps) {
 export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenEntry, onLog, onSetTargets, syncChip }: DayScreenProps) {
   const today = dayOf(now)
   const [picking, setPicking] = useState(false)
+  // Counts the heading's taps, so each one mounts a fresh input and asks for the native picker again.
+  const [opened, setOpened] = useState(0)
+  // Set when the native picker cannot be shown: the input is then left visible, as the way to pick a Day.
+  const [inlinePicker, setInlinePicker] = useState(false)
+  const closePicker = () => {
+    setPicking(false)
+    setInlinePicker(false)
+  }
   const toPrevious = () => onDayChange(previousDay(viewed))
   const toNext = () => onDayChange(nextDay(viewed, now))
   // Dragging right pulls the earlier Day in, as turning a page back does.
@@ -127,8 +137,19 @@ export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenE
       <header class="day-nav">
         <IconButton symbol={ChevronLeft} label="Previous day" onClick={toPrevious} />
         <h2 class="screen-headline">
+          <button type="button" class="day-heading" title="Pick a day" onClick={() => {
+              setOpened((count) => count + 1)
+              setPicking(true)
+            }}>
+            {dayLabel(viewed, now)}
+            <span data-testid="day-caret" class="day-caret">
+              <Icon symbol={ArrowDropDown} size="1.5rem" />
+            </span>
+          </button>
           {picking ? (
             <input
+              key={opened}
+              class={inlinePicker ? 'day-picker day-picker-inline' : 'day-picker'}
               type="date"
               aria-label="Pick a day"
               value={viewed}
@@ -138,24 +159,31 @@ export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenE
                 // Focus alone does not open the native picker on phones; ask for it where supported.
                 input.focus()
                 try {
-                  input.showPicker?.()
+                  if (input.showPicker === undefined) setInlinePicker(true)
+                  else input.showPicker()
                 } catch {
-                  // Not allowed here (no user activation): the focused input still works.
+                  // Not allowed here (no user activation): show the focused input itself.
+                  setInlinePicker(true)
                 }
               }}
               onChange={(event) => {
                 const chosen = event.currentTarget.value
-                if (!isDay(chosen)) return
-                setPicking(false)
+                if (!isDay(chosen)) {
+                  // Clear empties the field; the viewed Day stays as it was.
+                  if (chosen === '') closePicker()
+                  return
+                }
+                closePicker()
                 onDayChange(chosen > today ? today : chosen)
               }}
-              onBlur={() => setPicking(false)}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') closePicker()
+              }}
+              // The native popup takes Escape itself; the input reports its dismissal as cancel.
+              onCancel={closePicker}
+              onBlur={closePicker}
             />
-          ) : (
-            <button type="button" class="day-heading" title="Pick a day" onClick={() => setPicking(true)}>
-              {dayLabel(viewed, now)}
-            </button>
-          )}
+          ) : null}
         </h2>
         <IconButton
           symbol={ChevronRight}

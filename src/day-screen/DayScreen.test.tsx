@@ -415,10 +415,12 @@ describe('DayScreen Today shortcut', () => {
 })
 
 describe('DayScreen day picker', () => {
+  const headingButton = () => within(screen.getByRole('heading', { level: 2 })).getByRole('button')
+
   it('opens the Day chosen from the picker the heading opens', () => {
     renderScreen()
     expect(screen.queryByLabelText('Pick a day')).toBeNull()
-    fireEvent.click(within(screen.getByRole('heading', { level: 2 })).getByRole('button'))
+    fireEvent.click(headingButton())
     const picker = screen.getByLabelText('Pick a day')
     expect(picker).toHaveAttribute('max', '2026-03-10')
     fireEvent.change(picker, { target: { value: '2026-03-01' } })
@@ -428,9 +430,64 @@ describe('DayScreen day picker', () => {
 
   it('ignores the intermediate values typed on the way to a Day', () => {
     renderScreen()
-    fireEvent.click(within(screen.getByRole('heading', { level: 2 })).getByRole('button'))
+    fireEvent.click(headingButton())
     fireEvent.input(screen.getByLabelText('Pick a day'), { target: { value: '0002-03-10' } })
     expect(screen.getByLabelText('Pick a day')).toBeInTheDocument()
+  })
+
+  it('marks the heading as a control with a caret and keeps its name', () => {
+    renderScreen()
+    expect(headingButton()).toHaveAccessibleName('Today')
+    expect(within(headingButton()).getByTestId('day-caret')).toBeInTheDocument()
+  })
+
+  it('keeps the heading rendered while the picker is open', () => {
+    renderScreen()
+    fireEvent.click(headingButton())
+    expect(screen.getByLabelText('Pick a day')).toBeInTheDocument()
+    expect(headingButton()).toHaveAccessibleName('Today')
+  })
+
+  it('closes the picker on Escape and keeps the viewed Day', () => {
+    renderScreen()
+    fireEvent.click(headingButton())
+    fireEvent.keyDown(screen.getByLabelText('Pick a day'), { key: 'Escape' })
+    expect(screen.queryByLabelText('Pick a day')).toBeNull()
+    expect(headingButton()).toHaveAccessibleName('Today')
+  })
+
+  it('closes the picker when the native popup is dismissed', () => {
+    renderScreen()
+    fireEvent.click(headingButton())
+    fireEvent(screen.getByLabelText('Pick a day'), new Event('cancel'))
+    expect(screen.queryByLabelText('Pick a day')).toBeNull()
+  })
+
+  it('leaves the input visible where the native picker cannot be shown', () => {
+    renderScreen()
+    fireEvent.click(headingButton())
+    expect(screen.getByLabelText('Pick a day')).toHaveClass('day-picker-inline')
+  })
+
+  it('asks for the native picker again on every tap of the heading', () => {
+    const showPicker = vi.fn()
+    HTMLInputElement.prototype.showPicker = showPicker
+    try {
+      renderScreen()
+      fireEvent.click(headingButton())
+      fireEvent.click(headingButton())
+      expect(showPicker).toHaveBeenCalledTimes(2)
+    } finally {
+      delete (HTMLInputElement.prototype as Partial<HTMLInputElement>).showPicker
+    }
+  })
+
+  it('closes the picker when it is cleared and keeps the viewed Day', () => {
+    renderScreen()
+    fireEvent.click(headingButton())
+    fireEvent.change(screen.getByLabelText('Pick a day'), { target: { value: '' } })
+    expect(screen.queryByLabelText('Pick a day')).toBeNull()
+    expect(headingButton()).toHaveAccessibleName('Today')
   })
 
   it('opens the native picker when the heading is tapped', () => {
@@ -438,7 +495,7 @@ describe('DayScreen day picker', () => {
     HTMLInputElement.prototype.showPicker = showPicker
     try {
       renderScreen()
-      fireEvent.click(within(screen.getByRole('heading', { level: 2 })).getByRole('button'))
+      fireEvent.click(headingButton())
       expect(showPicker).toHaveBeenCalledTimes(1)
     } finally {
       delete (HTMLInputElement.prototype as Partial<HTMLInputElement>).showPicker

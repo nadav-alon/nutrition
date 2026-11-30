@@ -151,12 +151,33 @@ main.screen.sign-in p {
 }
 
 .day-nav .screen-headline {
+  position: relative;
   flex: 1;
   text-align: center;
 }
 
-/* The Day heading is a button that opens the day picker; it reads as the heading. */
+/* The day picker's date input stays visually hidden so the heading remains on screen while picking. */
+.day-picker {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Where the native picker cannot be shown, the input itself is the way to pick a Day. */
+.day-picker.day-picker-inline {
+  position: static;
+  width: auto;
+  height: auto;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* The Day heading is a button that opens the day picker; it reads as the heading, with a caret marking it as a control. */
 .day-heading {
+  display: inline-flex;
+  align-items: center;
   min-height: 3rem;
   padding: 0 var(--md-sys-spacing-2);
   border: 0;
@@ -164,6 +185,12 @@ main.screen.sign-in p {
   color: inherit;
   font: inherit;
   cursor: pointer;
+}
+
+/* The focused input is invisible while picking; the heading carries the focus indicator. */
+.day-nav .screen-headline:focus-within .day-heading {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
 }
 
 /* A screen's floating action button is fixed over the content; leave room under the last row so it can scroll clear of the FAB.
