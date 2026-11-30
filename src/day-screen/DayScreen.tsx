@@ -43,6 +43,9 @@ export interface DayScreenProps {
 const CALORIES = MACROS.find((macro) => macro.key === 'kcal')!
 const MACRO_ROW = MACROS.filter((macro) => macro.key !== 'kcal')
 
+/** The side a swiped-to Day slides in from. */
+type SlideSide = 'from-left' | 'from-right'
+
 /** The Member's Targets as the subscription has reported them: not yet, unreadable, or loaded (`null` when none are saved). */
 type TargetsState = { status: 'loading' } | { status: 'failed' } | { status: 'loaded'; targets: Targets | null }
 
@@ -114,24 +117,18 @@ export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenE
     setPicking(false)
     setInlinePicker(false)
   }
-  // The side the new Day slides in from after a swipe; null for any other way of changing the Day.
-  const [slide, setSlide] = useState<'from-left' | 'from-right' | null>(null)
-  const changeDay = (day: Day) => {
-    setSlide(null)
+  const [slideFrom, setSlideFrom] = useState<{ side: SlideSide; day: Day } | null>(null)
+  const changeDay = (day: Day, side: SlideSide | null = null) => {
+    setSlideFrom(side && { side, day })
     onDayChange(day)
   }
   const toPrevious = () => changeDay(previousDay(viewed))
   const toNext = () => changeDay(nextDay(viewed, now))
   // Dragging right pulls the earlier Day in, as turning a page back does.
   const swipe = useSwipe({
-    onRight: () => {
-      onDayChange(previousDay(viewed))
-      setSlide('from-left')
-    },
+    onRight: () => changeDay(previousDay(viewed), 'from-left'),
     onLeft: () => {
-      if (viewed === today) return
-      onDayChange(nextDay(viewed, now))
-      setSlide('from-right')
+      if (viewed !== today) changeDay(nextDay(viewed, now), 'from-right')
     },
   })
   const dayEntries = useDayEntries(log, viewed)
@@ -152,7 +149,16 @@ export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenE
   const kcalEaten = nutrition.kcal(total('kcal'))
   const kcalTarget = memberTargets?.kcal
   return (
-    <section class="screen day-screen" data-slide={slide ?? undefined} onAnimationEnd={() => setSlide(null)} {...swipe}>
+    <section class="screen day-screen" {...swipe}>
+      {/* Keyed by the Day, so every Day change remounts it and restarts the slide; the slide waits for the entries. */}
+      <div
+        key={viewed}
+        class="day-slide"
+        data-slide={slideFrom?.day === viewed && dayEntries.status !== 'loading' ? slideFrom.side : undefined}
+        onAnimationEnd={(event) => {
+          if (event.animationName.startsWith('day-slide-')) setSlideFrom(null)
+        }}
+      >
       <header class="day-nav">
         <IconButton symbol={ChevronLeft} label="Previous day" onClick={toPrevious} />
         <h2 class="screen-headline">
@@ -281,6 +287,7 @@ export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenE
           )}
         </>
       )}
+      </div>
       <Fab extended symbol={Add} label="Log" onClick={() => onLog(viewed)} />
     </section>
   )

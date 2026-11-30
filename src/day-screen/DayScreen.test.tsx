@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { act, fireEvent, render, screen, within } from '@testing-library/preact'
 import { describe, expect, it, vi } from 'vitest'
 import { nutrition } from 'data-platform'
@@ -9,7 +8,7 @@ import { servings } from '../log/servings.ts'
 import type { LogStore, NewLogEntry } from '../log/log-store.ts'
 import { fakeLogStore } from '../log/fake-log-store.ts'
 import { fakeTargetsPort } from '../targets/fake-targets-port.ts'
-import { cssRule, hasRuleMatching, matchesWideRule } from '../test/css-rule.ts'
+import { cssRule, cssRuleInMedia, hasRuleMatching, matchesWideRule } from '../test/css-rule.ts'
 import { DayScreen, type DayScreenProps } from './DayScreen.tsx'
 
 // 2026-03-10 12:00 in America/New_York (the test time zone).
@@ -535,51 +534,80 @@ describe('DayScreen swipe', () => {
 
 describe('DayScreen swipe slide', () => {
   const area = () => screen.getByRole('heading', { level: 2 }).closest('section')!
+  const slide = () => area().querySelector('.day-slide')!
   const swipe = (from: number, to: number) => {
     fireEvent.touchStart(area(), { changedTouches: [{ clientX: from, clientY: 100 }] })
     fireEvent.touchEnd(area(), { changedTouches: [{ clientX: to, clientY: 100 }] })
   }
+  // jsdom has no AnimationEvent and no onanimationend, so Preact listens for 'AnimationEnd' there; the name is put on a plain event.
+  const animationEnd = (animationName: string) => {
+    act(() => {
+      slide().dispatchEvent(Object.assign(new Event('AnimationEnd', { bubbles: true }), { animationName }))
+    })
+  }
+  const slid = () => screen.findByText('Nothing logged this day.')
 
-  it('brings the earlier Day in from the left when dragging right, and the next from the right when dragging left', () => {
+  it('brings the earlier Day in from the left when dragging right, and the next from the right when dragging left', async () => {
     renderScreen()
     swipe(50, 250)
-    expect(area()).toHaveAttribute('data-slide', 'from-left')
+    await slid()
+    expect(slide()).toHaveAttribute('data-slide', 'from-left')
     swipe(250, 50)
-    expect(area()).toHaveAttribute('data-slide', 'from-right')
+    await slid()
+    expect(slide()).toHaveAttribute('data-slide', 'from-right')
   })
 
-  it('does not slide when the swipe leaves the Day as it was, or when a chevron or Today changes it', () => {
+  it('waits for the new Day entries before sliding', () => {
+    renderScreen({ log: { ...fakeLogStore(), watchDay: () => () => {} } })
+    swipe(50, 250)
+    expect(slide()).not.toHaveAttribute('data-slide')
+  })
+
+  it('slides again for a second swipe the same way', async () => {
+    renderScreen()
+    swipe(50, 250)
+    await slid()
+    const first = slide()
+    swipe(50, 250)
+    await slid()
+    expect(slide()).not.toBe(first)
+    expect(slide()).toHaveAttribute('data-slide', 'from-left')
+  })
+
+  it('does not slide when the swipe leaves the Day as it was, or when a chevron or Today changes it', async () => {
     renderScreen()
     swipe(250, 50)
-    expect(area()).not.toHaveAttribute('data-slide')
+    expect(slide()).not.toHaveAttribute('data-slide')
     swipe(50, 250)
     fireEvent.click(screen.getByRole('button', { name: 'Previous day' }))
-    expect(area()).not.toHaveAttribute('data-slide')
+    await slid()
+    expect(slide()).not.toHaveAttribute('data-slide')
     swipe(50, 250)
     fireEvent.click(screen.getByRole('button', { name: 'Today' }))
-    expect(area()).not.toHaveAttribute('data-slide')
+    await slid()
+    expect(slide()).not.toHaveAttribute('data-slide')
   })
 
-  it('clears the slide when its animation ends', () => {
+  it('clears the slide when the slide animation ends, but not for another animation', async () => {
     renderScreen()
     swipe(50, 250)
-    fireEvent.animationEnd(area())
-    expect(area()).not.toHaveAttribute('data-slide')
+    await slid()
+    animationEnd('indicator-spin')
+    expect(slide()).toHaveAttribute('data-slide', 'from-left')
+    animationEnd('day-slide-from-left')
+    expect(slide()).not.toHaveAttribute('data-slide')
   })
 
   it('animates the Day content but not the Log button, and drops the animation under reduced motion', () => {
-    expect(cssRule('.day-screen[data-slide="from-left"] > :not(.ui-fab)')).toMatch(/animation:\s*day-slide-from-left/)
-    expect(cssRule('.day-screen[data-slide="from-right"] > :not(.ui-fab)')).toMatch(/animation:\s*day-slide-from-right/)
-    const css = readFileSync('src/screens.css', 'utf8')
-    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{[^@]*\.day-screen\[data-slide\][^{]*\{[^}]*animation:\s*none/)
+    expect(cssRule('.day-slide[data-slide="from-left"]')).toMatch(/animation:\s*day-slide-from-left/)
+    expect(cssRule('.day-slide[data-slide="from-right"]')).toMatch(/animation:\s*day-slide-from-right/)
+    expect(cssRuleInMedia('(prefers-reduced-motion: reduce)', '.day-slide[data-slide]')).toMatch(/animation:\s*none/)
   })
 })
 
 describe('DayScreen touch handling', () => {
-  it('leaves horizontal swipes to the app: pan-y only, and no horizontal overscroll', () => {
-    const rule = cssRule('.day-screen')
-    expect(rule).toMatch(/touch-action:\s*pan-y/)
-    expect(rule).toMatch(/overscroll-behavior-x:\s*(contain|none)/)
+  it('leaves horizontal swipes to the app: pan-y', () => {
+    expect(cssRule('.day-screen')).toMatch(/touch-action:\s*pan-y/)
   })
 })
 

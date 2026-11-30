@@ -172,7 +172,14 @@ main.screen.sign-in p {
   gap: var(--md-sys-spacing-2);
   /* A horizontal drag is the Day swipe, not the browser's back gesture; vertical scrolling stays. */
   touch-action: pan-y;
-  overscroll-behavior-x: contain;
+}
+
+/* The Day's content, apart from the Log button, so the slide can move it alone. */
+.day-slide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--md-sys-spacing-2);
+  min-width: 0;
 }
 
 .day-screen .entry-list {
@@ -235,11 +242,11 @@ main.screen.sign-in p {
 }
 
 /* A swipe that changes the Day brings the new one in from the side the finger came from. The Log button stays put. */
-.day-screen[data-slide="from-left"] > :not(.ui-fab) {
+.day-slide[data-slide="from-left"] {
   animation: day-slide-from-left var(--md-sys-motion-duration-medium1, 250ms) ease-out;
 }
 
-.day-screen[data-slide="from-right"] > :not(.ui-fab) {
+.day-slide[data-slide="from-right"] {
   animation: day-slide-from-right var(--md-sys-motion-duration-medium1, 250ms) ease-out;
 }
 
@@ -258,7 +265,7 @@ main.screen.sign-in p {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .day-screen[data-slide] > :not(.ui-fab) {
+  .day-slide[data-slide] {
     animation: none;
   }
 }
