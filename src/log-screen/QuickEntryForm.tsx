@@ -88,7 +88,11 @@ export function QuickEntryForm({ log, foods, day, now, estimate, initialName, on
   const createdFood = useRef<{ id: nutrition.FoodId; fields: FoodFields } | null>(null)
   /** The fields the Member has typed in, whose messages show; the rest stay quiet until they do. */
   const [touched, setTouched] = useState<ReadonlySet<'name' | MacroKey>>(new Set())
+  /** Whether Save has been tapped, after which every field's message shows. */
+  const [saveTapped, setSaveTapped] = useState(false)
   const touch = (field: 'name' | MacroKey) => setTouched((previous) => new Set(previous).add(field))
+  /** Whether a field's message shows: every one does once Save is tapped, before that only those the Member has touched. */
+  const shows = (field: 'name' | MacroKey) => saveTapped || touched.has(field)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -104,7 +108,11 @@ export function QuickEntryForm({ log, foods, day, now, estimate, initialName, on
 
   async function handleSubmit(event: JSX.TargetedEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!valid || saving) return
+    if (saving) return
+    if (!valid) {
+      setSaveTapped(true)
+      return
+    }
     const perServing = toNutrition(macroText)
     setSaving(true)
     setError(null)
@@ -179,7 +187,7 @@ export function QuickEntryForm({ log, foods, day, now, estimate, initialName, on
             touch('name')
             setName(event.currentTarget.value)
           }}
-          error={touched.has('name') ? nameError : undefined}
+          error={shows('name') ? nameError : undefined}
         />
         {MACROS.map(({ key, fieldLabel }) => (
           <TextField
@@ -193,7 +201,7 @@ export function QuickEntryForm({ log, foods, day, now, estimate, initialName, on
               touch(key)
               setMacroText({ ...macroText, [key]: event.currentTarget.value })
             }}
-            error={touched.has(key) ? macroErrors[key] : undefined}
+            error={shows(key) ? macroErrors[key] : undefined}
           />
         ))}
         <Checkbox label="Save as Food" checked={saveAsFood} onChange={(event) => setSaveAsFood(event.currentTarget.checked)} />
@@ -210,7 +218,7 @@ export function QuickEntryForm({ log, foods, day, now, estimate, initialName, on
         <Checkbox label="Estimated" checked={estimated} onChange={(event) => setEstimated(event.currentTarget.checked)} />
         {fields}
         {error !== null && <p role="alert">{error}</p>}
-        <Button type="submit" variant="filled" disabled={!valid || saving}>
+        <Button type="submit" variant="filled" disabled={saving}>
           Save
         </Button>
       </form>
