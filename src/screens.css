@@ -255,6 +255,13 @@ main.screen.sign-in p {
   }
 }
 
+/* The snackbar floats over the foot of the page (see household-ui's Snackbar.css: its offset from the bottom, then its height of
+   one text line plus margins). While it shows, the Log screen keeps that much room so Quick entry and the last Recents row
+   stay clear of it and tappable; with no message the region is empty and the screen adds no band. */
+body:has(.ui-snackbar:not(:empty)) .log-screen {
+  padding-block-end: calc(var(--shell-bottom-clearance) + var(--md-sys-spacing-4) + 3.5rem + var(--md-sys-spacing-4) + 3.5rem + var(--md-sys-spacing-4));
+}
+
 /* A swipe that changes the Day brings the new one in from the side the finger came from. The Log button stays put. */
 .day-slide[data-slide="from-left"] {
   animation: day-slide-from-left var(--md-sys-motion-duration-medium1, 250ms) ease-out;
