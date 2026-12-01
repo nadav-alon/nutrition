@@ -6,6 +6,7 @@ import { Checkbox } from 'household-ui/ui/Checkbox.tsx'
 import { TextField } from 'household-ui/ui/TextField.tsx'
 import { BackArrow } from '../BackArrow.tsx'
 import { errorMessage } from '../error-message.ts'
+import { showDeletedWithUndo } from '../show-deleted-with-undo.ts'
 import { useLeaveGuard } from '../use-leave-guard.tsx'
 import { MACROS, type MacroKey } from '../macros.ts'
 import type { FoodChanges, FoodFields, Foods, SavedFood } from '../foods/foods.ts'
@@ -79,11 +80,13 @@ export function FoodForm({ foods, food, onDone }: FoodFormProps) {
   }
 
   async function handleDelete() {
-    if (saving || food === undefined || !confirm(`Delete "${food.name}"?`)) return
+    if (saving || food === undefined) return
     setSaveError(null)
     setSaving(true)
     try {
       await foods.softDelete(food.id)
+      const { id, name } = food
+      showDeletedWithUndo(name, () => foods.restore(id))
       onDone()
     } catch (error) {
       setSaveError(errorMessage(error, 'Could not delete.'))

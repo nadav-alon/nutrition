@@ -55,5 +55,10 @@ export function fakeFoods(): FakeFoods {
       deleted.add(id)
       notify()
     },
+    async restore(id) {
+      if (!saved.has(id)) throw new Error(`No such Food: ${id}`)
+      deleted.delete(id)
+      notify()
+    },
   }
 }

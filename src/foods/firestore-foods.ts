@@ -54,6 +54,11 @@ export function firestoreFoods(db: Firestore): Foods {
     async softDelete(id) {
       await updateLive(id, { deletedAt: serverTimestamp() })
     },
+    async restore(id) {
+      const ref = doc(foods, id)
+      await assertExists(ref)
+      settleInBackground('Food', updateDoc(ref, { deletedAt: deleteField() }), refusals.report)
+    },
   }
 
   /** Updates a Food the local cache holds live, resolving on the local write; see `assertLive` for what that trusts. */
@@ -73,8 +78,18 @@ export function firestoreFoods(db: Firestore): Foods {
  * server-side is refused only in the log. This is accepted, as for Log Entries.
  */
 async function assertLive(ref: DocumentReference): Promise<void> {
-  const snapshot = await getDocFromCache(ref).catch(() => getDoc(ref))
+  const snapshot = await readCacheFirst(ref)
   if (!isLive(snapshot)) throw new Error(`No such Food: ${ref.id}`)
+}
+
+/** Rejects unless the Food exists, live or soft-deleted. It reads as `assertLive` does, so the same cache-first and offline caveats apply. */
+async function assertExists(ref: DocumentReference): Promise<void> {
+  const snapshot = await readCacheFirst(ref)
+  if (!snapshot.exists()) throw new Error(`No such Food: ${ref.id}`)
+}
+
+function readCacheFirst(ref: DocumentReference): Promise<DocumentSnapshot> {
+  return getDocFromCache(ref).catch(() => getDoc(ref))
 }
 
 /** Whether the document exists and has not been soft-deleted. */
