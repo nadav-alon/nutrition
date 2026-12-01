@@ -1,6 +1,8 @@
 import { useState } from 'preact/hooks'
 import { nutrition } from 'data-platform'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/preact'
+import { SnackbarHost } from 'household-ui/ui/Snackbar.tsx'
+import { resetSnackbar } from 'household-ui/testing/snackbar.ts'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Foods as FoodsPort } from '../foods/foods.ts'
 import { fakeFoods } from '../foods/fake-foods.ts'
@@ -11,8 +13,6 @@ import { closingTheTabIsWarned } from '../test/unload-warning.ts'
 import { cssRule, matchesWideRule } from '../test/css-rule.ts'
 import { expectKitCheckbox } from '../test/kit-checkbox.ts'
 import { clearKitSearchBar, expectKitSearchBar } from '../test/kit-search-bar.ts'
-import { SnackbarHost } from 'household-ui/ui/Snackbar.tsx'
-import { resetSnackbar } from 'household-ui/testing/snackbar.ts'
 import { FoodsScreen } from './FoodsScreen.tsx'
 
 /** The FoodsScreen with the open form kept in state, as the router keeps it in the URL. */
