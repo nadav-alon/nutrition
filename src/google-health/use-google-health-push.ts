@@ -41,6 +41,10 @@ function savingThen(log: LogStore, afterSave: () => void): LogStore {
       await log.softDelete(id)
       afterSave()
     },
+    async restore(id) {
+      await log.restore(id)
+      afterSave()
+    },
   }
 }
 

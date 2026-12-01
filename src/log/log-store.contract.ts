@@ -291,6 +291,31 @@ export function logStoreContract(name: string, makeStore: () => Promise<LogStore
       })
     })
 
+    describe('restoring a deleted entry', () => {
+      const pushed = nutrition.googleHealthId('users/me/dataTypes/nutrition/dataPoints/1')
+
+      it('brings it back on its Day as it was, and off the queue when its data point is still pushed', async () => {
+        const id = await store.create(schnitzel)
+        await store.recordPushed(id, pushed)
+        await store.softDelete(id)
+        await store.restore(id)
+        const day = watchDay(store)
+        await day.names(['Schnitzel plate'])
+        expect(day.latest()?.[0]).toEqual({ ...schnitzel, id, googleHealthId: pushed })
+        day.unsubscribe()
+        expect(await store.unsynced()).toEqual([])
+      })
+
+      it('queues it to be created again when its data point was already removed', async () => {
+        const id = await store.create(schnitzel)
+        await store.recordPushed(id, pushed)
+        await store.softDelete(id)
+        await store.recordRemoved(id)
+        await store.restore(id)
+        expect((await store.unsynced()).map(({ work, entry }) => [work, entry.name])).toEqual([['create', 'Schnitzel plate']])
+      })
+    })
+
     describe('removing a pushed entry', () => {
       const pushed = nutrition.googleHealthId('users/me/dataTypes/nutrition/dataPoints/1')
 

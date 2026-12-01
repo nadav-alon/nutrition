@@ -1,10 +1,13 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/preact'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/preact'
+import { SnackbarHost } from 'household-ui/ui/Snackbar.tsx'
+import { resetSnackbar } from 'household-ui/testing/snackbar.ts'
 import { nutrition } from 'data-platform'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeLogStore } from './fake-log-store.ts'
 import { chooseInDiscardDialog, discardDialog, expectNotOnDialogEntry, noDialogOpen, stateWhenCalled } from '../test/discard-dialog.ts'
 import { expectOneBackInAppBar, renderInAppBar } from '../test/render-in-app-bar.tsx'
 import { expectMealType, pickMealType } from '../test/meal-type-field.ts'
+import { cssRule } from '../test/css-rule.ts'
 import { LogEntryScreen } from './LogEntryScreen.tsx'
 import { schnitzel } from './log-store.contract.ts'
 import type { LogEntry, NewLogEntry } from './log-store.ts'
@@ -19,6 +22,7 @@ async function setup(logged: NewLogEntry = schnitzel) {
   const entry: LogEntry = { ...logged, id }
   const onDone = vi.fn()
   const view = renderInAppBar(<LogEntryScreen store={store} entry={entry} onDone={onDone} />)
+  render(<SnackbarHost />)
   const stored = () => {
     let latest: readonly LogEntry[] = []
     store.watchDay(new Date(0), END_OF_TIME, (entries) => (latest = entries))()
@@ -27,6 +31,7 @@ async function setup(logged: NewLogEntry = schnitzel) {
   return { store, entry, onDone, stored, ...view }
 }
 
+beforeEach(resetSnackbar)
 afterEach(() => vi.restoreAllMocks())
 
 describe('LogEntryScreen', () => {
@@ -130,7 +135,6 @@ describe('LogEntryScreen in-flight guard', () => {
 
   it('sends one softDelete for a double Delete and disables Save and Delete while deleting', async () => {
     const { store, onDone } = await setup()
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     let finish: () => void = () => {}
     const softDelete = vi.spyOn(store, 'softDelete').mockImplementation(() => new Promise<void>((resolve) => (finish = resolve)))
     fireEvent.input(screen.getByLabelText('Servings'), { target: { value: '3' } })
@@ -193,31 +197,56 @@ describe('LogEntryScreen Meal Type and eaten time', () => {
 })
 
 describe('LogEntryScreen delete', () => {
-  it('asks first, then soft deletes and returns to the Day', async () => {
+  it('soft deletes at once, with no dialog, and returns to the Day', async () => {
     const { onDone, stored } = await setup()
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const confirm = vi.spyOn(window, 'confirm')
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
-    expect(confirm).toHaveBeenCalled()
     await waitFor(() => expect(onDone).toHaveBeenCalled())
+    expect(confirm).not.toHaveBeenCalled()
+    expect(noDialogOpen()).toBe(true)
     expect(stored()).toBeUndefined()
   })
 
-  it('deletes with pending edits after only the delete prompt', async () => {
+  it('deletes with pending edits without asking anything', async () => {
     const { onDone, stored } = await setup()
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const confirm = vi.spyOn(window, 'confirm')
     fireEvent.input(screen.getByLabelText('Servings'), { target: { value: '4' } })
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
     await waitFor(() => expect(onDone).toHaveBeenCalled())
-    expect(confirm).toHaveBeenCalledTimes(1)
+    expect(confirm).not.toHaveBeenCalled()
+    expect(noDialogOpen()).toBe(true)
     expect(stored()).toBeUndefined()
   })
 
-  it('does nothing when the Member declines', async () => {
-    const { onDone, stored } = await setup()
-    vi.spyOn(window, 'confirm').mockReturnValue(false)
+  it('offers Undo in a snackbar, which brings the entry back as it was', async () => {
+    const { onDone, stored, entry } = await setup()
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(onDone).toHaveBeenCalled())
+    expect(await screen.findByText('Deleted Schnitzel plate')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(stored()).toEqual(entry))
+  })
+
+  it('reports a failed Undo on the snackbar', async () => {
+    const { store, onDone } = await setup()
+    vi.spyOn(store, 'restore').mockRejectedValue(new Error('offline'))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(onDone).toHaveBeenCalled())
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+    expect(await screen.findByText('offline')).toBeInTheDocument()
+  })
+
+  it('shows the error and stays on the entry when the delete fails', async () => {
+    const { store, onDone } = await setup()
+    vi.spyOn(store, 'softDelete').mockRejectedValue(new Error('boom'))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('boom')
     expect(onDone).not.toHaveBeenCalled()
-    expect(stored()).toBeDefined()
+    expect(screen.queryByText('Deleted Schnitzel plate')).toBeNull()
+  })
+
+  it('sits more than 16px from Save', () => {
+    expect(cssRule('.log-entry-delete')).toMatch(/margin-block-start:\s*(?:1[7-9]|[2-9]\d|\d{3,})px/)
   })
 })
 
