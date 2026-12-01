@@ -1,4 +1,5 @@
 import type { nutrition } from 'data-platform'
+import type { OnRefused, Unsubscribe } from '../refusals.ts'
 import { servings, type Servings } from './servings.ts'
 
 /** A Log Entry as the app reads it. `nutrition` is the totals for all `servings`, a snapshot taken when it was logged. */
@@ -34,25 +35,6 @@ export type PushWork = 'create' | 'replace' | 'remove'
 export interface UnsyncedEntry {
   readonly work: PushWork
   readonly entry: LogEntry
-}
-
-export type Unsubscribe = () => void
-
-/** What hears of a write the server refused: the error it was refused with. */
-export type OnRefused = (error: unknown) => void
-
-/** The subscribers to refused writes, shared by both adapters: `watch` is `watchRefusals`, `report` fans a refusal out. */
-export function refusalChannel(): { watch: (onRefused: OnRefused) => Unsubscribe; report: OnRefused } {
-  const watchers = new Set<OnRefused>()
-  return {
-    watch(onRefused) {
-      watchers.add(onRefused)
-      return () => watchers.delete(onRefused)
-    },
-    report(error) {
-      for (const watcher of watchers) watcher(error)
-    },
-  }
 }
 
 /**

@@ -1,8 +1,7 @@
 import { Navigation, type NavigationDestination } from 'household-ui/shell/Navigation.tsx'
 import { TopAppBar } from 'household-ui/shell/TopAppBar.tsx'
-import { SnackbarHost, showSnackbar } from 'household-ui/ui/Snackbar.tsx'
+import { SnackbarHost } from 'household-ui/ui/Snackbar.tsx'
 import type { nutrition } from 'data-platform'
-import { useEffect } from 'preact/hooks'
 import { StatusScreen } from './StatusScreen.tsx'
 import { AccountAction } from './gate/account.tsx'
 import { dayLabel, type Day } from './day.ts'
@@ -21,6 +20,7 @@ import { TargetsScreen } from './targets/TargetsScreen.tsx'
 import type { TargetsPort } from './targets/targets-port.ts'
 import { useStrayTapGuard } from './stray-tap-guard.ts'
 import { useNow } from './use-now.ts'
+import { useRefusalSnackbar } from './use-refusal-snackbar.ts'
 import { useRoute } from './use-route.ts'
 import Restaurant from '~icons/material-symbols/restaurant'
 import Target from '~icons/material-symbols/target'
@@ -39,8 +39,8 @@ export interface AppPorts {
 export function App({ log: store, foods, targets, settings, googleHealth }: AppPorts) {
   const { log, chip } = useGoogleHealthPush(store, settings, googleHealth)
   // Whichever screen the Member is on, a write the server rolled back is told to them.
-  useEffect(() => log.watchRefusals(() => showSnackbar({ text: 'A Log Entry could not be saved and was rolled back.' })), [log])
-  useEffect(() => foods.watchRefusals(() => showSnackbar({ text: 'A Food could not be saved and was rolled back.' })), [foods])
+  useRefusalSnackbar(log, 'A Log Entry could not be saved and was rolled back.')
+  useRefusalSnackbar(foods, 'A change to a Food was refused and rolled back.')
   const { now, today } = useNow()
   const { route, hashFor, go, back, replace } = useRoute(today)
   const destinations = DESTINATIONS.map((destination) => ({ ...destination, href: hashFor(routeFor(destination.key, today)) }))

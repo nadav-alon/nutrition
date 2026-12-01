@@ -1,7 +1,7 @@
 import { collection, deleteField, doc, getDoc, getDocFromCache, onSnapshot, serverTimestamp, setDoc, updateDoc, type DocumentData, type DocumentReference, type DocumentSnapshot, type Firestore, type UpdateData } from 'firebase/firestore'
 import { nutrition } from 'data-platform'
 import { settleInBackground } from '../settle-in-background.ts'
-import { refusalChannel } from '../log/log-store.ts'
+import { refusalChannel } from '../refusals.ts'
 import { byName, type Foods, type SavedFood } from './foods.ts'
 
 /**

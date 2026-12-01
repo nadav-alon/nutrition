@@ -1,5 +1,5 @@
 import { nutrition } from 'data-platform'
-import { refusalChannel } from '../log/log-store.ts'
+import { fakeRefusals } from '../refusals.ts'
 import { byName, type FoodFields, type Foods, type SavedFood } from './foods.ts'
 
 /** An in-memory `Foods` that can also be told the server refused a write. */
@@ -10,7 +10,7 @@ export interface FakeFoods extends Foods {
 
 /** An in-memory `Foods`, for tests of everything that reads or writes the Household's Foods. */
 export function fakeFoods(): FakeFoods {
-  const refusals = refusalChannel()
+  const refusals = fakeRefusals()
   const saved = new Map<nutrition.FoodId, SavedFood>()
   const deleted = new Set<nutrition.FoodId>()
   const listeners = new Set<(foods: readonly SavedFood[]) => void>()
@@ -28,9 +28,7 @@ export function fakeFoods(): FakeFoods {
   }
 
   return {
-    refuseWrite(error = new Error('Refused by the server')) {
-      refusals.report(error)
-    },
+    refuseWrite: refusals.refuseWrite,
     watchRefusals: refusals.watch,
     watch(listener) {
       listeners.add(listener)

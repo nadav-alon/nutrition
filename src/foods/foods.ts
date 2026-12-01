@@ -1,5 +1,5 @@
 import type { nutrition } from 'data-platform'
-import type { OnRefused, Unsubscribe } from '../log/log-store.ts'
+import type { OnRefused, Unsubscribe } from '../refusals.ts'
 
 /** What a Food is made of when it is added: its name, where it is eaten or bought, the label of one Serving, and that Serving's Nutrition. */
 export interface FoodFields {

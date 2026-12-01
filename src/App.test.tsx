@@ -52,7 +52,7 @@ describe('App refused writes', () => {
     render(<App {...p} />)
     fireEvent.click(screen.getByRole('link', { name: 'Foods' }))
     act(() => foods.refuseWrite())
-    expect(screen.getByText('A Food could not be saved and was rolled back.')).toBeInTheDocument()
+    expect(screen.getByText('A change to a Food was refused and rolled back.')).toBeInTheDocument()
   })
 
   it('stops listening once the app is gone', () => {
