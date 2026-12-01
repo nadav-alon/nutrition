@@ -383,6 +383,24 @@ describe('FoodsScreen back arrow', () => {
     expectNoBack()
   })
 
+  it('has one Back on the Food form while the list loads', () => {
+    renderInAppBar(<FoodsScreen foods={{ ...fakeFoods(), watch: () => () => {} }} form="new" onOpenForm={() => {}} onCloseForm={() => {}} />)
+    expectOneBackInAppBar()
+  })
+
+  it('has one Back on the Food form when the list fails to load', async () => {
+    const foods: FoodsPort = {
+      ...fakeFoods(),
+      watch(_listener, onError) {
+        onError?.(new Error('boom'))
+        return () => {}
+      },
+    }
+    renderInAppBar(<FoodsScreen foods={foods} form="new" onOpenForm={() => {}} onCloseForm={() => {}} />)
+    await screen.findByRole('alert')
+    expectOneBackInAppBar()
+  })
+
   it('has one Back when the Food is no longer there', async () => {
     renderInAppBar(<FoodsScreen foods={fakeFoods()} form={'gone' as nutrition.FoodId} onOpenForm={() => {}} onCloseForm={() => {}} />)
     await screen.findByText('That Food is no longer there.')
