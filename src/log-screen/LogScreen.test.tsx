@@ -12,6 +12,7 @@ import { quickToast, schnitzel } from '../log/log-store.contract.ts'
 import type { EstimateLink } from '../estimate-link.ts'
 import { expectOneBackInAppBar, renderInAppBar } from '../test/render-in-app-bar.tsx'
 import { cssRule, matchesWideRule } from '../test/css-rule.ts'
+import { expectKitSegmentedButtonFill } from '../test/kit-segmented-button.ts'
 import { expectKitCheckbox } from '../test/kit-checkbox.ts'
 import { expectMealType, pickMealType } from '../test/meal-type-field.ts'
 import { clearKitSearchBar, expectKitSearchBar } from '../test/kit-search-bar.ts'
@@ -319,6 +320,13 @@ function entriesOn(log: LogStore, viewed: Day) {
 }
 
 describe('LogScreen confirm step', () => {
+  it('has the Meal Type segments fill the form column', async () => {
+    await setup()
+    fireEvent.click(await screen.findByRole('button', { name: /^(?!Log ).*Schnitzel plate/ }))
+
+    expectKitSegmentedButtonFill(screen.getByRole('group', { name: 'Meal type' }))
+  })
+
   it('logs a Recent Food as per-Serving Nutrition × servings, with the guessed Meal Type, and returns to the Day', async () => {
     const { log, foodId, onDone } = await setup()
     fireEvent.click(await screen.findByRole('button', { name: /^(?!Log ).*Schnitzel plate/ }))

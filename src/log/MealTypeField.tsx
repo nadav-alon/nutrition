@@ -6,5 +6,5 @@ const options = nutrition.MEAL_TYPES.map((type) => ({ value: type, label: mealTy
 
 /** The Meal Type choice: one segmented button over the platform's Meal Types. */
 export function MealTypeField({ value, onChange }: { value: nutrition.MealType; onChange: (type: nutrition.MealType) => void }) {
-  return <SegmentedButton label="Meal type" options={options} value={value} onChange={onChange} />
+  return <SegmentedButton label="Meal type" options={options} value={value} onChange={onChange} fill />
 }
