@@ -42,6 +42,17 @@ describe('pushing on save', () => {
     await waitFor(() => expect(health.created).toEqual([]))
   })
 
+  it('restoring a deleted entry whose removal already synced creates it in Google Health again', async () => {
+    const { health, hook, ready } = setup({ switchOn: true, connected: true })
+    await ready
+    const id = await saved(hook).create(toast)
+    await waitFor(() => expect(health.created.map((point) => point.entry.name)).toEqual(['Toast']))
+    await saved(hook).softDelete(id)
+    await waitFor(() => expect(health.created).toEqual([]))
+    await saved(hook).restore(id)
+    await waitFor(() => expect(health.created.map((point) => point.entry.name)).toEqual(['Toast']))
+  })
+
   it('with the switch off saves and never touches Google Health', async () => {
     const { log, health, hook } = setup({ switchOn: false, connected: true })
     await saved(hook).create(toast)
