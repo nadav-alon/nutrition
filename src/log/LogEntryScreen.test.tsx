@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/preact'
 import { nutrition } from 'data-platform'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fakeLogStore } from './fake-log-store.ts'
+import { chooseInDiscardDialog, discardDialog, expectNotOnDialogEntry, noDialogOpen, stateWhenCalled } from '../test/discard-dialog.ts'
 import { expectOneBackInAppBar, renderInAppBar } from '../test/render-in-app-bar.tsx'
 import { expectMealType, pickMealType } from '../test/meal-type-field.ts'
 import { LogEntryScreen } from './LogEntryScreen.tsx'
@@ -226,15 +227,16 @@ describe('LogEntryScreen leaving', () => {
     const confirm = vi.spyOn(window, 'confirm')
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
     expect(confirm).not.toHaveBeenCalled()
+    expect(noDialogOpen()).toBe(true)
     expect(onDone).toHaveBeenCalled()
   })
 
-  it('asks in the kit dialog before leaving with unsaved changes, and never calls window.confirm', async () => {
+  it("asks 'Discard changes?' before leaving with unsaved changes", async () => {
     const { onDone } = await setup()
     const confirm = vi.spyOn(window, 'confirm')
     fireEvent.input(screen.getByLabelText('Servings'), { target: { value: '2' } })
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
-    const dialog = screen.getByRole('dialog', { name: 'Discard changes?' })
+    const dialog = discardDialog()
     expect(within(dialog).getByRole('button', { name: 'Keep editing' })).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: 'Discard' })).toBeInTheDocument()
     expect(onDone).not.toHaveBeenCalled()
@@ -245,18 +247,20 @@ describe('LogEntryScreen leaving', () => {
     const { onDone } = await setup()
     fireEvent.input(screen.getByLabelText('Servings'), { target: { value: '2' } })
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'Discard changes?' })).getByRole('button', { name: 'Keep editing' }))
-    expect(screen.queryByRole('dialog')).toBeNull()
+    chooseInDiscardDialog('Keep editing')
+    expect(noDialogOpen()).toBe(true)
     expect(onDone).not.toHaveBeenCalled()
     expect(screen.getByLabelText('Servings')).toHaveValue(2)
   })
 
   it('leaves when the Member chooses Discard', async () => {
     const { onDone } = await setup()
+    const stateAtLeave = stateWhenCalled(onDone)
     fireEvent.input(screen.getByLabelText('Servings'), { target: { value: '2' } })
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'Discard changes?' })).getByRole('button', { name: 'Discard' }))
-    expect(onDone).toHaveBeenCalled()
+    chooseInDiscardDialog('Discard')
+    await waitFor(() => expect(onDone).toHaveBeenCalled())
+    expectNotOnDialogEntry(stateAtLeave())
   })
 
   it.each([
@@ -267,7 +271,7 @@ describe('LogEntryScreen leaving', () => {
     const { onDone } = await setup()
     fireEvent.input(screen.getByLabelText(label), { target: { value } })
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
-    expect(screen.getByRole('dialog', { name: 'Discard changes?' })).toBeInTheDocument()
+    expect(discardDialog()).toBeInTheDocument()
     expect(onDone).not.toHaveBeenCalled()
   })
 

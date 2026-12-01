@@ -6,7 +6,7 @@ import { Checkbox } from 'household-ui/ui/Checkbox.tsx'
 import { TextField } from 'household-ui/ui/TextField.tsx'
 import { BackArrow } from '../BackArrow.tsx'
 import { errorMessage } from '../error-message.ts'
-import { useLeaveGuard } from '../log/use-leave-guard.tsx'
+import { useLeaveGuard } from '../use-leave-guard.tsx'
 import { MACROS, type MacroKey } from '../macros.ts'
 import type { FoodChanges, FoodFields, Foods, SavedFood } from '../foods/foods.ts'
 

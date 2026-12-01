@@ -8,7 +8,7 @@ import { errorMessage } from '../error-message.ts'
 import { useConfirmFields, type ConfirmInitial, type ConfirmValues } from '../log-screen/confirm-fields.tsx'
 import type { LogEntry, LogEntryEdit, LogStore } from './log-store.ts'
 import { toLocalInput } from './local-datetime.ts'
-import { useLeaveGuard } from './use-leave-guard.tsx'
+import { useLeaveGuard } from '../use-leave-guard.tsx'
 
 export interface LogEntryScreenProps {
   store: LogStore
