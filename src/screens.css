@@ -348,3 +348,11 @@ body:has(.ui-snackbar:not(:empty)) .log-screen {
     animation: none;
   }
 }
+
+/* The divider setting a self-saving section off from the form above it. */
+.screen hr {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-block-start: 1px solid var(--md-sys-color-outline-variant);
+}

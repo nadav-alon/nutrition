@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/preact'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/preact'
 import { SnackbarHost } from 'household-ui/ui/Snackbar.tsx'
 import { resetSnackbar } from 'household-ui/testing/snackbar.ts'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -257,6 +257,16 @@ describe('TargetsScreen', () => {
       expect(toggle).not.toBeChecked()
       expect(screen.getByText(/Google account linked in the Google Health app/)).toBeInTheDocument()
       expect(toggle).toHaveAccessibleDescription(/Google account linked in the Google Health app/)
+    })
+
+    it('sits in its own Google Health section, set off from the Targets form by a divider', async () => {
+      renderScreen()
+      const toggle = await screen.findByRole('switch', { name: 'Push to Google Health' })
+      const section = screen.getByRole('region', { name: 'Google Health' })
+      expect(within(section).getByRole('heading', { name: 'Google Health', level: 2 })).toBeInTheDocument()
+      expect(section).toContainElement(toggle)
+      expect(document.querySelector('form')).not.toContainElement(toggle)
+      expect(within(section).getByRole('separator')).toBeInTheDocument()
     })
 
     it('is drawn as the kit switch, with a track around its input', async () => {

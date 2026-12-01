@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'preact/hooks'
+import { SectionHeading } from 'household-ui/ui/SectionHeading.tsx'
 import { Switch } from 'household-ui/ui/Switch.tsx'
 import type { SettingsPort } from '../settings/settings-port.ts'
 
@@ -8,6 +9,7 @@ import type { SettingsPort } from '../settings/settings-port.ts'
  */
 export function GoogleHealthSwitch({ settings }: { settings: SettingsPort }) {
   const noteId = useId()
+  const headingId = useId()
   const [pushOn, setPushOn] = useState<boolean | null>(null)
   const [pushError, setPushError] = useState<string | null>(null)
 
@@ -31,7 +33,11 @@ export function GoogleHealthSwitch({ settings }: { settings: SettingsPort }) {
   }
 
   return (
-    <div class="stack">
+    <section class="stack" aria-labelledby={headingId}>
+      <hr />
+      <SectionHeading level={2} id={headingId}>
+        Google Health
+      </SectionHeading>
       {pushOn !== null && (
         <>
           <Switch
@@ -48,6 +54,6 @@ export function GoogleHealthSwitch({ settings }: { settings: SettingsPort }) {
         </>
       )}
       {pushError !== null && <p role="alert">{pushError}</p>}
-    </div>
+    </section>
   )
 }
