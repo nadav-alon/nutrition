@@ -54,7 +54,7 @@ export function FoodsScreen({ foods, form, onOpenForm, onCloseForm, onLeave }: F
   return (
     <main class="screen foods">
       <BackArrow onClick={onLeave} />
-      <SearchBar label="Search" value={query} onChange={setQuery} />
+      <SearchBar label="Search foods" value={query} onChange={setQuery} />
       {list.length === 0 ? (
         <p>No Foods yet.</p>
       ) : shown.length === 0 ? (
