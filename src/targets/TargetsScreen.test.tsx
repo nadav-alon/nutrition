@@ -283,6 +283,17 @@ describe('TargetsScreen', () => {
       }
     })
 
+    it("points to the Day's Sync chip once the switch is on, and not while it is off", async () => {
+      const settings = fakeSettingsPort()
+      renderScreen({ settings })
+      await screen.findByRole('switch', { name: 'Push to Google Health' })
+      expect(screen.queryByText(/synced from the Sync chip/)).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('switch'))
+      expect(await screen.findByText(/Entries are synced from the Sync chip on the Day/)).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('switch'))
+      await waitFor(() => expect(screen.queryByText(/synced from the Sync chip/)).not.toBeInTheDocument())
+    })
+
     it('is drawn as the kit switch, with a track around its input', async () => {
       renderScreen()
       const toggle = await screen.findByRole('switch', { name: 'Push to Google Health' })
