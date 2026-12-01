@@ -237,12 +237,9 @@ export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenE
         </Button>
       )}
       {syncChip ? (
-        <div class="sync-chip">
-          <Button variant="tonal" onClick={syncChip.connect}>
-            {syncLabel(syncChip.queued)}
-          </Button>
-          {syncChip.error === undefined ? null : <p role="alert" class="sync-chip-error">{syncChip.error}</p>}
-        </div>
+        <Button variant="tonal" onClick={syncChip.connect}>
+          {syncLabel(syncChip.queued)}
+        </Button>
       ) : null}
       {targetsState.status === 'failed' ? <p>Targets unavailable.</p> : null}
       {noTargets ? (

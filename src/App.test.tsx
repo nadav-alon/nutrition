@@ -13,7 +13,6 @@ import { servings } from './log/servings.ts'
 import { fakeSettingsPort } from './settings/fake-settings-port.ts'
 import { fakeTargetsPort } from './targets/fake-targets-port.ts'
 import { expectOneBackInAppBar } from './test/render-in-app-bar.tsx'
-import { cssRule } from './test/css-rule.ts'
 
 const today = dayOf(new Date())
 
@@ -485,6 +484,15 @@ describe('App routes', () => {
   })
 })
 
+/** The failure message, which must float in the snackbar rather than sit in the Day screen, where it would move the summary card. */
+async function findSnackbarOutsideDay(message: string): Promise<HTMLElement> {
+  const text = await screen.findByText(message)
+  const day = document.querySelector<HTMLElement>('.day-screen')
+  expect(day).not.toBeNull()
+  expect(day).not.toContainElement(text)
+  return text
+}
+
 describe('Sync chip', () => {
   const toast: NewLogEntry = {
     name: 'Toast',
@@ -536,35 +544,42 @@ describe('Sync chip', () => {
     expect(health.created).toEqual([])
   })
 
-  it('keeps the chip with the error when the sync fails', async () => {
+  it('keeps the chip and shows a snackbar when the sync fails', async () => {
     await appWithQueue({
       connected: true,
       count: 1,
       prepare: (health) => health.fail(new HealthRequestError(500, 'Google Health is down')),
     })
     expect(await screen.findByRole('button', { name: 'Sync 1 entry to Google Health' })).toBeInTheDocument()
-    expect(screen.getByRole('alert')).toHaveTextContent('Google Health is down')
+    expect(await findSnackbarOutsideDay('Google Health is down')).toBeInTheDocument()
+  })
+
+  it('does not show a failure again when the Member leaves the Day and comes back without a new attempt', async () => {
+    await appWithQueue({
+      connected: true,
+      count: 1,
+      prepare: (health) => health.fail(new HealthRequestError(500, 'Google Health is down')),
+    })
+    await findSnackbarOutsideDay('Google Health is down')
+    resetSnackbar()
+    fireEvent.click(screen.getByRole('link', { name: 'Targets' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Day' }))
+    await screen.findByRole('button', { name: 'Sync 1 entry to Google Health' })
+    expect(screen.queryByText('Google Health is down')).not.toBeInTheDocument()
   })
 
   it('tells a Member whose account is not linked to link it in the Google Health app', async () => {
     await appWithQueue({ connected: true, count: 1, prepare: (health) => health.fail(new NotLinkedError()) })
     await screen.findByRole('button', { name: 'Sync 1 entry to Google Health' })
-    expect(screen.getByRole('alert')).toHaveTextContent('Link your Google account in the Google Health app')
+    expect(await findSnackbarOutsideDay('Link your Google account in the Google Health app')).toBeInTheDocument()
   })
 
-  it('keeps the chip with the error when consent is refused', async () => {
+  it('keeps the chip and shows a snackbar when consent is refused', async () => {
     const { health } = await appWithQueue({ count: 1 })
     health.refuseConsent('Popup closed')
     fireEvent.click(await screen.findByRole('button', { name: 'Sync 1 entry to Google Health' }))
-    const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent("Couldn't connect to Google Health. Try again.")
-    expect(alert).not.toHaveTextContent('Popup closed')
-    expect(alert).toHaveClass('sync-chip-error')
-    expect(cssRule('.sync-chip-error')).toContain('color: var(--md-sys-color-error)')
-    // The screen's paragraph reset zeroes the error's margin, so the chip spaces it from the button.
-    const chipRule = cssRule('.sync-chip')
-    expect(chipRule).toContain('flex-direction: column')
-    expect(chipRule).toContain('gap: var(--md-sys-spacing-2)')
+    expect(await findSnackbarOutsideDay("Couldn't connect to Google Health. Try again.")).toBeInTheDocument()
+    expect(screen.queryByText('Popup closed')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Sync 1 entry to Google Health' })).toBeInTheDocument()
   })
 

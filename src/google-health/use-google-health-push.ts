@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { showSnackbar } from 'household-ui/ui/Snackbar.tsx'
 import type { LogStore } from '../log/log-store.ts'
 import type { SettingsPort } from '../settings/settings-port.ts'
 import { NotLinkedError } from './google-health.ts'
 import type { GoogleHealth } from './google-health.ts'
 import { syncToGoogleHealth } from './sync-to-google-health.ts'
 
-/** What the Sync chip shows: how many entries wait on Google Health, and why the last attempt did not clear them. */
+/** What the Sync chip shows: how many entries wait on Google Health. */
 export interface SyncChip {
   readonly queued: number
-  readonly error?: string
   /** Connects to Google, then syncs. Call it straight from the tap: the consent popup needs the gesture. */
   readonly connect: () => void
 }
@@ -61,15 +61,16 @@ export function useGoogleHealthPush(
   const on = useRef(false)
   // Runs are chained, so two saves in quick succession never push the same entry twice.
   const running = useRef<Promise<unknown>>(Promise.resolve())
-  const [waiting, setWaiting] = useState<{ queued: number; error?: string } | null>(null)
+  const [waiting, setWaiting] = useState<{ queued: number } | null>(null)
   const queuedNow = useRef(0)
   queuedNow.current = waiting?.queued ?? 0
 
-  /** Shows a failed attempt on the chip, unless the Member has since turned the switch off. */
+  /** Keeps the chip and tells the Member in a snackbar, once per failed attempt, unless they have since turned the switch off. */
   const failWith = useMemo(
     () => (error: unknown) => {
       if (!on.current) return
-      setWaiting({ queued: queuedNow.current, error: error instanceof Error ? describeFailure(error) : 'Sync failed' })
+      setWaiting({ queued: queuedNow.current })
+      showSnackbar({ text: error instanceof Error ? describeFailure(error) : 'Sync failed' })
     },
     [],
   )
@@ -84,13 +85,8 @@ export function useGoogleHealthPush(
           if (!on.current) return
           queuedNow.current = result.queued
           // Nothing waiting means no chip, whatever the status: a missing token matters only to entries that need it.
-          setWaiting(
-            result.queued === 0
-              ? null
-              : result.status === 'failed'
-                ? { queued: result.queued, error: describeFailure(result.error) }
-                : { queued: result.queued },
-          )
+          setWaiting(result.queued === 0 ? null : { queued: result.queued })
+          if (result.queued > 0 && result.status === 'failed') showSnackbar({ text: describeFailure(result.error) })
         })
         .catch(failWith)
     },
@@ -105,7 +101,10 @@ export function useGoogleHealthPush(
           if (next) sync()
           else setWaiting(null)
         },
-        (error) => setWaiting({ queued: queuedNow.current, error: `Could not read your Google Health setting: ${error.message}` }),
+        (error) => {
+          setWaiting({ queued: queuedNow.current })
+          showSnackbar({ text: `Could not read your Google Health setting: ${error.message}` })
+        },
       ),
     [settings, sync],
   )
