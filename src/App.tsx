@@ -40,6 +40,7 @@ export function App({ log: store, foods, targets, settings, googleHealth }: AppP
   const { log, chip } = useGoogleHealthPush(store, settings, googleHealth)
   // Whichever screen the Member is on, a write the server rolled back is told to them.
   useEffect(() => log.watchRefusals(() => showSnackbar({ text: 'A Log Entry could not be saved and was rolled back.' })), [log])
+  useEffect(() => foods.watchRefusals(() => showSnackbar({ text: 'A Food could not be saved and was rolled back.' })), [foods])
   const { now, today } = useNow()
   const { route, hashFor, go, back, replace } = useRoute(today)
   const destinations = DESTINATIONS.map((destination) => ({ ...destination, href: hashFor(routeFor(destination.key, today)) }))
