@@ -109,6 +109,15 @@ function fill(label: string, value: string) {
   fireEvent.input(screen.getByLabelText(label), { target: { value } })
 }
 
+/** The Per serving subheading is followed directly by Calories, Protein, Carbs and Fat, in that order. */
+function expectPerServingSubheading() {
+  let next = screen.getByRole('heading', { name: 'Per serving' }).nextElementSibling
+  for (const label of ['Calories (kcal)', 'Protein (g)', 'Carbs (g)', 'Fat (g)']) {
+    expect(next?.contains(screen.getByLabelText(label))).toBe(true)
+    next = next?.nextElementSibling ?? null
+  }
+}
+
 function fillNutrition(kcal: string, protein: string, carbs: string, fat: string) {
   fill('Calories (kcal)', kcal)
   fill('Protein (g)', protein)
@@ -124,6 +133,12 @@ describe('FoodsScreen add', () => {
     const add = await screen.findByRole('button', { name: 'Add food' })
     expect(add).toHaveClass('ui-fab', 'ui-fab--extended')
     expect(add.parentElement).toHaveClass('foods')
+  })
+
+  it('puts a Per serving subheading directly above the four nutrition fields', async () => {
+    renderInAppBar(<Foods foods={fakeFoods()} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Add food' }))
+    expectPerServingSubheading()
   })
 
   it('aligns Save to the end on wide windows', async () => {
@@ -218,6 +233,11 @@ describe('FoodsScreen edit', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Canteen schnitzel/ }))
     return foods
   }
+
+  it('puts a Per serving subheading directly above the four nutrition fields', async () => {
+    await opened()
+    expectPerServingSubheading()
+  })
 
   it('opens the same form prefilled with the Food', async () => {
     await opened()
