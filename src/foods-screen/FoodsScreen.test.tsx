@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { Foods as FoodsPort } from '../foods/foods.ts'
 import { fakeFoods } from '../foods/fake-foods.ts'
 import { apple, listed, schnitzel } from '../foods/foods.contract.ts'
+import { chooseInDiscardDialog, discardDialog, expectNotOnDialogEntry, noDialogOpen } from '../test/discard-dialog.ts'
 import { expectOneBackInAppBar, renderInAppBar } from '../test/render-in-app-bar.tsx'
 import { cssRule, matchesWideRule } from '../test/css-rule.ts'
 import { expectKitCheckbox } from '../test/kit-checkbox.ts'
@@ -380,37 +381,40 @@ describe('FoodsScreen leaving the form', () => {
     await opened()
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
     expect(confirm).not.toHaveBeenCalled()
+    expect(noDialogOpen()).toBe(true)
     expect(await screen.findByRole('listitem')).toBeInTheDocument()
   })
 
-  it('asks before leaving with unsaved changes, and stays when the Member declines', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  it("asks 'Discard changes?' before leaving with unsaved changes, and keeps the edits on Keep editing", async () => {
+    const confirm = vi.spyOn(window, 'confirm')
     await opened()
     fill('Place', 'Home')
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
-    expect(confirm).toHaveBeenCalled()
+    const dialog = discardDialog()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Keep editing' }))
+    expect(noDialogOpen()).toBe(true)
     expect(screen.getByLabelText('Place')).toHaveValue('Home')
+    expect(confirm).not.toHaveBeenCalled()
   })
 
-  it('discards the changes when the Member agrees', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
+  it('discards the changes when the Member chooses Discard', async () => {
     await opened()
     fill('Place', 'Home')
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    chooseInDiscardDialog('Discard')
     expect(await screen.findByRole('listitem')).toHaveTextContent('Work canteen')
+    expectNotOnDialogEntry(history.state)
   })
 
   it('counts a half-filled new Food as unsaved', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     renderInAppBar(<Foods foods={fakeFoods()} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Add food' }))
     fill('Name', 'Apple')
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
-    expect(confirm).toHaveBeenCalled()
+    expect(discardDialog()).toBeInTheDocument()
   })
 
   it('counts unparseable text in a number field as unsaved, and blocks saving it', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     const foods = fakeFoods()
     const add = vi.spyOn(foods, 'add')
     renderInAppBar(<Foods foods={foods} />)
@@ -419,7 +423,8 @@ describe('FoodsScreen leaving the form', () => {
     Object.defineProperty(field, 'validity', { value: { badInput: true }, configurable: true })
     fill('Protein (g)', '')
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
-    expect(confirm).toHaveBeenCalled()
+    expect(discardDialog()).toBeInTheDocument()
+    chooseInDiscardDialog('Keep editing')
     fill('Name', 'Apple')
     fill('Calories (kcal)', '95')
     fill('Carbs (g)', '25')
