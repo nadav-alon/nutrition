@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { afterAll, afterEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { doc, getDoc } from 'firebase/firestore'
 import { memberEmulator } from '../test/emulator.ts'
 import { firestoreFoods } from './firestore-foods.ts'
@@ -90,5 +90,43 @@ describe('firestoreFoods with the network off', () => {
     expect((await listed(foods, (list) => list.length === 1)).map((food) => food.id)).toEqual([kept])
     await comeOnline()
     expect((await listed(server, (list) => list.length === 1)).map((food) => food.id)).toEqual([kept])
+  })
+})
+
+describe('firestoreFoods when the server refuses a write', () => {
+  /** Foods whose rules reject a Food with an empty name, and what they report. */
+  async function refusing() {
+    const foods = firestoreFoods(await emulator.freshClient())
+    const onRefused = vi.fn()
+    foods.watchRefusals(onRefused)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    return { foods, onRefused }
+  }
+  const permissionDenied = expect.objectContaining({ code: 'permission-denied' })
+
+  afterEach(() => vi.restoreAllMocks())
+
+  it('reports an add the rules reject', async () => {
+    const { foods, onRefused } = await refusing()
+    await foods.add({ ...schnitzel, name: '' })
+    await vi.waitFor(() => expect(onRefused).toHaveBeenCalledWith(permissionDenied))
+  })
+
+  it('reports an edit the rules reject', async () => {
+    const { foods, onRefused } = await refusing()
+    const id = await foods.add(schnitzel)
+    await foods.edit(id, { name: '' })
+    await vi.waitFor(() => expect(onRefused).toHaveBeenCalledWith(permissionDenied))
+  })
+
+  it('stops reporting to a subscriber that unsubscribed', async () => {
+    const { foods } = await refusing()
+    const gone = vi.fn()
+    foods.watchRefusals(gone)()
+    const seen = vi.fn()
+    foods.watchRefusals(seen)
+    await foods.add({ ...schnitzel, name: '' })
+    await vi.waitFor(() => expect(seen).toHaveBeenCalled())
+    expect(gone).not.toHaveBeenCalled()
   })
 })

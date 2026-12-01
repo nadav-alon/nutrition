@@ -1,6 +1,7 @@
 import { collection, deleteField, doc, getDoc, getDocFromCache, onSnapshot, serverTimestamp, setDoc, updateDoc, type DocumentData, type DocumentReference, type DocumentSnapshot, type Firestore, type UpdateData } from 'firebase/firestore'
 import { nutrition } from 'data-platform'
 import { settleInBackground } from '../settle-in-background.ts'
+import { refusalChannel } from '../log/log-store.ts'
 import { byName, type Foods, type SavedFood } from './foods.ts'
 
 /**
@@ -9,7 +10,9 @@ import { byName, type Foods, type SavedFood } from './foods.ts'
  */
 export function firestoreFoods(db: Firestore): Foods {
   const foods = collection(db, nutrition.FOODS_COLLECTION)
+  const refusals = refusalChannel()
   return {
+    watchRefusals: refusals.watch,
     watch(listener, onError) {
       return onSnapshot(foods, (snapshot) => {
         const live: SavedFood[] = []
@@ -34,6 +37,7 @@ export function firestoreFoods(db: Firestore): Foods {
           perServing,
           ...(estimated ? { estimated: true } : {}),
         }),
+        refusals.report,
       )
       return nutrition.foodId(ref.id)
     },
@@ -56,7 +60,7 @@ export function firestoreFoods(db: Firestore): Foods {
   async function updateLive(id: string, data: UpdateData<DocumentData>): Promise<void> {
     const ref = doc(foods, id)
     await assertLive(ref)
-    settleInBackground('Food', updateDoc(ref, data))
+    settleInBackground('Food', updateDoc(ref, data), refusals.report)
   }
 }
 

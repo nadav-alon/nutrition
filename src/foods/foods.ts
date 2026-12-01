@@ -1,4 +1,5 @@
 import type { nutrition } from 'data-platform'
+import type { OnRefused, Unsubscribe } from '../log/log-store.ts'
 
 /** What a Food is made of when it is added: its name, where it is eaten or bought, the label of one Serving, and that Serving's Nutrition. */
 export interface FoodFields {
@@ -35,6 +36,12 @@ export interface Foods {
    * passed to `onError`, after which no more lists arrive. Returns how to stop.
    */
   watch(listener: (foods: readonly SavedFood[]) => void, onError?: (error: Error) => void): () => void
+  /**
+   * Calls `onRefused` each time the server later refuses an `add`, `edit` or `softDelete` that had
+   * already resolved on the local write, which rolls the Food back out of the list. Refusals from
+   * before the subscription are not replayed.
+   */
+  watchRefusals(onRefused: OnRefused): Unsubscribe
   /** Saves a new Food and returns its id. */
   add(fields: FoodFields): Promise<nutrition.FoodId>
   /** Applies `changes` to a Food. Rejects when there is no such live Food. */
