@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeLogStore } from './fake-log-store.ts'
 import { chooseInDiscardDialog, discardDialog, expectNotOnDialogEntry, noDialogOpen, stateWhenCalled } from '../test/discard-dialog.ts'
 import { expectOneBackInAppBar, renderInAppBar } from '../test/render-in-app-bar.tsx'
+import { closingTheTabIsWarned } from '../test/unload-warning.ts'
 import { expectMealType, pickMealType } from '../test/meal-type-field.ts'
 import { cssRule } from '../test/css-rule.ts'
 import { LogEntryScreen } from './LogEntryScreen.tsx'
@@ -306,14 +307,9 @@ describe('LogEntryScreen leaving', () => {
 
   it('warns on page unload only while there are unsaved changes', async () => {
     await setup()
-    const unload = () => {
-      const event = new Event('beforeunload', { cancelable: true })
-      window.dispatchEvent(event)
-      return event.defaultPrevented
-    }
-    expect(unload()).toBe(false)
+    expect(closingTheTabIsWarned()).toBe(false)
     fireEvent.input(screen.getByLabelText('Servings'), { target: { value: '2' } })
-    await waitFor(() => expect(unload()).toBe(true))
+    await waitFor(() => expect(closingTheTabIsWarned()).toBe(true))
   })
 })
 

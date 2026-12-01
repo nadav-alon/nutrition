@@ -7,7 +7,8 @@ import { fakeTargetsPort } from './fake-targets-port.ts'
 import type { Targets, TargetsPort } from './targets-port.ts'
 import type { SettingsPort } from '../settings/settings-port.ts'
 import { fakeSettingsPort } from '../settings/fake-settings-port.ts'
-import { renderInAppBar } from '../test/render-in-app-bar.tsx'
+import { expectNoBack, renderInAppBar } from '../test/render-in-app-bar.tsx'
+import { closingTheTabIsWarned } from '../test/unload-warning.ts'
 import { TargetsScreen } from './TargetsScreen.tsx'
 
 /** Renders the screen; a port left out is a fresh fake. */
@@ -21,13 +22,6 @@ function renderScreen({
 }
 
 beforeEach(resetSnackbar)
-
-/** Whether closing or reloading the page now raises the browser's own warning. */
-function closingTheTabIsWarned() {
-  const event = new Event('beforeunload', { cancelable: true })
-  window.dispatchEvent(event)
-  return event.defaultPrevented
-}
 
 function type(label: string, value: string) {
   fireEvent.input(screen.getByLabelText(label), { target: { value } })
@@ -59,7 +53,7 @@ describe('TargetsScreen', () => {
     const never: TargetsPort = { ...fakeTargetsPort(), subscribe: () => () => {} }
     renderScreen({ port: never })
     expect(screen.getByText('Loading…')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /back/i })).toBeNull()
+    expectNoBack()
   })
 
   it('shows empty fields when no Targets are set', async () => {
@@ -141,7 +135,7 @@ describe('TargetsScreen', () => {
     fail(new Error('lost connection'))
     expect(await screen.findByRole('alert')).toHaveTextContent('lost connection')
     expect(screen.getByLabelText('Protein (g)')).toHaveValue(150)
-    expect(screen.queryByRole('button', { name: /back/i })).toBeNull()
+    expectNoBack()
   })
 
   it('ignores a second Save while the write is in flight', async () => {

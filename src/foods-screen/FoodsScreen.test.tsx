@@ -6,7 +6,8 @@ import type { Foods as FoodsPort } from '../foods/foods.ts'
 import { fakeFoods } from '../foods/fake-foods.ts'
 import { apple, listed, schnitzel } from '../foods/foods.contract.ts'
 import { chooseInDiscardDialog, discardDialog, expectNotOnDialogEntry, noDialogOpen } from '../test/discard-dialog.ts'
-import { expectOneBackInAppBar, renderInAppBar } from '../test/render-in-app-bar.tsx'
+import { expectNoBack, expectOneBackInAppBar, renderInAppBar } from '../test/render-in-app-bar.tsx'
+import { closingTheTabIsWarned } from '../test/unload-warning.ts'
 import { cssRule, matchesWideRule } from '../test/css-rule.ts'
 import { expectKitCheckbox } from '../test/kit-checkbox.ts'
 import { clearKitSearchBar, expectKitSearchBar } from '../test/kit-search-bar.ts'
@@ -350,7 +351,7 @@ describe('FoodsScreen back arrow', () => {
     await foods.add(schnitzel)
     renderInAppBar(<Foods foods={foods} />)
     await screen.findByRole('listitem')
-    expect(screen.queryByRole('button', { name: /back/i })).toBeNull()
+    expectNoBack()
     fireEvent.click(screen.getByRole('button', { name: 'Add food' }))
     expectOneBackInAppBar()
   })
@@ -374,12 +375,12 @@ describe('FoodsScreen back arrow', () => {
     }
     renderInAppBar(<Foods foods={foods} />)
     await screen.findByRole('alert')
-    expect(screen.queryByRole('button', { name: /back/i })).toBeNull()
+    expectNoBack()
   })
 
   it('has no Back while the list loads', () => {
     renderInAppBar(<Foods foods={{ ...fakeFoods(), watch: () => () => {} }} />)
-    expect(screen.queryByRole('button', { name: /back/i })).toBeNull()
+    expectNoBack()
   })
 
   it('has one Back when the Food is no longer there', async () => {
@@ -457,13 +458,8 @@ describe('FoodsScreen leaving the form', () => {
 
   it('raises the browser warning on unload only while there are unsaved changes', async () => {
     await opened()
-    const unload = () => {
-      const event = new Event('beforeunload', { cancelable: true })
-      window.dispatchEvent(event)
-      return event.defaultPrevented
-    }
-    expect(unload()).toBe(false)
+    expect(closingTheTabIsWarned()).toBe(false)
     fill('Place (optional)', 'Home')
-    await waitFor(() => expect(unload()).toBe(true))
+    await waitFor(() => expect(closingTheTabIsWarned()).toBe(true))
   })
 })
