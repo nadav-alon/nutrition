@@ -1,6 +1,7 @@
 import { useRef, useState } from 'preact/hooks'
 import type { JSX } from 'preact'
 import { Button } from 'household-ui/ui/Button.tsx'
+import { showSnackbar } from 'household-ui/ui/Snackbar.tsx'
 import { BackArrow } from '../BackArrow.tsx'
 import { NutritionGrid } from '../NutritionGrid.tsx'
 import { estimatedMark } from '../foods/EstimatedMark.tsx'
@@ -67,8 +68,18 @@ export function LogEntryScreen({ store, entry, onDone, onSaved }: LogEntryScreen
   }
 
   async function handleDelete() {
-    if (inFlight.current || !confirm(`Delete "${entry.name}"?`)) return
-    await runExclusive(() => store.softDelete(entry.id), 'Could not delete.')
+    if (inFlight.current) return
+    await runExclusive(async () => {
+      await store.softDelete(entry.id)
+      showSnackbar({
+        text: `Deleted ${entry.name}`,
+        action: {
+          label: 'Undo',
+          // The snackbar outlives this screen, so an undo failure is reported on the snackbar, not in screen state.
+          onAction: () => void store.restore(entry.id).catch((err: unknown) => showSnackbar({ text: errorMessage(err, 'Could not undo.') })),
+        },
+      })
+    }, 'Could not delete.')
   }
 
   return (
@@ -86,9 +97,11 @@ export function LogEntryScreen({ store, entry, onDone, onSaved }: LogEntryScreen
           Save
         </Button>
       </form>
-      <Button variant="text" destructive disabled={busy} onClick={handleDelete}>
-        Delete
-      </Button>
+      <div class="log-entry-delete">
+        <Button variant="text" destructive disabled={busy} onClick={handleDelete}>
+          Delete
+        </Button>
+      </div>
       {discardDialog}
     </main>
   )
