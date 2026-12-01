@@ -66,6 +66,10 @@ export function fakeLogStore(): FakeLogStore {
       deleted.add(id)
       notify()
     },
+    async restore(id) {
+      deleted.delete(id)
+      notify()
+    },
     async recordPushed(id, googleHealthId) {
       const entry = entries.get(id)
       if (!entry) throw new Error(`No Log Entry ${id}`)

@@ -83,6 +83,9 @@ export function firestoreLogStore(db: Firestore, uid: core.Uid): LogStore {
     async softDelete(id) {
       settleInBackground('Log Entry', updateDoc(doc(entries, id), { deletedAt: serverTimestamp() }), refusals.report)
     },
+    async restore(id) {
+      settleInBackground('Log Entry', updateDoc(doc(entries, id), { deletedAt: deleteField() }), refusals.report)
+    },
     async recordPushed(id, googleHealthId) {
       // Queued behind any write still pending for the entry, so it lands after a create that has not reached the server.
       await updateDoc(doc(entries, id), { googleHealthId, googleHealthStale: deleteField() })

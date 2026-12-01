@@ -92,6 +92,13 @@ export interface LogStore {
    */
   softDelete(id: nutrition.LogEntryId): Promise<void>
   /**
+   * Brings a soft-deleted entry back onto its Day exactly as it was, Google Health data point and
+   * all, so it queues no push work beyond what it had before the delete: one still awaiting removal
+   * from Google Health is left alone, and one whose data point was already removed is queued to be
+   * created again. Restoring a live entry is a no-op.
+   */
+  restore(id: nutrition.LogEntryId): Promise<void>
+  /**
    * Every entry with push work outstanding, across Days, oldest eaten first. Nothing outstanding is
    * an empty array.
    */
