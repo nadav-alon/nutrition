@@ -79,6 +79,7 @@ describe('FoodsScreen search', () => {
   it('searches through the kit search bar, and clearing it restores the list', async () => {
     await searched('APP')
     expectKitSearchBar(screen.getByLabelText('Search foods'))
+    expect(screen.getByLabelText('Search foods')).toHaveAttribute('placeholder', 'Search foods')
     expect(screen.getAllByRole('listitem')).toHaveLength(1)
     clearKitSearchBar()
     expect(screen.getByLabelText('Search foods')).toHaveValue('')
