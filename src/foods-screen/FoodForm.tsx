@@ -117,8 +117,9 @@ export function FoodForm({ foods, food, onDone }: FoodFormProps) {
       <BackArrow onClick={() => leave(onDone)} />
       <form class="stack" noValidate onSubmit={handleSubmit}>
         <TextField label="Name" value={draft.name} error={errors.name} onInput={(event) => setDraft({ ...draft, name: event.currentTarget.value })} />
-        <TextField label="Place" value={draft.place} onInput={(event) => setDraft({ ...draft, place: event.currentTarget.value })} />
-        <TextField label="Serving label" value={draft.servingLabel} onInput={(event) => setDraft({ ...draft, servingLabel: event.currentTarget.value })} />
+        <TextField label="Place (optional)" value={draft.place} onInput={(event) => setDraft({ ...draft, place: event.currentTarget.value })} />
+        <TextField label="Serving label (optional)" value={draft.servingLabel} onInput={(event) => setDraft({ ...draft, servingLabel: event.currentTarget.value })} />
+        <h2 class="ui-section-heading">Per serving</h2>
         {MACROS.map(({ key, fieldLabel }) => (
           <TextField
             key={key}
