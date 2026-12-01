@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
+import { nutrition } from 'data-platform'
 import { doc, getDoc } from 'firebase/firestore'
 import { memberEmulator } from '../test/emulator.ts'
 import { firestoreFoods } from './firestore-foods.ts'
@@ -116,6 +117,13 @@ describe('firestoreFoods when the server refuses a write', () => {
     const { foods, onRefused } = await refusing()
     const id = await foods.add(schnitzel)
     await foods.edit(id, { name: '' })
+    await vi.waitFor(() => expect(onRefused).toHaveBeenCalledWith(permissionDenied))
+  })
+
+  it('reports a softDelete the rules reject', async () => {
+    const { foods, onRefused } = await refusing()
+    await emulator.seed('foods/invalid', { ...schnitzel, name: '' })
+    await foods.softDelete(nutrition.foodId('invalid'))
     await vi.waitFor(() => expect(onRefused).toHaveBeenCalledWith(permissionDenied))
   })
 
