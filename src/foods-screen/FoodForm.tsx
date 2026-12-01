@@ -3,10 +3,10 @@ import type { JSX } from 'preact'
 import { nutrition } from 'data-platform'
 import { Button } from 'household-ui/ui/Button.tsx'
 import { Checkbox } from 'household-ui/ui/Checkbox.tsx'
-import { showSnackbar } from 'household-ui/ui/Snackbar.tsx'
 import { TextField } from 'household-ui/ui/TextField.tsx'
 import { BackArrow } from '../BackArrow.tsx'
 import { errorMessage } from '../error-message.ts'
+import { showDeletedWithUndo } from '../show-deleted-with-undo.ts'
 import { useLeaveGuard } from '../use-leave-guard.tsx'
 import { MACROS, type MacroKey } from '../macros.ts'
 import type { FoodChanges, FoodFields, Foods, SavedFood } from '../foods/foods.ts'
@@ -86,14 +86,7 @@ export function FoodForm({ foods, food, onDone }: FoodFormProps) {
     try {
       await foods.softDelete(food.id)
       const { id, name } = food
-      showSnackbar({
-        text: `Deleted ${name}`,
-        action: {
-          label: 'Undo',
-          // The snackbar outlives this form, so an undo failure is reported on the snackbar, not in form state.
-          onAction: () => void foods.restore(id).catch((err: unknown) => showSnackbar({ text: errorMessage(err, 'Could not undo.') })),
-        },
-      })
+      showDeletedWithUndo(name, () => foods.restore(id))
       onDone()
     } catch (error) {
       setSaveError(errorMessage(error, 'Could not delete.'))

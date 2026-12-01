@@ -1,11 +1,11 @@
 import { useRef, useState } from 'preact/hooks'
 import type { JSX } from 'preact'
 import { Button } from 'household-ui/ui/Button.tsx'
-import { showSnackbar } from 'household-ui/ui/Snackbar.tsx'
 import { BackArrow } from '../BackArrow.tsx'
 import { NutritionGrid } from '../NutritionGrid.tsx'
 import { estimatedMark } from '../foods/EstimatedMark.tsx'
 import { errorMessage } from '../error-message.ts'
+import { showDeletedWithUndo } from '../show-deleted-with-undo.ts'
 import { useConfirmFields, type ConfirmInitial, type ConfirmValues } from '../log-screen/confirm-fields.tsx'
 import type { LogEntry, LogEntryEdit, LogStore } from './log-store.ts'
 import { toLocalInput } from './local-datetime.ts'
@@ -71,14 +71,7 @@ export function LogEntryScreen({ store, entry, onDone, onSaved }: LogEntryScreen
     if (inFlight.current) return
     await runExclusive(async () => {
       await store.softDelete(entry.id)
-      showSnackbar({
-        text: `Deleted ${entry.name}`,
-        action: {
-          label: 'Undo',
-          // The snackbar outlives this screen, so an undo failure is reported on the snackbar, not in screen state.
-          onAction: () => void store.restore(entry.id).catch((err: unknown) => showSnackbar({ text: errorMessage(err, 'Could not undo.') })),
-        },
-      })
+      showDeletedWithUndo(entry.name, () => store.restore(entry.id))
     }, 'Could not delete.')
   }
 
