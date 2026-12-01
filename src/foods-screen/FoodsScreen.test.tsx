@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks'
 import { nutrition } from 'data-platform'
-import { fireEvent, screen, waitFor, within } from '@testing-library/preact'
-import { describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/preact'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Foods as FoodsPort } from '../foods/foods.ts'
 import { fakeFoods } from '../foods/fake-foods.ts'
 import { apple, listed, schnitzel } from '../foods/foods.contract.ts'
@@ -11,6 +11,8 @@ import { closingTheTabIsWarned } from '../test/unload-warning.ts'
 import { cssRule, matchesWideRule } from '../test/css-rule.ts'
 import { expectKitCheckbox } from '../test/kit-checkbox.ts'
 import { clearKitSearchBar, expectKitSearchBar } from '../test/kit-search-bar.ts'
+import { SnackbarHost } from 'household-ui/ui/Snackbar.tsx'
+import { resetSnackbar } from 'household-ui/testing/snackbar.ts'
 import { FoodsScreen } from './FoodsScreen.tsx'
 
 /** The FoodsScreen with the open form kept in state, as the router keeps it in the URL. */
@@ -288,11 +290,14 @@ describe('FoodsScreen edit', () => {
 })
 
 describe('FoodsScreen delete', () => {
+  beforeEach(resetSnackbar)
+
   async function opened() {
     const foods = fakeFoods()
     await foods.add(schnitzel)
     await foods.add(apple)
     renderInAppBar(<Foods foods={foods} />)
+    render(<SnackbarHost />)
     fireEvent.click(await screen.findByRole('button', { name: /Canteen schnitzel/ }))
     return foods
   }
@@ -303,29 +308,37 @@ describe('FoodsScreen delete', () => {
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
   })
 
-  it('asks first, then soft deletes the Food and returns to the list without it', async () => {
+  it('soft deletes the Food at once, with no confirm, and returns to the list without it', async () => {
     const foods = await opened()
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const confirm = vi.spyOn(window, 'confirm')
     const softDelete = vi.spyOn(foods, 'softDelete')
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Canteen schnitzel'))
     await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(1))
     expect(screen.getByRole('listitem')).toHaveTextContent('Apple')
     expect(softDelete).toHaveBeenCalledOnce()
+    expect(confirm).not.toHaveBeenCalled()
+    expect(noDialogOpen()).toBe(true)
   })
 
-  it('keeps the Food when the Member declines', async () => {
-    const foods = await opened()
-    vi.spyOn(window, 'confirm').mockReturnValue(false)
-    const softDelete = vi.spyOn(foods, 'softDelete')
+  it('offers Undo in a snackbar, which brings the Food back', async () => {
+    await opened()
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
-    expect(softDelete).not.toHaveBeenCalled()
-    expect(screen.getByLabelText('Name')).toHaveValue('Canteen schnitzel')
+    expect(await screen.findByText('Deleted Canteen schnitzel')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(2))
+    expect(screen.getByText('Canteen schnitzel')).toBeInTheDocument()
+  })
+
+  it('reports a failed Undo on the snackbar', async () => {
+    const foods = await opened()
+    vi.spyOn(foods, 'restore').mockRejectedValue(new Error('offline'))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+    expect(await screen.findByText('offline')).toBeInTheDocument()
   })
 
   it('ignores a second Delete while the first is in flight, and disables Save', async () => {
     const foods = await opened()
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     let release: () => void = () => {}
     const softDelete = vi.spyOn(foods, 'softDelete').mockReturnValue(new Promise<void>((resolve) => (release = resolve)))
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
@@ -338,7 +351,6 @@ describe('FoodsScreen delete', () => {
 
   it('keeps the form and says so when deleting fails', async () => {
     const foods = await opened()
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     vi.spyOn(foods, 'softDelete').mockRejectedValue(new Error('offline'))
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('offline'))
