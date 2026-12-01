@@ -6,7 +6,7 @@ import type { NewLogEntry } from './log/log-store.ts'
 import { resetSnackbar } from 'household-ui/testing/snackbar.ts'
 import { App, type AppPorts } from './App.tsx'
 import { dayOf, previousDay } from './day.ts'
-import { fakeFoods } from './foods/fake-foods.ts'
+import { fakeFoods, type FakeFoods } from './foods/fake-foods.ts'
 import { fakeGoogleHealth, type FakeGoogleHealth } from './google-health/fake-google-health.ts'
 import { fakeLogStore, type FakeLogStore } from './log/fake-log-store.ts'
 import { servings } from './log/servings.ts'
@@ -44,6 +44,15 @@ describe('App refused writes', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Targets' }))
     act(() => log.refuseWrite())
     expect(screen.getByText(rolledBack)).toBeInTheDocument()
+  })
+
+  it('tells the Member when the server refuses a Food write', () => {
+    const p = ports()
+    const foods = p.foods as FakeFoods
+    render(<App {...p} />)
+    fireEvent.click(screen.getByRole('link', { name: 'Foods' }))
+    act(() => foods.refuseWrite())
+    expect(screen.getByText('A change to a Food was refused and rolled back.')).toBeInTheDocument()
   })
 
   it('stops listening once the app is gone', () => {

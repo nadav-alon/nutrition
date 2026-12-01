@@ -1,4 +1,4 @@
-import type { OnRefused } from './log/log-store.ts'
+import type { OnRefused } from './refusals.ts'
 
 /**
  * Lets a write the local cache already holds finish on the server without anyone waiting for it. A

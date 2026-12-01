@@ -24,7 +24,8 @@ import { nutrition } from 'data-platform'
 import { applyEdit } from './apply-edit.ts'
 import { servings } from './servings.ts'
 import { unsyncedEntry } from './unsynced-entry.ts'
-import { assertNewLogEntry, refusalChannel, type LogEntry, type LogStore, type NewLogEntry } from './log-store.ts'
+import { assertNewLogEntry, type LogEntry, type LogStore, type NewLogEntry } from './log-store.ts'
+import { refusalChannel } from '../refusals.ts'
 
 /** The Firestore adapter for `LogStore`: `nutritionLogs/{uid}/entries`, one document per Log Entry. */
 export function firestoreLogStore(db: Firestore, uid: core.Uid): LogStore {
