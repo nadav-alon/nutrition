@@ -5,7 +5,6 @@ import type { Targets, TargetsPort } from './targets-port.ts'
 import { GoogleHealthSwitch } from './GoogleHealthSwitch.tsx'
 import { Button } from 'household-ui/ui/Button.tsx'
 import { showSnackbar } from 'household-ui/ui/Snackbar.tsx'
-import { BackArrow } from '../BackArrow.tsx'
 import { useLeaveGuard } from '../use-leave-guard.tsx'
 import { StatusScreen } from '../StatusScreen.tsx'
 import { MACROS, type MacroKey } from '../macros.ts'
@@ -49,15 +48,13 @@ export type TargetsScreenProps = {
   targets: TargetsPort
   /** Where the Push to Google Health switch is read and written; it applies at once, apart from the Targets form. */
   settings: SettingsPort
-  /** Called when the Member leaves the screen; with unsaved changes, only once they agree to discard them. */
-  onLeave: () => void
 }
 
 /**
  * Sets the Member's daily Targets; a field left empty means no Target for that macro. Also hosts the
  * Push to Google Health switch.
  */
-export function TargetsScreen({ targets: port, settings, onLeave }: TargetsScreenProps) {
+export function TargetsScreen({ targets: port, settings }: TargetsScreenProps) {
   const [draft, setDraft] = useState<Draft | null>(null)
   /** The fields as last loaded or saved, which unsaved changes are measured against. */
   const [saved, setSaved] = useState<Draft | null>(null)
@@ -86,15 +83,15 @@ export function TargetsScreen({ targets: port, settings, onLeave }: TargetsScree
     )
   }, [port])
 
-  const { leave, discardDialog } = useLeaveGuard(dirty)
+  useLeaveGuard(dirty)
 
   if (draft === null) {
     return portError !== null ? (
-      <StatusScreen onBack={onLeave} alert>
+      <StatusScreen alert>
         {portError}
       </StatusScreen>
     ) : (
-      <StatusScreen onBack={onLeave}>
+      <StatusScreen>
         <p>Loading…</p>
       </StatusScreen>
     )
@@ -122,7 +119,6 @@ export function TargetsScreen({ targets: port, settings, onLeave }: TargetsScree
 
   return (
     <main class="screen targets">
-      <BackArrow onClick={() => leave(onLeave)} />
       <form class="stack" noValidate onSubmit={handleSubmit}>
         {MACROS.map(({ key, fieldLabel }) => (
           <TextField
@@ -151,7 +147,6 @@ export function TargetsScreen({ targets: port, settings, onLeave }: TargetsScree
         </Button>
       </form>
       <GoogleHealthSwitch settings={settings} />
-      {discardDialog}
     </main>
   )
 }
