@@ -24,6 +24,10 @@ The five canonical triage roles, used verbatim as label strings. See `docs/agent
 
 Single-context: `CONTEXT.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
 
+## Checks before finishing
+
+Install dependencies, then run the checks CI runs before you finish. See `docs/agents/checks.md`.
+
 ## Apply review
 
 Commenting `/apply-review` on a draft pull request opens a ticket asking an agent to work every open review thread on it. See `.github/workflows/apply-review.yml`.
