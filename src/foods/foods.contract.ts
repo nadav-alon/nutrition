@@ -131,6 +131,11 @@ export function foodsContract(name: string, open: () => Promise<Foods>) {
       await expect(foods.softDelete(id)).rejects.toThrow()
     })
 
+    it('rejects a soft delete of a Food that does not exist', async () => {
+      const foods = await open()
+      await expect(foods.softDelete(nutrition.foodId('missing'))).rejects.toThrow()
+    })
+
     it('lists a soft-deleted Food again once restored', async () => {
       const foods = await open()
       const id = await foods.add(schnitzel)
@@ -145,9 +150,11 @@ export function foodsContract(name: string, open: () => Promise<Foods>) {
       await expect(foods.restore(nutrition.foodId('missing'))).rejects.toThrow()
     })
 
-    it('rejects a soft delete of a Food that does not exist', async () => {
+    it('leaves a live Food as it was when restored', async () => {
       const foods = await open()
-      await expect(foods.softDelete(nutrition.foodId('missing'))).rejects.toThrow()
+      const id = await foods.add(schnitzel)
+      await foods.restore(id)
+      expect(await listed(foods, (l) => l.length === 1)).toEqual([{ ...schnitzel, id }])
     })
   })
 }

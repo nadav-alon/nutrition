@@ -48,7 +48,7 @@ export interface Foods {
   edit(id: nutrition.FoodId, changes: FoodChanges): Promise<void>
   /** Soft-deletes a Food. Log Entries that point at it are untouched. Rejects when there is no such live Food. */
   softDelete(id: nutrition.FoodId): Promise<void>
-  /** Brings a soft-deleted Food back into the list. Rejects when there is no such Food. */
+  /** Brings a soft-deleted Food back into the list. Restoring a live Food is a no-op. Rejects when there is no such Food. */
   restore(id: nutrition.FoodId): Promise<void>
 }
 
