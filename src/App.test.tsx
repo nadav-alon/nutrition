@@ -13,7 +13,6 @@ import { servings } from './log/servings.ts'
 import { fakeSettingsPort } from './settings/fake-settings-port.ts'
 import { fakeTargetsPort } from './targets/fake-targets-port.ts'
 import { expectOneBackInAppBar } from './test/render-in-app-bar.tsx'
-import { cssRule } from './test/css-rule.ts'
 
 const today = dayOf(new Date())
 
@@ -534,28 +533,25 @@ describe('Sync chip', () => {
       prepare: (health) => health.fail(new HealthRequestError(500, 'Google Health is down')),
     })
     expect(await screen.findByRole('button', { name: 'Sync 1 entry to Google Health' })).toBeInTheDocument()
-    expect(screen.getByRole('alert')).toHaveTextContent('Google Health is down')
+    expect(await screen.findByText('Google Health is down')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('tells a Member whose account is not linked to link it in the Google Health app', async () => {
     await appWithQueue({ connected: true, count: 1, prepare: (health) => health.fail(new NotLinkedError()) })
     await screen.findByRole('button', { name: 'Sync 1 entry to Google Health' })
-    expect(screen.getByRole('alert')).toHaveTextContent('Link your Google account in the Google Health app')
+    expect(await screen.findByText('Link your Google account in the Google Health app')).toBeInTheDocument()
   })
 
   it('keeps the chip with the error when consent is refused', async () => {
     const { health } = await appWithQueue({ count: 1 })
     health.refuseConsent('Popup closed')
     fireEvent.click(await screen.findByRole('button', { name: 'Sync 1 entry to Google Health' }))
-    const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent("Couldn't connect to Google Health. Try again.")
-    expect(alert).not.toHaveTextContent('Popup closed')
-    expect(alert).toHaveClass('sync-chip-error')
-    expect(cssRule('.sync-chip-error')).toContain('color: var(--md-sys-color-error)')
-    // The screen's paragraph reset zeroes the error's margin, so the chip spaces it from the button.
-    const chipRule = cssRule('.sync-chip')
-    expect(chipRule).toContain('flex-direction: column')
-    expect(chipRule).toContain('gap: var(--md-sys-spacing-2)')
+    expect(await screen.findByText("Couldn't connect to Google Health. Try again.")).toBeInTheDocument()
+    expect(screen.queryByText('Popup closed')).not.toBeInTheDocument()
+    // The failure floats over the page instead of sitting in the flow under the chip, so the summary card stays put.
+    expect(document.querySelector('.sync-chip, .sync-chip-error')).toBeNull()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Sync 1 entry to Google Health' })).toBeInTheDocument()
   })
 

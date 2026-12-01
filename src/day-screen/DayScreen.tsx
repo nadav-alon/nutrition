@@ -3,6 +3,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { Button } from 'household-ui/ui/Button.tsx'
 import { Fab } from 'household-ui/ui/Fab.tsx'
 import { Icon } from 'household-ui/ui/Icon.tsx'
+import { showSnackbar } from 'household-ui/ui/Snackbar.tsx'
 import { IconButton } from 'household-ui/ui/IconButton.tsx'
 import 'household-ui/ui/SectionHeading.css'
 import { ProgressIndicator } from 'household-ui/ui/ProgressIndicator.tsx'
@@ -121,6 +122,12 @@ function syncLabel(queued: number): string {
 
 /** One Day's Log Entries against the Member's Targets; stepping to earlier Days. */
 export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenEntry, onLog, onSetTargets, syncChip }: DayScreenProps) {
+  // A failed Sync chip attempt is a snackbar, which floats over the page, so the summary card never moves.
+  // Each attempt hands the screen a new chip, so a repeated failure shows again.
+  useEffect(() => {
+    if (syncChip?.error !== undefined) showSnackbar({ text: syncChip.error })
+  }, [syncChip])
+
   const today = dayOf(now)
   const [picking, setPicking] = useState(false)
   // Counts the heading's taps, so each one mounts a fresh input and asks for the native picker again.
@@ -237,12 +244,9 @@ export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenE
         </Button>
       )}
       {syncChip ? (
-        <div class="sync-chip">
-          <Button variant="tonal" onClick={syncChip.connect}>
-            {syncLabel(syncChip.queued)}
-          </Button>
-          {syncChip.error === undefined ? null : <p role="alert" class="sync-chip-error">{syncChip.error}</p>}
-        </div>
+        <Button variant="tonal" onClick={syncChip.connect}>
+          {syncLabel(syncChip.queued)}
+        </Button>
       ) : null}
       {targetsState.status === 'failed' ? <p>Targets unavailable.</p> : null}
       {noTargets ? (
