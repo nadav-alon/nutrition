@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/preact'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/preact'
 import { SnackbarHost } from 'household-ui/ui/Snackbar.tsx'
 import { resetSnackbar } from 'household-ui/testing/snackbar.ts'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -9,6 +9,7 @@ import type { SettingsPort } from '../settings/settings-port.ts'
 import { fakeSettingsPort } from '../settings/fake-settings-port.ts'
 import { expectNoBack, renderInAppBar } from '../test/render-in-app-bar.tsx'
 import { closingTheTabIsWarned } from '../test/unload-warning.ts'
+import { cssRule } from '../test/css-rule.ts'
 import { TargetsScreen } from './TargetsScreen.tsx'
 
 /** Renders the screen; a port left out is a fresh fake. */
@@ -257,6 +258,40 @@ describe('TargetsScreen', () => {
       expect(toggle).not.toBeChecked()
       expect(screen.getByText(/Google account linked in the Google Health app/)).toBeInTheDocument()
       expect(toggle).toHaveAccessibleDescription(/Google account linked in the Google Health app/)
+    })
+
+    it('sits in its own Google Health section, set off from the Targets form by a divider', async () => {
+      renderScreen()
+      const toggle = await screen.findByRole('switch', { name: 'Push to Google Health' })
+      const section = screen.getByRole('region', { name: 'Google Health' })
+      expect(within(section).getByRole('heading', { name: 'Google Health', level: 2 })).toBeInTheDocument()
+      expect(section).toContainElement(toggle)
+      expect(document.querySelector('form')).not.toContainElement(toggle)
+      expect(within(section).getByRole('separator')).toBeInTheDocument()
+    })
+
+    it('shows the note directly under the switch label as body-medium on-surface-variant supporting text', async () => {
+      renderScreen()
+      const toggle = await screen.findByRole('switch', { name: 'Push to Google Health' })
+      const note = screen.getByText(/Google account linked in the Google Health app/)
+      expect(toggle.closest('label')?.nextElementSibling).toBe(note)
+      expect(toggle).toHaveAccessibleDescription(note.textContent!)
+      const rule = cssRule('.switch-note')
+      expect(rule).toContain('color: var(--md-sys-color-on-surface-variant)')
+      for (const property of ['size', 'line-height', 'weight', 'tracking']) {
+        expect(rule).toContain(`var(--md-sys-typescale-body-medium-${property})`)
+      }
+    })
+
+    it("points to the Day's Sync chip once the switch is on, and not while it is off", async () => {
+      const settings = fakeSettingsPort()
+      renderScreen({ settings })
+      await screen.findByRole('switch', { name: 'Push to Google Health' })
+      expect(screen.queryByText(/under a Sync chip on the Day/)).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('switch'))
+      expect(await screen.findByText(/Log Entries push after each save; any that can't wait under a Sync chip on the Day/)).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('switch'))
+      await waitFor(() => expect(screen.queryByText(/under a Sync chip on the Day/)).not.toBeInTheDocument())
     })
 
     it('is drawn as the kit switch, with a track around its input', async () => {
