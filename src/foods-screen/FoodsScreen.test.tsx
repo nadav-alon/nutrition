@@ -73,15 +73,15 @@ describe('FoodsScreen search', () => {
     await foods.add(apple)
     renderInAppBar(<Foods foods={foods} />)
     await screen.findAllByRole('listitem')
-    fireEvent.input(screen.getByLabelText('Search'), { target: { value: query } })
+    fireEvent.input(screen.getByLabelText('Search foods'), { target: { value: query } })
   }
 
   it('searches through the kit search bar, and clearing it restores the list', async () => {
     await searched('APP')
-    expectKitSearchBar(screen.getByLabelText('Search'))
+    expectKitSearchBar(screen.getByLabelText('Search foods'))
     expect(screen.getAllByRole('listitem')).toHaveLength(1)
     clearKitSearchBar()
-    expect(screen.getByLabelText('Search')).toHaveValue('')
+    expect(screen.getByLabelText('Search foods')).toHaveValue('')
     expect(screen.getAllByRole('listitem')).toHaveLength(2)
   })
 
