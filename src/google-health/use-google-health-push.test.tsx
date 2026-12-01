@@ -1,6 +1,7 @@
-import { act, renderHook, waitFor } from '@testing-library/preact'
+import { act, render, renderHook, screen, waitFor } from '@testing-library/preact'
 import { describe, expect, it } from 'vitest'
 import { nutrition } from 'data-platform'
+import { SnackbarHost } from 'household-ui/ui/Snackbar.tsx'
 import { fakeLogStore } from '../log/fake-log-store.ts'
 import type { LogStore, NewLogEntry } from '../log/log-store.ts'
 import { entryOf } from '../log/log-store.contract.ts'
@@ -68,8 +69,10 @@ describe('connecting from the chip', () => {
     await ready
     await saved(hook).create(toast)
     await waitFor(() => expect(hook.result.current.chip).not.toBeNull())
+    render(<SnackbarHost />)
     health.refuseConsent('popup_closed_by_user')
     act(() => hook.result.current.chip?.connect())
-    await waitFor(() => expect(hook.result.current.chip?.error).toBe("Couldn't connect to Google Health. Try again."))
+    expect(await screen.findByText("Couldn't connect to Google Health. Try again.")).toBeInTheDocument()
+    expect(screen.queryByText('popup_closed_by_user')).not.toBeInTheDocument()
   })
 })
