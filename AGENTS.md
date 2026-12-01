@@ -16,16 +16,6 @@ Where this repo's issues live and how to drive them. See `docs/agents/issue-trac
 
 One seam per ticket: acceptance criteria describe behaviors of one seam, never a list of them. See `docs/agents/ticket-scope.md`.
 
-## Checks before finishing
-
-A fresh clone has no `node_modules`: run `npm ci` before any check. Then run the checks CI runs (`.github/workflows/ci.yml`), in this order:
-
-1. `npm run typecheck`
-2. `npm test`
-3. `npm run build`
-
-Prerequisites: Node 22.18 or newer (`engines` in `package.json`; CI uses 22.x), and Java, JDK 21 or newer, because `npm test` starts the Firestore emulator through `firebase emulators:exec`. `npm run test:unit` skips the emulator tests and needs no Java, but it is not what CI runs.
-
 ## Triage labels
 
 The five canonical triage roles, used verbatim as label strings. See `docs/agents/triage-labels.md`.
@@ -33,6 +23,10 @@ The five canonical triage roles, used verbatim as label strings. See `docs/agent
 ## Domain docs
 
 Single-context: `CONTEXT.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+## Checks before finishing
+
+Install dependencies, then run the checks CI runs before you finish. See `docs/agents/checks.md`.
 
 ## Apply review
 
