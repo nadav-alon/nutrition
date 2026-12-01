@@ -54,6 +54,12 @@ export function firestoreFoods(db: Firestore): Foods {
     async softDelete(id) {
       await updateLive(id, { deletedAt: serverTimestamp() })
     },
+    async restore(id) {
+      const ref = doc(foods, id)
+      const snapshot = await getDocFromCache(ref).catch(() => getDoc(ref))
+      if (!snapshot.exists()) throw new Error(`No such Food: ${id}`)
+      settleInBackground('Food', updateDoc(ref, { deletedAt: deleteField() }), refusals.report)
+    },
   }
 
   /** Updates a Food the local cache holds live, resolving on the local write; see `assertLive` for what that trusts. */

@@ -37,7 +37,7 @@ export interface Foods {
    */
   watch(listener: (foods: readonly SavedFood[]) => void, onError?: (error: Error) => void): () => void
   /**
-   * Calls `onRefused` each time the server later refuses an `add`, `edit` or `softDelete` that had
+   * Calls `onRefused` each time the server later refuses an `add`, `edit`, `softDelete` or `restore` that had
    * already resolved on the local write, which rolls the Food back out of the list. Refusals from
    * before the subscription are not replayed.
    */
@@ -48,6 +48,8 @@ export interface Foods {
   edit(id: nutrition.FoodId, changes: FoodChanges): Promise<void>
   /** Soft-deletes a Food. Log Entries that point at it are untouched. Rejects when there is no such live Food. */
   softDelete(id: nutrition.FoodId): Promise<void>
+  /** Brings a soft-deleted Food back into the list. Rejects when there is no such Food. */
+  restore(id: nutrition.FoodId): Promise<void>
 }
 
 /** The order `Foods.watch` lists in. */
