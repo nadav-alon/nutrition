@@ -5,7 +5,8 @@ import type { SettingsPort } from '../settings/settings-port.ts'
 
 /**
  * The Member's Push to Google Health switch, read from and written to the settings port at once.
- * It renders nothing until the port first reports, so a tap never acts on a guessed state.
+ * The section and its heading render at once; the switch and its notes wait until the port first reports,
+ * so a tap never acts on a guessed state.
  */
 export function GoogleHealthSwitch({ settings }: { settings: SettingsPort }) {
   const noteId = useId()
@@ -34,12 +35,13 @@ export function GoogleHealthSwitch({ settings }: { settings: SettingsPort }) {
 
   return (
     <section class="stack" aria-labelledby={headingId}>
-      <hr />
+      <hr class="section-divider" />
       <SectionHeading level={2} id={headingId}>
         Google Health
       </SectionHeading>
+      {/* switch-field: one block outside the section's stack gap, so the notes sit directly under the switch label. */}
       {pushOn !== null && (
-        <div>
+        <div class="switch-field">
           <Switch
             label="Push to Google Health"
             checked={pushOn}
@@ -51,7 +53,7 @@ export function GoogleHealthSwitch({ settings }: { settings: SettingsPort }) {
             }}
           />
           <p id={noteId} class="switch-note">Pushing needs a Google account linked in the Google Health app.</p>
-          {pushOn && <p class="switch-note">Entries are synced from the Sync chip on the Day.</p>}
+          {pushOn && <p class="switch-note">Log Entries push after each save; any that can't wait under a Sync chip on the Day.</p>}
         </div>
       )}
       {pushError !== null && <p role="alert">{pushError}</p>}
