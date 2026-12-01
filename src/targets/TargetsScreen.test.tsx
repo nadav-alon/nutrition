@@ -9,6 +9,7 @@ import type { SettingsPort } from '../settings/settings-port.ts'
 import { fakeSettingsPort } from '../settings/fake-settings-port.ts'
 import { expectNoBack, renderInAppBar } from '../test/render-in-app-bar.tsx'
 import { closingTheTabIsWarned } from '../test/unload-warning.ts'
+import { cssRule } from '../test/css-rule.ts'
 import { TargetsScreen } from './TargetsScreen.tsx'
 
 /** Renders the screen; a port left out is a fresh fake. */
@@ -267,6 +268,19 @@ describe('TargetsScreen', () => {
       expect(section).toContainElement(toggle)
       expect(document.querySelector('form')).not.toContainElement(toggle)
       expect(within(section).getByRole('separator')).toBeInTheDocument()
+    })
+
+    it('shows the note directly under the switch label as body-medium on-surface-variant supporting text', async () => {
+      renderScreen()
+      const toggle = await screen.findByRole('switch', { name: 'Push to Google Health' })
+      const note = screen.getByText(/Google account linked in the Google Health app/)
+      expect(toggle.closest('label')?.nextElementSibling).toBe(note)
+      expect(toggle).toHaveAccessibleDescription(note.textContent!)
+      const rule = cssRule('.switch-note')
+      expect(rule).toContain('color: var(--md-sys-color-on-surface-variant)')
+      for (const property of ['size', 'line-height', 'weight', 'tracking']) {
+        expect(rule).toContain(`var(--md-sys-typescale-body-medium-${property})`)
+      }
     })
 
     it('is drawn as the kit switch, with a track around its input', async () => {

@@ -356,3 +356,12 @@ body:has(.ui-snackbar:not(:empty)) .log-screen {
   border: 0;
   border-block-start: 1px solid var(--md-sys-color-outline-variant);
 }
+
+/* A switch's note: supporting text, body-medium in on-surface-variant, directly under the switch label. */
+.switch-note {
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line-height);
+  font-weight: var(--md-sys-typescale-body-medium-weight);
+  letter-spacing: var(--md-sys-typescale-body-medium-tracking);
+}

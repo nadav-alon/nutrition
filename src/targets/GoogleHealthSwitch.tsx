@@ -39,7 +39,7 @@ export function GoogleHealthSwitch({ settings }: { settings: SettingsPort }) {
         Google Health
       </SectionHeading>
       {pushOn !== null && (
-        <>
+        <div>
           <Switch
             label="Push to Google Health"
             checked={pushOn}
@@ -50,8 +50,8 @@ export function GoogleHealthSwitch({ settings }: { settings: SettingsPort }) {
               void handleToggle(!pushOn)
             }}
           />
-          <p id={noteId}>Pushing needs a Google account linked in the Google Health app.</p>
-        </>
+          <p id={noteId} class="switch-note">Pushing needs a Google account linked in the Google Health app.</p>
+        </div>
       )}
       {pushError !== null && <p role="alert">{pushError}</p>}
     </section>
