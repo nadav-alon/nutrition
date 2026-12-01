@@ -4,6 +4,7 @@ import type { SettingsPort } from '../settings/settings-port.ts'
 import type { Targets, TargetsPort } from './targets-port.ts'
 import { GoogleHealthSwitch } from './GoogleHealthSwitch.tsx'
 import { Button } from 'household-ui/ui/Button.tsx'
+import { showSnackbar } from 'household-ui/ui/Snackbar.tsx'
 import { BackArrow } from '../BackArrow.tsx'
 import { useLeaveGuard } from '../use-leave-guard.tsx'
 import { StatusScreen } from '../StatusScreen.tsx'
@@ -111,6 +112,7 @@ export function TargetsScreen({ targets: port, settings, onLeave }: TargetsScree
     try {
       await port.write(toTargets(current))
       setSaved(current)
+      showSnackbar({ text: 'Targets saved' })
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : 'Could not save your Targets.')
     } finally {
@@ -144,7 +146,7 @@ export function TargetsScreen({ targets: port, settings, onLeave }: TargetsScree
         ))}
         {saveError !== null && <p role="alert">{saveError}</p>}
         {portError !== null && <p role="alert">{portError}</p>}
-        <Button type="submit" variant="filled" disabled={saving}>
+        <Button type="submit" variant="filled" disabled={saving || !dirty}>
           Save
         </Button>
       </form>

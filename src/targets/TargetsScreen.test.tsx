@@ -1,5 +1,7 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/preact'
-import { describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/preact'
+import { SnackbarHost } from 'household-ui/ui/Snackbar.tsx'
+import { resetSnackbar } from 'household-ui/testing/snackbar.ts'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nutrition } from 'data-platform'
 import { fakeTargetsPort } from './fake-targets-port.ts'
 import type { Targets, TargetsPort } from './targets-port.ts'
@@ -15,8 +17,12 @@ function renderScreen({
   settings = fakeSettingsPort(),
   onLeave = vi.fn(),
 }: { port?: TargetsPort; settings?: SettingsPort; onLeave?: () => void } = {}) {
-  return renderInAppBar(<TargetsScreen targets={port} settings={settings} onLeave={onLeave} />, 'Targets')
+  const view = renderInAppBar(<TargetsScreen targets={port} settings={settings} onLeave={onLeave} />, 'Targets')
+  render(<SnackbarHost />)
+  return view
 }
+
+beforeEach(resetSnackbar)
 
 function type(label: string, value: string) {
   fireEvent.input(screen.getByLabelText(label), { target: { value } })
@@ -170,6 +176,51 @@ describe('TargetsScreen', () => {
     type('Protein (g)', '150')
     save()
     expect(await screen.findByRole('alert')).toHaveTextContent('offline')
+  })
+
+  it('acknowledges a successful save with a Targets saved snackbar', async () => {
+    renderScreen()
+    await screen.findByLabelText('Fat (g)')
+    type('Fat (g)', '75')
+    save()
+    expect(await screen.findByText('Targets saved')).toBeInTheDocument()
+  })
+
+  it('disables Save until a field changes, and again once the change is saved', async () => {
+    renderScreen()
+    await screen.findByLabelText('Fat (g)')
+    const button = screen.getByRole('button', { name: 'Save' })
+    expect(button).toBeDisabled()
+    type('Fat (g)', '75')
+    expect(button).toBeEnabled()
+    save()
+    await screen.findByText('Targets saved')
+    expect(button).toBeDisabled()
+  })
+
+  it('disables Save again when an edited field is put back to the loaded value', async () => {
+    const port = fakeTargetsPort()
+    await port.write({ fatG: nutrition.grams(60) })
+    renderScreen({ port })
+    await screen.findByLabelText('Fat (g)')
+    const button = screen.getByRole('button', { name: 'Save' })
+    type('Fat (g)', '75')
+    expect(button).toBeEnabled()
+    type('Fat (g)', '60')
+    expect(button).toBeDisabled()
+  })
+
+  it('on a failed save keeps the edits, leaves Save enabled and shows no snackbar', async () => {
+    const port = fakeTargetsPort()
+    vi.spyOn(port, 'write').mockRejectedValue(new Error('offline'))
+    renderScreen({ port })
+    await screen.findByLabelText('Fat (g)')
+    type('Fat (g)', '75')
+    save()
+    await screen.findByRole('alert')
+    expect(screen.getByLabelText('Fat (g)')).toHaveValue(75)
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+    expect(screen.queryByText('Targets saved')).not.toBeInTheDocument()
   })
 
   describe('leaving', () => {
