@@ -146,7 +146,7 @@ export function TargetsScreen({ targets: port, settings, onLeave }: TargetsScree
         ))}
         {saveError !== null && <p role="alert">{saveError}</p>}
         {portError !== null && <p role="alert">{portError}</p>}
-        <Button type="submit" variant="filled" disabled={saving}>
+        <Button type="submit" variant="filled" disabled={saving || !dirty}>
           Save
         </Button>
       </form>

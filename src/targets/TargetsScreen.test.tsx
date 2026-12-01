@@ -197,6 +197,30 @@ describe('TargetsScreen', () => {
     expect(screen.queryByText('Targets saved')).not.toBeInTheDocument()
   })
 
+  it('disables Save until a field changes, and again once the change is saved', async () => {
+    renderScreen()
+    await screen.findByLabelText('Fat (g)')
+    const button = screen.getByRole('button', { name: 'Save' })
+    expect(button).toBeDisabled()
+    type('Fat (g)', '75')
+    expect(button).toBeEnabled()
+    save()
+    await screen.findByText('Targets saved')
+    expect(button).toBeDisabled()
+  })
+
+  it('keeps the edits and leaves Save enabled when the save fails', async () => {
+    const port = fakeTargetsPort()
+    vi.spyOn(port, 'write').mockRejectedValue(new Error('offline'))
+    renderScreen({ port })
+    await screen.findByLabelText('Fat (g)')
+    type('Fat (g)', '75')
+    save()
+    await screen.findByRole('alert')
+    expect(screen.getByLabelText('Fat (g)')).toHaveValue(75)
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+  })
+
   describe('leaving', () => {
     function back() {
       fireEvent.click(screen.getByRole('button', { name: 'Back' }))
