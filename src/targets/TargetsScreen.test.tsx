@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/preact'
+import { fireEvent, render, screen, waitFor } from '@testing-library/preact'
 import { SnackbarHost } from 'household-ui/ui/Snackbar.tsx'
 import { resetSnackbar } from 'household-ui/testing/snackbar.ts'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,17 +7,16 @@ import { fakeTargetsPort } from './fake-targets-port.ts'
 import type { Targets, TargetsPort } from './targets-port.ts'
 import type { SettingsPort } from '../settings/settings-port.ts'
 import { fakeSettingsPort } from '../settings/fake-settings-port.ts'
-import { chooseInDiscardDialog, discardDialog, expectNotOnDialogEntry, noDialogOpen, stateWhenCalled } from '../test/discard-dialog.ts'
-import { expectOneBackInAppBar, renderInAppBar } from '../test/render-in-app-bar.tsx'
+import { expectNoBack, renderInAppBar } from '../test/render-in-app-bar.tsx'
+import { closingTheTabIsWarned } from '../test/unload-warning.ts'
 import { TargetsScreen } from './TargetsScreen.tsx'
 
 /** Renders the screen; a port left out is a fresh fake. */
 function renderScreen({
   port = fakeTargetsPort(),
   settings = fakeSettingsPort(),
-  onLeave = vi.fn(),
-}: { port?: TargetsPort; settings?: SettingsPort; onLeave?: () => void } = {}) {
-  const view = renderInAppBar(<TargetsScreen targets={port} settings={settings} onLeave={onLeave} />, 'Targets')
+}: { port?: TargetsPort; settings?: SettingsPort } = {}) {
+  const view = renderInAppBar(<TargetsScreen targets={port} settings={settings} />, 'Targets')
   render(<SnackbarHost />)
   return view
 }
@@ -50,14 +49,11 @@ describe('TargetsScreen', () => {
     expect(screen.getByLabelText('Fat (g)')).toHaveValue(null)
   })
 
-  it('shows Loading… until the Targets arrive, with its one Back already there', async () => {
-    const onLeave = vi.fn()
+  it('shows Loading… until the Targets arrive, with no Back', async () => {
     const never: TargetsPort = { ...fakeTargetsPort(), subscribe: () => () => {} }
-    renderScreen({ port: never, onLeave })
+    renderScreen({ port: never })
     expect(screen.getByText('Loading…')).toBeInTheDocument()
-    expectOneBackInAppBar()
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
-    expect(onLeave).toHaveBeenCalled()
+    expectNoBack()
   })
 
   it('shows empty fields when no Targets are set', async () => {
@@ -89,8 +85,7 @@ describe('TargetsScreen', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/Enter a number/)
     expect(field).toBeInvalid()
     expect(write).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
-    expect(discardDialog()).toBeInTheDocument()
+    expect(closingTheTabIsWarned()).toBe(true)
   })
 
   it('reports every invalid field at once', async () => {
@@ -140,7 +135,7 @@ describe('TargetsScreen', () => {
     fail(new Error('lost connection'))
     expect(await screen.findByRole('alert')).toHaveTextContent('lost connection')
     expect(screen.getByLabelText('Protein (g)')).toHaveValue(150)
-    expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument()
+    expectNoBack()
   })
 
   it('ignores a second Save while the write is in flight', async () => {
@@ -223,62 +218,28 @@ describe('TargetsScreen', () => {
     expect(screen.queryByText('Targets saved')).not.toBeInTheDocument()
   })
 
-  describe('leaving', () => {
-    function back() {
-      fireEvent.click(screen.getByRole('button', { name: 'Back' }))
-    }
-
-    it('leaves at once when nothing has changed', async () => {
-      const onLeave = vi.fn()
-      const confirm = vi.spyOn(window, 'confirm')
-      renderScreen({ onLeave })
+  describe('closing the page', () => {
+    it('is left alone when nothing has changed', async () => {
+      renderScreen()
       await screen.findByLabelText('Protein (g)')
-      back()
-      expect(confirm).not.toHaveBeenCalled()
-      expect(noDialogOpen()).toBe(true)
-      expect(onLeave).toHaveBeenCalled()
+      expect(closingTheTabIsWarned()).toBe(false)
     })
 
-    it("asks 'Discard changes?' with unsaved changes, and stays on Keep editing", async () => {
-      const onLeave = vi.fn()
-      const confirm = vi.spyOn(window, 'confirm')
-      renderScreen({ onLeave })
+    it('is warned about with unsaved changes', async () => {
+      renderScreen()
       await screen.findByLabelText('Protein (g)')
       type('Protein (g)', '150')
-      back()
-      const dialog = discardDialog()
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Keep editing' }))
-      expect(noDialogOpen()).toBe(true)
-      expect(screen.getByLabelText('Protein (g)')).toHaveValue(150)
-      expect(onLeave).not.toHaveBeenCalled()
-      expect(confirm).not.toHaveBeenCalled()
+      expect(closingTheTabIsWarned()).toBe(true)
     })
 
-    it('leaves with unsaved changes once the Member chooses Discard', async () => {
-      const onLeave = vi.fn()
-      const stateAtLeave = stateWhenCalled(onLeave)
-      renderScreen({ onLeave })
-      await screen.findByLabelText('Protein (g)')
-      type('Protein (g)', '150')
-      back()
-      chooseInDiscardDialog('Discard')
-      await waitFor(() => expect(onLeave).toHaveBeenCalled())
-      expectNotOnDialogEntry(stateAtLeave())
-    })
-
-    it('leaves without asking after a save', async () => {
-      const onLeave = vi.fn()
-      const confirm = vi.spyOn(window, 'confirm')
+    it('is left alone after a save', async () => {
       const port = fakeTargetsPort()
-      renderScreen({ port, onLeave })
+      renderScreen({ port })
       await screen.findByLabelText('Protein (g)')
       type('Protein (g)', '150')
       save()
       await waitFor(() => expect(stored(port)).toEqual({ proteinG: 150 }))
-      await new Promise((resolve) => setTimeout(resolve))
-      back()
-      expect(confirm).not.toHaveBeenCalled()
-      expect(onLeave).toHaveBeenCalled()
+      await waitFor(() => expect(closingTheTabIsWarned()).toBe(false))
     })
   })
 
@@ -317,14 +278,10 @@ describe('TargetsScreen', () => {
     it('turns off again, and does not count as an unsaved change', async () => {
       const settings = fakeSettingsPort()
       await settings.setGoogleHealthSync(true)
-      const onLeave = vi.fn()
-      const confirm = vi.spyOn(window, 'confirm')
-      renderScreen({ settings, onLeave })
+      renderScreen({ settings })
       fireEvent.click(await screen.findByRole('switch', { name: 'Push to Google Health' }))
       await waitFor(() => expect(screen.getByRole('switch')).not.toBeChecked())
-      fireEvent.click(screen.getByRole('button', { name: 'Back' }))
-      expect(confirm).not.toHaveBeenCalled()
-      expect(onLeave).toHaveBeenCalled()
+      expect(closingTheTabIsWarned()).toBe(false)
     })
 
     it('shows a message when the switch cannot be saved', async () => {

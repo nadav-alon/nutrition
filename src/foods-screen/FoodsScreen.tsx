@@ -4,7 +4,6 @@ import { Fab } from 'household-ui/ui/Fab.tsx'
 import { ListRow } from 'household-ui/ui/ListRow.tsx'
 import { SearchBar } from 'household-ui/ui/SearchBar.tsx'
 import Add from '~icons/material-symbols/add'
-import { BackArrow } from '../BackArrow.tsx'
 import { StatusScreen } from '../StatusScreen.tsx'
 import { errorMessage } from '../error-message.ts'
 import type { Foods, SavedFood } from '../foods/foods.ts'
@@ -21,12 +20,10 @@ export interface FoodsScreenProps {
   onOpenForm: (form: 'new' | nutrition.FoodId) => void
   /** Called when the form is done: after a save or delete, or when the Member backs out of it. */
   onCloseForm: () => void
-  /** Called when the Member leaves the Foods for where they came from. */
-  onLeave: () => void
 }
 
 /** The Household's Foods: listed by name with place and per-Serving kcal and protein, Estimated ones marked. */
-export function FoodsScreen({ foods, form, onOpenForm, onCloseForm, onLeave }: FoodsScreenProps) {
+export function FoodsScreen({ foods, form, onOpenForm, onCloseForm }: FoodsScreenProps) {
   const [list, setList] = useState<readonly SavedFood[] | null>(null)
   const [query, setQuery] = useState('')
   const [listError, setListError] = useState<string | null>(null)
@@ -35,7 +32,8 @@ export function FoodsScreen({ foods, form, onOpenForm, onCloseForm, onLeave }: F
     return foods.watch(setList, (error) => setListError(errorMessage(error, 'Could not load Foods.')))
   }, [foods])
 
-  const leave = form === undefined ? onLeave : onCloseForm
+  // The list is a navigation destination and has no Back; the form, opened from it, does.
+  const leave = form === undefined ? undefined : onCloseForm
   if (listError !== null) return <StatusScreen onBack={leave} alert>{listError}</StatusScreen>
   if (list === null) return <StatusScreen onBack={leave} />
   if (form === 'new') return <FoodForm key="new" foods={foods} onDone={onCloseForm} />
@@ -53,7 +51,6 @@ export function FoodsScreen({ foods, form, onOpenForm, onCloseForm, onLeave }: F
   const shown = list.filter((food) => matches(food, query))
   return (
     <main class="screen foods">
-      <BackArrow onClick={onLeave} />
       <SearchBar label="Search foods" value={query} onChange={setQuery} />
       {list.length === 0 ? (
         <p>No Foods yet.</p>

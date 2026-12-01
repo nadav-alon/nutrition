@@ -41,11 +41,8 @@ export function App({ log: store, foods, targets, settings, googleHealth }: AppP
   // Whichever screen the Member is on, a write the server rolled back is told to them.
   useEffect(() => log.watchRefusals(() => showSnackbar({ text: 'A Log Entry could not be saved and was rolled back.' })), [log])
   const { now, today } = useNow()
-  const { route, hashFor, go, back, backToAny, replace } = useRoute(today)
-  const home: Route = { name: 'day', day: today }
+  const { route, hashFor, go, back, replace } = useRoute(today)
   const destinations = DESTINATIONS.map((destination) => ({ ...destination, href: hashFor(routeFor(destination.key, today)) }))
-  /** Back to the Day the Member came from, whichever it was, else on to today's. */
-  const leaveToDay = () => backToAny(home, (from) => from.name === 'day')
   /** Armed by a Save, so its double tap's second tap does not activate what the Day shows under it. */
   const armStrayTapGuard = useStrayTapGuard()
   const backToDay = (day: Day) => back({ name: 'day', day })
@@ -87,10 +84,9 @@ export function App({ log: store, foods, targets, settings, googleHealth }: AppP
           form={route.form}
           onOpenForm={(form) => go({ name: 'foods', form })}
           onCloseForm={() => back({ name: 'foods' })}
-          onLeave={leaveToDay}
         />
       )}
-      {route.name === 'targets' && <TargetsScreen targets={targets} settings={settings} onLeave={leaveToDay} />}
+      {route.name === 'targets' && <TargetsScreen targets={targets} settings={settings} />}
       <SnackbarHost />
     </TopAppBar>
   )

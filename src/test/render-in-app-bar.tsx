@@ -14,3 +14,8 @@ export function expectOneBackInAppBar() {
   expect(backs).toHaveLength(1)
   expect(backs[0].closest('.shell-top-bar__navigation')).not.toBeNull()
 }
+
+/** Asserts the screen shown has no Back at all: it is a navigation destination. */
+export function expectNoBack() {
+  expect(screen.queryByRole('button', { name: /back/i })).toBeNull()
+}

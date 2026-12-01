@@ -6,7 +6,8 @@ import type { Foods as FoodsPort } from '../foods/foods.ts'
 import { fakeFoods } from '../foods/fake-foods.ts'
 import { apple, listed, schnitzel } from '../foods/foods.contract.ts'
 import { chooseInDiscardDialog, discardDialog, expectNotOnDialogEntry, noDialogOpen } from '../test/discard-dialog.ts'
-import { expectOneBackInAppBar, renderInAppBar } from '../test/render-in-app-bar.tsx'
+import { expectNoBack, expectOneBackInAppBar, renderInAppBar } from '../test/render-in-app-bar.tsx'
+import { closingTheTabIsWarned } from '../test/unload-warning.ts'
 import { cssRule, matchesWideRule } from '../test/css-rule.ts'
 import { expectKitCheckbox } from '../test/kit-checkbox.ts'
 import { clearKitSearchBar, expectKitSearchBar } from '../test/kit-search-bar.ts'
@@ -15,7 +16,7 @@ import { FoodsScreen } from './FoodsScreen.tsx'
 /** The FoodsScreen with the open form kept in state, as the router keeps it in the URL. */
 function Foods({ foods: port }: { foods: FoodsPort }) {
   const [form, setForm] = useState<'new' | nutrition.FoodId | undefined>()
-  return <FoodsScreen foods={port} form={form} onOpenForm={setForm} onCloseForm={() => setForm(undefined)} onLeave={() => {}} />
+  return <FoodsScreen foods={port} form={form} onOpenForm={setForm} onCloseForm={() => setForm(undefined)} />
 }
 
 describe('FoodsScreen list', () => {
@@ -345,12 +346,12 @@ describe('FoodsScreen delete', () => {
 })
 
 describe('FoodsScreen back arrow', () => {
-  it('has one Back in the list and one in the form, and no other', async () => {
+  it('has no Back in the list, and one in the form', async () => {
     const foods = fakeFoods()
     await foods.add(schnitzel)
     renderInAppBar(<Foods foods={foods} />)
     await screen.findByRole('listitem')
-    expectOneBackInAppBar()
+    expectNoBack()
     fireEvent.click(screen.getByRole('button', { name: 'Add food' }))
     expectOneBackInAppBar()
   })
@@ -364,7 +365,7 @@ describe('FoodsScreen back arrow', () => {
     expectOneBackInAppBar()
   })
 
-  it('has one Back when the list fails to load', async () => {
+  it('has no Back when the list fails to load', async () => {
     const foods: FoodsPort = {
       ...fakeFoods(),
       watch(_listener, onError) {
@@ -374,16 +375,34 @@ describe('FoodsScreen back arrow', () => {
     }
     renderInAppBar(<Foods foods={foods} />)
     await screen.findByRole('alert')
+    expectNoBack()
+  })
+
+  it('has no Back while the list loads', () => {
+    renderInAppBar(<Foods foods={{ ...fakeFoods(), watch: () => () => {} }} />)
+    expectNoBack()
+  })
+
+  it('has one Back on the Food form while the list loads', () => {
+    renderInAppBar(<FoodsScreen foods={{ ...fakeFoods(), watch: () => () => {} }} form="new" onOpenForm={() => {}} onCloseForm={() => {}} />)
     expectOneBackInAppBar()
   })
 
-  it('has one Back while the list loads', () => {
-    renderInAppBar(<Foods foods={{ ...fakeFoods(), watch: () => () => {} }} />)
+  it('has one Back on the Food form when the list fails to load', async () => {
+    const foods: FoodsPort = {
+      ...fakeFoods(),
+      watch(_listener, onError) {
+        onError?.(new Error('boom'))
+        return () => {}
+      },
+    }
+    renderInAppBar(<FoodsScreen foods={foods} form="new" onOpenForm={() => {}} onCloseForm={() => {}} />)
+    await screen.findByRole('alert')
     expectOneBackInAppBar()
   })
 
   it('has one Back when the Food is no longer there', async () => {
-    renderInAppBar(<FoodsScreen foods={fakeFoods()} form={'gone' as nutrition.FoodId} onOpenForm={() => {}} onCloseForm={() => {}} onLeave={() => {}} />)
+    renderInAppBar(<FoodsScreen foods={fakeFoods()} form={'gone' as nutrition.FoodId} onOpenForm={() => {}} onCloseForm={() => {}} />)
     await screen.findByText('That Food is no longer there.')
     expectOneBackInAppBar()
   })
@@ -457,13 +476,8 @@ describe('FoodsScreen leaving the form', () => {
 
   it('raises the browser warning on unload only while there are unsaved changes', async () => {
     await opened()
-    const unload = () => {
-      const event = new Event('beforeunload', { cancelable: true })
-      window.dispatchEvent(event)
-      return event.defaultPrevented
-    }
-    expect(unload()).toBe(false)
+    expect(closingTheTabIsWarned()).toBe(false)
     fill('Place (optional)', 'Home')
-    await waitFor(() => expect(unload()).toBe(true))
+    await waitFor(() => expect(closingTheTabIsWarned()).toBe(true))
   })
 })
