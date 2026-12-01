@@ -137,8 +137,8 @@ describe('FoodsScreen add', () => {
     renderInAppBar(<Foods foods={foods} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Add food' }))
     fill('Name', ' Falafel ')
-    fill('Place', 'Corner stall')
-    fill('Serving label', '1 pita')
+    fill('Place (optional)', 'Corner stall')
+    fill('Serving label (optional)', '1 pita')
     fillNutrition('450', '15', '55', '18')
     fireEvent.click(screen.getByLabelText('Estimated'))
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -222,8 +222,8 @@ describe('FoodsScreen edit', () => {
   it('opens the same form prefilled with the Food', async () => {
     await opened()
     expect(screen.getByLabelText('Name')).toHaveValue('Canteen schnitzel')
-    expect(screen.getByLabelText('Place')).toHaveValue('Work canteen')
-    expect(screen.getByLabelText('Serving label')).toHaveValue('1 plate')
+    expect(screen.getByLabelText('Place (optional)')).toHaveValue('Work canteen')
+    expect(screen.getByLabelText('Serving label (optional)')).toHaveValue('1 plate')
     expect(screen.getByLabelText('Calories (kcal)')).toHaveValue(620)
     expect(screen.getByLabelText('Protein (g)')).toHaveValue(34)
     expect(screen.getByLabelText('Carbs (g)')).toHaveValue(41)
@@ -246,8 +246,8 @@ describe('FoodsScreen edit', () => {
 
   it('clears the place and serving label when they are emptied', async () => {
     const foods = await opened()
-    fill('Place', '')
-    fill('Serving label', '')
+    fill('Place (optional)', '')
+    fill('Serving label (optional)', '')
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await screen.findByRole('listitem')
     const [food] = await listed(foods)
@@ -340,7 +340,7 @@ describe('FoodsScreen back arrow', () => {
     await foods.add(schnitzel)
     renderInAppBar(<Foods foods={foods} />)
     fireEvent.click(await screen.findByRole('button', { name: /Canteen schnitzel/ }))
-    await screen.findByLabelText('Place')
+    await screen.findByLabelText('Place (optional)')
     expectOneBackInAppBar()
   })
 
@@ -389,18 +389,18 @@ describe('FoodsScreen leaving the form', () => {
   it("asks 'Discard changes?' before leaving with unsaved changes, and keeps the edits on Keep editing", async () => {
     const confirm = vi.spyOn(window, 'confirm')
     await opened()
-    fill('Place', 'Home')
+    fill('Place (optional)', 'Home')
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
     const dialog = discardDialog()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Keep editing' }))
     expect(noDialogOpen()).toBe(true)
-    expect(screen.getByLabelText('Place')).toHaveValue('Home')
+    expect(screen.getByLabelText('Place (optional)')).toHaveValue('Home')
     expect(confirm).not.toHaveBeenCalled()
   })
 
   it('discards the changes when the Member chooses Discard', async () => {
     await opened()
-    fill('Place', 'Home')
+    fill('Place (optional)', 'Home')
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
     chooseInDiscardDialog('Discard')
     expect(await screen.findByRole('listitem')).toHaveTextContent('Work canteen')
@@ -443,7 +443,7 @@ describe('FoodsScreen leaving the form', () => {
       return event.defaultPrevented
     }
     expect(unload()).toBe(false)
-    fill('Place', 'Home')
+    fill('Place (optional)', 'Home')
     await waitFor(() => expect(unload()).toBe(true))
   })
 })
