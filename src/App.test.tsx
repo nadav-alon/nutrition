@@ -88,7 +88,7 @@ describe('App routes', () => {
     const nav = () => screen.getByRole('navigation', { name: 'Main' })
     expect(within(nav()).getByRole('link', { name: 'Day' })).toHaveAttribute('aria-current', 'page')
     fireEvent.click(within(nav()).getByRole('link', { name: 'Foods' }))
-    await screen.findByRole('button', { name: 'Back' })
+    await screen.findByRole('button', { name: 'Add food' })
     expect(within(nav()).getByRole('link', { name: 'Foods' })).toHaveAttribute('aria-current', 'page')
     fireEvent.click(within(nav()).getByRole('link', { name: 'Targets' }))
     expect(location.hash).toBe('#/targets')
@@ -128,7 +128,7 @@ describe('App routes', () => {
   it('leaves the Day screen in one back, however the Member moved between Days', async () => {
     location.hash = '#/foods'
     render(<App {...ports()} />)
-    await screen.findByRole('button', { name: 'Back' })
+    await screen.findByRole('button', { name: 'Add food' })
     history.pushState({ from: '#/foods' }, '', `#/day/${previousDay(today)}`)
     dispatchEvent(new PopStateEvent('popstate'))
     await screen.findByRole('button', { name: 'Previous day' })
@@ -145,7 +145,7 @@ describe('App routes', () => {
     expect(history.length).toBe(before)
     history.back()
     await waitFor(() => expect(location.hash).toBe('#/foods'))
-    await screen.findByRole('button', { name: 'Back' })
+    await screen.findByRole('button', { name: 'Add food' })
   })
 
   it("leaves a route meaning today when the Member comes back to today's Day", () => {
@@ -301,7 +301,7 @@ describe('App routes', () => {
     render(<App {...ports()} />)
     fireEvent.click(screen.getByRole('link', { name: 'Foods' }))
     expect(location.hash).toBe('#/foods')
-    await screen.findByRole('button', { name: 'Back' })
+    await screen.findByRole('button', { name: 'Add food' })
     history.back()
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Today' })).toBeInTheDocument())
     fireEvent.click(screen.getByRole('link', { name: 'Targets' }))
@@ -309,32 +309,19 @@ describe('App routes', () => {
     expect(screen.queryByRole('heading', { name: 'Today' })).toBeNull()
   })
 
-  it.each(['Foods', 'Targets'])('goes back from %s to the Day that was being viewed, by history', async (name) => {
+  it.each(['Foods', 'Targets'])('goes back from %s to the Day that was being viewed, by the system back', async (name) => {
     location.hash = `#/day/${previousDay(today)}`
     render(<App {...ports()} />)
     const push = vi.spyOn(history, 'pushState')
     fireEvent.click(screen.getByRole('link', { name }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Back' }))
+    history.back()
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Yesterday' })).toBeInTheDocument())
     expect(location.hash).toBe(`#/day/${previousDay(today)}`)
     expect(push).toHaveBeenCalledTimes(1)
     push.mockRestore()
   })
 
-  it('leaves the Day history as it was when Back from Foods is followed by the system back', async () => {
-    location.hash = `#/day/${previousDay(today)}`
-    render(<App {...ports()} />)
-    const depth = history.length
-    fireEvent.click(screen.getByRole('link', { name: 'Foods' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Back' }))
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Yesterday' })).toBeInTheDocument())
-    expect(history.length).toBe(depth + 1)
-    history.back()
-    await waitFor(() => expect(location.hash).not.toBe(`#/day/${previousDay(today)}`))
-    expect(location.hash).not.toMatch(/foods/)
-  })
-
-  it('goes Yesterday → Foods → Edit food, then Back and Back return to Foods and then Yesterday', async () => {
+  it('goes Yesterday → Foods → Edit food, then Back and the system back return to Foods and then Yesterday', async () => {
     const p = ports()
     const id = await p.foods.add({
       name: 'Apple',
@@ -348,7 +335,7 @@ describe('App routes', () => {
     expect(location.hash).toBe(`#/foods/${id}`)
     fireEvent.click(await screen.findByRole('button', { name: 'Back' }))
     await waitFor(() => expect(location.hash).toBe('#/foods'))
-    fireEvent.click(await screen.findByRole('button', { name: 'Back' }))
+    history.back()
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Yesterday' })).toBeInTheDocument())
     expect(location.hash).toBe(`#/day/${previousDay(today)}`)
   })

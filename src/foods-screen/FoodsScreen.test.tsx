@@ -15,7 +15,7 @@ import { FoodsScreen } from './FoodsScreen.tsx'
 /** The FoodsScreen with the open form kept in state, as the router keeps it in the URL. */
 function Foods({ foods: port }: { foods: FoodsPort }) {
   const [form, setForm] = useState<'new' | nutrition.FoodId | undefined>()
-  return <FoodsScreen foods={port} form={form} onOpenForm={setForm} onCloseForm={() => setForm(undefined)} onLeave={() => {}} />
+  return <FoodsScreen foods={port} form={form} onOpenForm={setForm} onCloseForm={() => setForm(undefined)} />
 }
 
 describe('FoodsScreen list', () => {
@@ -345,12 +345,12 @@ describe('FoodsScreen delete', () => {
 })
 
 describe('FoodsScreen back arrow', () => {
-  it('has one Back in the list and one in the form, and no other', async () => {
+  it('has no Back in the list, and one in the form', async () => {
     const foods = fakeFoods()
     await foods.add(schnitzel)
     renderInAppBar(<Foods foods={foods} />)
     await screen.findByRole('listitem')
-    expectOneBackInAppBar()
+    expect(screen.queryByRole('button', { name: /back/i })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Add food' }))
     expectOneBackInAppBar()
   })
@@ -364,7 +364,7 @@ describe('FoodsScreen back arrow', () => {
     expectOneBackInAppBar()
   })
 
-  it('has one Back when the list fails to load', async () => {
+  it('has no Back when the list fails to load', async () => {
     const foods: FoodsPort = {
       ...fakeFoods(),
       watch(_listener, onError) {
@@ -374,16 +374,16 @@ describe('FoodsScreen back arrow', () => {
     }
     renderInAppBar(<Foods foods={foods} />)
     await screen.findByRole('alert')
-    expectOneBackInAppBar()
+    expect(screen.queryByRole('button', { name: /back/i })).toBeNull()
   })
 
-  it('has one Back while the list loads', () => {
+  it('has no Back while the list loads', () => {
     renderInAppBar(<Foods foods={{ ...fakeFoods(), watch: () => () => {} }} />)
-    expectOneBackInAppBar()
+    expect(screen.queryByRole('button', { name: /back/i })).toBeNull()
   })
 
   it('has one Back when the Food is no longer there', async () => {
-    renderInAppBar(<FoodsScreen foods={fakeFoods()} form={'gone' as nutrition.FoodId} onOpenForm={() => {}} onCloseForm={() => {}} onLeave={() => {}} />)
+    renderInAppBar(<FoodsScreen foods={fakeFoods()} form={'gone' as nutrition.FoodId} onOpenForm={() => {}} onCloseForm={() => {}} />)
     await screen.findByText('That Food is no longer there.')
     expectOneBackInAppBar()
   })

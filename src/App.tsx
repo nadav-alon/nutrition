@@ -87,7 +87,6 @@ export function App({ log: store, foods, targets, settings, googleHealth }: AppP
           form={route.form}
           onOpenForm={(form) => go({ name: 'foods', form })}
           onCloseForm={() => back({ name: 'foods' })}
-          onLeave={leaveToDay}
         />
       )}
       {route.name === 'targets' && <TargetsScreen targets={targets} settings={settings} onLeave={leaveToDay} />}
