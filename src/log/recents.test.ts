@@ -58,10 +58,33 @@ describe('recents', () => {
     expect(recents(entries, live, 'lunch').map((r) => r.name)).toEqual(['Cake', 'Tea', 'Toast'])
   })
 
-  it('keeps at most 10, the newest', () => {
+  it('takes a Quick Entry\'s details from its newest occurrence when an older one is at the current Meal Type', () => {
+    const newest: LogEntry = {
+      ...quick('Cake'),
+      servings: servings(2),
+      nutrition: { kcal: kcal(500), proteinG: grams(10), carbsG: grams(60), fatG: grams(20) },
+      estimated: true,
+    }
+    const older: LogEntry = { ...quick('cake'), mealType: 'breakfast' }
+    const result = recents([quick('Tea'), newest, older], live, 'breakfast')
+    expect(result).toEqual([
+      { kind: 'quick', name: 'Cake', perServing: { kcal: 250, proteinG: 5, carbsG: 30, fatG: 10 }, estimated: true },
+      expect.objectContaining({ name: 'Tea' }),
+    ])
+  })
+
+  it('keeps at most 10, the top ranked', () => {
     const result = recents(Array.from({ length: MAX_RECENTS + 2 }, (_, i) => quick(`Thing ${i}`)), live, 'lunch')
     expect(result).toHaveLength(MAX_RECENTS)
     expect(result[MAX_RECENTS - 1]?.name).toBe(`Thing ${MAX_RECENTS - 1}`)
+  })
+
+  it('applies the limit after ranking, so a more often logged older item displaces a newer one', () => {
+    const things = Array.from({ length: MAX_RECENTS }, (_, i) => quick(`Thing ${i}`))
+    const result = recents([...things, quick('Old favourite'), quick('old favourite')], live, 'lunch')
+    expect(result).toHaveLength(MAX_RECENTS)
+    expect(result[0]?.name).toBe('Old favourite')
+    expect(result.map((r) => r.name)).not.toContain(`Thing ${MAX_RECENTS - 1}`)
   })
 
   it('drops a Food entry whose Food is no longer live, before applying the limit', () => {
