@@ -41,7 +41,7 @@ A `#/log?…` link, carrying a name, place, per-Serving Nutrition and an Estimat
 _Avoid_: deep link, prefill link
 
 **Recents**:
-The last distinct things the Member logged, Foods and Quick Entries alike, offered for logging again.
+The distinct things the Member logged lately, Foods and Quick Entries alike, offered for logging again: those eaten under the current Meal Type first, then the most often logged, ties by most recent.
 Logging a Quick Entry again makes a new Quick Entry with the same name, Nutrition and Estimated flag.
 _Avoid_: history, favourites
 
