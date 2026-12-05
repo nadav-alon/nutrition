@@ -69,6 +69,22 @@ describe('LogScreen Recents', () => {
     expect(await within(recentsSection).findByText('Schnitzel plate')).toBeInTheDocument()
     expect(within(recentsSection).getByText('Toast')).toBeInTheDocument()
   })
+
+  it('puts what was logged under the Meal Type of the current time first', async () => {
+    const orderAt = async (now: Date) => {
+      const { unmount } = await setup({ now })
+      const recentsSection = await screen.findByRole('region', { name: 'Recents' })
+      await within(recentsSection).findByText('Schnitzel plate')
+      const names = within(recentsSection).getAllByRole('listitem').map((row) => row.textContent ?? '')
+      unmount()
+      return names
+    }
+    const indexIn = (names: readonly string[], text: string) => names.findIndex((n) => n.includes(text))
+    const lunchtime = await orderAt(NOW)
+    expect(indexIn(lunchtime, 'Schnitzel plate')).toBeLessThan(indexIn(lunchtime, 'Toast'))
+    const morning = await orderAt(new Date(2026, 2, 10, 8, 0))
+    expect(indexIn(morning, 'Toast')).toBeLessThan(indexIn(morning, 'Schnitzel plate'))
+  })
 })
 
 describe('LogScreen with nothing typed', () => {
