@@ -16,6 +16,7 @@ import { matches } from '../foods/matches.ts'
 import { supportingLine } from '../foods/supporting-line.ts'
 import { errorMessage } from '../error-message.ts'
 import type { LogEntry, LogStore } from '../log/log-store.ts'
+import { guessMealType } from '../meal-type.ts'
 import { mealTypeLabel } from '../log/meal-type-label.ts'
 import { recents, type Recent } from '../log/recents.ts'
 import { ConfirmStep, type Picked } from './ConfirmStep.tsx'
@@ -134,7 +135,7 @@ export function LogScreen({ log, foods, day, now, onDone, onSaved, estimate }: L
   const typed = query.trim()
   const found = typed === '' ? [] : savedFoods.filter((food) => matches(food, query))
   const foodsById = new Map(savedFoods.map((food) => [food.id, food]))
-  const offered = recents(recentEntries, foodsById).flatMap((recent) => recentRow(recent, foodsById) ?? [])
+  const offered = recents(recentEntries, foodsById, guessMealType(now)).flatMap((recent) => recentRow(recent, foodsById) ?? [])
   const offeredFoodIds = new Set(offered.map((row) => row.key))
   // Foods not already offered as a Recent, by name, so a Food never logged can be found without typing.
   const remainingFoodRows = savedFoods
