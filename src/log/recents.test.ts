@@ -46,6 +46,11 @@ describe('recents', () => {
     expect(recents([food('Cake', 'a'), quick('Cake')], live)).toHaveLength(2)
   })
 
+  it('ranks the more often logged first, ties newest first', () => {
+    const result = recents([quick('Tea'), quick('Cake'), food('Soup', 'b'), quick('cake'), food('Soup', 'b'), food('Schnitzel', 'a')], live)
+    expect(result.map((r) => r.name)).toEqual(['Cake', 'Soup', 'Tea', 'Schnitzel'])
+  })
+
   it('keeps at most 10, the newest', () => {
     const result = recents(Array.from({ length: MAX_RECENTS + 2 }, (_, i) => quick(`Thing ${i}`)), live)
     expect(result).toHaveLength(MAX_RECENTS)

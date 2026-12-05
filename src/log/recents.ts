@@ -13,9 +13,14 @@ export const MAX_RECENTS = 10
 
 const quickEntryKey = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase()
 
+interface Candidate {
+  readonly recent: Recent
+  count: number
+}
+
 /**
- * The distinct things to offer for logging again, from `entries` (newest first): the newest
- * occurrence of each, newest first, at most `MAX_RECENTS`. A Food entry whose Food is not in
+ * The distinct things to offer for logging again, from `entries` (newest first): the most often
+ * logged first, ties by newest occurrence, at most `MAX_RECENTS`. A Food entry whose Food is not in
  * `liveFoods` is dropped; the rest carry the live Food's current name. A Quick Entry, identified by
  * its name ignoring case and whitespace, carries the name, per-Serving Nutrition and Estimated flag of its newest
  * occurrence.
@@ -24,28 +29,32 @@ export function recents(
   entries: readonly LogEntry[],
   liveFoods: ReadonlyMap<platformNutrition.FoodId, Pick<platformNutrition.Food, 'name'>>,
 ): readonly Recent[] {
-  const seenFoods = new Set<platformNutrition.FoodId>()
-  const seenQuickEntries = new Set<string>()
-  const result: Recent[] = []
+  const candidates = new Map<string, Candidate>()
   for (const entry of entries) {
-    if (result.length === MAX_RECENTS) break
     const { source } = entry
+    let key: string
+    let recent: Recent
     if (source.kind === 'food') {
       const food = liveFoods.get(source.foodId)
-      if (!food || seenFoods.has(source.foodId)) continue
-      seenFoods.add(source.foodId)
-      result.push({ kind: 'food', foodId: source.foodId, name: food.name })
+      if (!food) continue
+      key = `food:${source.foodId}`
+      recent = { kind: 'food', foodId: source.foodId, name: food.name }
     } else {
-      const key = quickEntryKey(entry.name)
-      if (seenQuickEntries.has(key)) continue
-      seenQuickEntries.add(key)
-      result.push({
+      key = `quick:${quickEntryKey(entry.name)}`
+      recent = {
         kind: 'quick',
         name: entry.name,
         perServing: rescaleNutrition(entry.nutrition, entry.servings, servings(1)),
         ...(entry.estimated && { estimated: true as const }),
-      })
+      }
     }
+    const seen = candidates.get(key)
+    if (seen) seen.count += 1
+    else candidates.set(key, { recent, count: 1 })
   }
-  return result
+  // Map order is newest first and the sort is stable, so equal counts stay newest first.
+  return [...candidates.values()]
+    .sort((a, b) => b.count - a.count)
+    .slice(0, MAX_RECENTS)
+    .map((candidate) => candidate.recent)
 }
