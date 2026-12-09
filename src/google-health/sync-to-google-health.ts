@@ -8,8 +8,9 @@ import type { GoogleHealth } from './google-health.ts'
 export type GoogleHealthError = NotLinkedError | NotConnectedError | HealthRequestError
 
 /**
- * What a run of `syncToGoogleHealth` did. `queued` is how many entries still have push work
- * outstanding afterwards, for the Sync chip.
+ * What a run of `syncToGoogleHealth` did. `pushed` and `queued` count data-point pushes, not entries:
+ * a Drink is two (nutrition and hydration). `queued` is how many pushes are still outstanding
+ * afterwards, for the Sync chip.
  */
 export type SyncResult =
   | { readonly status: 'not-connected'; readonly queued: number }
