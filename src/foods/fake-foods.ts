@@ -43,8 +43,9 @@ export function fakeFoods(): FakeFoods {
     },
     async edit(id, changes) {
       const food = liveFood(id)
-      const { place, servingLabel, ...rest } = changes
+      const { place, servingLabel, itemId, ...rest } = changes
       const next: SavedFood = { ...food, ...rest }
+      if (itemId !== undefined) next.itemId = itemId ?? undefined
       if (place !== undefined) next.place = place ?? undefined
       if (servingLabel !== undefined) next.servingLabel = servingLabel ?? undefined
       saved.set(id, next)

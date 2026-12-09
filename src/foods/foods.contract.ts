@@ -106,6 +106,16 @@ export function foodsContract(name: string, open: () => Promise<Foods>) {
       expect(food?.servingLabel).toBeUndefined()
     })
 
+    it('links a Food to an Item on add, relinks it on edit and clears the link with null', async () => {
+      const foods = await open()
+      const id = await foods.add({ ...apple, itemId: core.itemId('item-1') })
+      expect((await listed(foods, (l) => l.length > 0))[0]?.itemId).toBe('item-1')
+      await foods.edit(id, { itemId: core.itemId('item-2') })
+      expect((await listed(foods, (l) => l[0]?.itemId === 'item-2'))[0]?.itemId).toBe('item-2')
+      await foods.edit(id, { itemId: null })
+      expect((await listed(foods, (l) => l[0]?.itemId === undefined))[0]?.itemId).toBeUndefined()
+    })
+
     it('rejects an edit of a Food that does not exist', async () => {
       const foods = await open()
       await expect(foods.edit(nutrition.foodId('missing'), { name: 'Ghost' })).rejects.toThrow()

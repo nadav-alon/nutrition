@@ -13,13 +13,14 @@ export interface FoodFields {
   itemId?: core.ItemId
 }
 
-/** Changes to a Food: what is given replaces what was there, and `null` clears the place or serving label. */
+/** Changes to a Food: what is given replaces what was there, and `null` clears the place, serving label or Item link. */
 export interface FoodChanges {
   name?: string
   place?: string | null
   servingLabel?: string | null
   perServing?: nutrition.Nutrition
   estimated?: boolean
+  itemId?: core.ItemId | null
 }
 
 /** A live Food as the Household sees it. */
