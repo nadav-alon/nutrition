@@ -165,6 +165,17 @@ export function DayScreen({ log, targets, water, settings, now, day: viewed, onD
     (memberTargets === null || Object.values(memberTargets).every((value) => value === undefined))
   const entries = dayEntries.status === 'loaded' ? dayEntries.entries : null
   const total = (key: MacroKey) => sumNutrition(entries ?? [], key)
+  // Water does not depend on the log: drinks count as 0 until the entries load.
+  const hydration = (
+    <HydrationSection
+      water={water}
+      settings={settings}
+      now={now}
+      day={viewed}
+      targetMl={memberTargets?.hydrationMl}
+      drinksMl={(entries ?? []).reduce((sum, entry) => sum + (entry.mlPerServing ?? 0) * entry.servings, 0)}
+    />
+  )
   const kcalEaten = nutrition.kcal(total('kcal'))
   const kcalTarget = memberTargets?.kcal
   return (
@@ -261,9 +272,15 @@ export function DayScreen({ log, targets, water, settings, now, day: viewed, onD
         </p>
       ) : null}
       {dayEntries.status === 'error' ? (
-        <p>Log unavailable.</p>
+        <>
+          <p>Log unavailable.</p>
+          {hydration}
+        </>
       ) : entries === null ? (
-        <p>Loading…</p>
+        <>
+          <p>Loading…</p>
+          {hydration}
+        </>
       ) : (
         <>
           <div class="day-summary">
@@ -275,14 +292,7 @@ export function DayScreen({ log, targets, water, settings, now, day: viewed, onD
               ))}
             </div>
           </div>
-          <HydrationSection
-            water={water}
-            settings={settings}
-            now={now}
-            day={viewed}
-            targetMl={memberTargets?.hydrationMl}
-            drinksMl={entries.reduce((sum, entry) => sum + (entry.mlPerServing ?? 0) * entry.servings, 0)}
-          />
+          {hydration}
           {entries.length === 0 ? (
             <p>Nothing logged this day.</p>
           ) : (
