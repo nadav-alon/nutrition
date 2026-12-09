@@ -10,7 +10,7 @@ import { SearchBar } from 'household-ui/ui/SearchBar.tsx'
 import { type Day } from '../day.ts'
 import type { EstimateLink } from '../estimate-link.ts'
 import type { Foods, SavedFood } from '../foods/foods.ts'
-import type { Items, SavedItem } from '../items/items.ts'
+import type { ItemState, Items, SavedItem } from '../items/items.ts'
 import { BackArrow } from '../BackArrow.tsx'
 import { estimatedMark } from '../foods/EstimatedMark.tsx'
 import { byName, matches } from '../foods/matches.ts'
@@ -60,6 +60,13 @@ interface PickRowFields {
   perServing: nutrition.Nutrition
   estimated: boolean
   picked: Picked
+}
+
+/** The State an Item moves to when the Member reports it used; none for an Item that is already out. */
+const NEXT_STATE: Record<ItemState, { state: ItemState; label: string } | undefined> = {
+  enough: { state: 'running low', label: 'Running low' },
+  'running low': { state: 'out', label: 'Out' },
+  out: undefined,
 }
 
 /** The confirm step's subject for a saved Food. */
@@ -170,13 +177,19 @@ export function LogScreen({ log, foods, items, day, now, onDone, onSaved, estima
     try {
       const values = defaultConfirmValues(day, now)
       const id = await logPicked(log, row.picked, values)
+      const text = `Logged ${row.name} to ${mealTypeLabel(values.mealType)}`
+      // The snackbar holds one action: the linked Item's next State when it has one, otherwise Undo.
+      const itemId = row.picked.source.kind === 'food' ? foodsById.get(row.picked.source.foodId)?.itemId : undefined
+      const item = itemId === undefined ? undefined : savedItems.find((candidate) => candidate.id === itemId)
+      const next = item === undefined ? undefined : NEXT_STATE[item.state]
+      // The snackbar outlives this screen, so a failure is reported on the snackbar, not in screen state.
+      const reportFailure = (fallback: string) => (err: unknown) => showSnackbar({ text: errorMessage(err, fallback) })
       showSnackbar({
-        text: `Logged ${row.name} to ${mealTypeLabel(values.mealType)}`,
-        action: {
-          label: 'Undo',
-          // The snackbar outlives this screen, so an undo failure is reported on the snackbar, not in screen state.
-          onAction: () => void log.softDelete(id).catch((err: unknown) => showSnackbar({ text: errorMessage(err, 'Could not undo.') })),
-        },
+        text,
+        action:
+          item !== undefined && next !== undefined
+            ? { label: next.label, onAction: () => void items.setState(item.id, next.state).catch(reportFailure('Could not update stock.')) }
+            : { label: 'Undo', onAction: () => void log.softDelete(id).catch(reportFailure('Could not undo.')) },
       })
     } catch (err) {
       setActionError(errorMessage(err, 'Could not save.'))

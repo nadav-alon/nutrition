@@ -6,6 +6,7 @@ import { core, nutrition } from 'data-platform'
 import { day, dayEnd, dayStart, type Day } from '../day.ts'
 import { fakeFoods } from '../foods/fake-foods.ts'
 import { fakeItems } from '../items/fake-items.ts'
+import type { ItemState } from '../items/items.ts'
 import type { FoodFields, Foods, SavedFood } from '../foods/foods.ts'
 import { fakeLogStore } from '../log/fake-log-store.ts'
 import type { LogEntry, LogStore } from '../log/log-store.ts'
@@ -1202,6 +1203,67 @@ describe('LogScreen Catalogue Items', () => {
     const foodsGroup = await screen.findByRole('region', { name: 'Foods' })
     expect(within(foodsGroup).getByText('Yotvata PRO coffee protein drink')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Catalogue items' })).toBeNull()
+  })
+})
+
+describe('LogScreen stock actions after logging a Food linked to an Item', () => {
+  /** Renders the screen with a Protein drink Food linked to an Item in `state`, already logged once so it is a Recent. */
+  const logLinked = async (state: ItemState) => {
+    const foods = fakeFoods()
+    const log = fakeLogStore()
+    const items = fakeItems()
+    const item = items.seed('Protein drink', undefined, state)
+    const foodId = await foods.add({ ...schnitzelFields, name: 'Protein drink', itemId: item })
+    await log.create({ ...schnitzel, name: 'Protein drink', source: { kind: 'food', foodId } })
+    renderInAppBar(
+      <>
+        <LogScreen log={log} foods={foods} items={items} day={TODAY} now={NOW} onDone={vi.fn()} />
+        <SnackbarHost />
+      </>,
+    )
+    return { items }
+  }
+  const relogOf = async (name: string) => within((await screen.findByText(name)).closest('li')!).getByRole('button', { name: /^Log .* now$/ })
+  const stateOf = async (items: ReturnType<typeof fakeItems>) => new Promise<ItemState>((resolve) => { const stop = items.watch((list) => { queueMicrotask(() => stop()); resolve(list[0]!.state) }) })
+
+  it('offers Running low for an Item that is enough, and tapping it sets that State', async () => {
+    const { items } = await logLinked('enough')
+    fireEvent.click(await relogOf('Protein drink'))
+    expect(await screen.findByText('Logged Protein drink to Lunch')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Running low' }))
+    await waitFor(async () => expect(await stateOf(items)).toBe('running low'))
+  })
+
+  it('offers Out for an Item that is running low, and tapping it sets that State', async () => {
+    const { items } = await logLinked('running low')
+    fireEvent.click(await relogOf('Protein drink'))
+    await screen.findByText('Logged Protein drink to Lunch')
+    expect(screen.queryByRole('button', { name: 'Running low' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Out' }))
+    await waitFor(async () => expect(await stateOf(items)).toBe('out'))
+  })
+
+  it('offers no stock action for an Item that is out', async () => {
+    await logLinked('out')
+    fireEvent.click(await relogOf('Protein drink'))
+    await screen.findByText('Logged Protein drink to Lunch')
+    expect(screen.queryByRole('button', { name: 'Running low' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Out' })).toBeNull()
+  })
+
+  it('leaves the State alone when the action is not tapped', async () => {
+    const { items } = await logLinked('enough')
+    fireEvent.click(await relogOf('Protein drink'))
+    await screen.findByText('Logged Protein drink to Lunch')
+    expect(await stateOf(items)).toBe('enough')
+  })
+
+  it('shows the plain snackbar with Undo for a Food with no Item', async () => {
+    await setup()
+    fireEvent.click(await relogOf('Schnitzel plate'))
+    await screen.findByText('Logged Schnitzel plate to Lunch')
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Running low' })).toBeNull()
   })
 })
 
