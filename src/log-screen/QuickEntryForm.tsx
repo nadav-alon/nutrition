@@ -105,6 +105,8 @@ export function QuickEntryForm({ log, foods, day, now, estimate, initialName, it
   /** What became of the barcode lookup: still asking, prefilled, or why the fields were left for typing. */
   const [lookup, setLookup] = useState<'none' | 'asking' | 'found' | 'unknown' | 'failed'>(barcode !== undefined && lookUpProduct !== undefined ? 'asking' : 'none')
   const startName = useRef(name)
+  /** Whether the Member has ticked or unticked Estimated, after which a late answer leaves it alone. */
+  const estimatedTouched = useRef(false)
 
   useEffect(() => {
     if (barcode === undefined || lookUpProduct === undefined) return
@@ -117,7 +119,7 @@ export function QuickEntryForm({ log, foods, day, now, estimate, initialName, it
         setName((typed) => (typed === startName.current ? product.name : typed))
         setMacroText((typed) => Object.fromEntries(MACROS.map(({ key }) => [key, typed[key] === '' ? product.perServing[key] : typed[key]])) as MacroText)
         setServingLabel((typed) => (typed === '' ? (product.servingLabel ?? '') : typed))
-        setEstimated(true)
+        if (!estimatedTouched.current) setEstimated(true)
         setLookup('found')
       },
       () => current && setLookup('failed'),
@@ -251,7 +253,10 @@ export function QuickEntryForm({ log, foods, day, now, estimate, initialName, it
             />
           </>
         )}
-        <Checkbox label="Estimated" checked={estimated} onChange={(event) => setEstimated(event.currentTarget.checked)} />
+        <Checkbox label="Estimated" checked={estimated} onChange={(event) => {
+            estimatedTouched.current = true
+            setEstimated(event.currentTarget.checked)
+          }} />
         {fields}
         {error !== null && <p role="alert">{error}</p>}
         <Button type="submit" variant="filled" disabled={saving}>

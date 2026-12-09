@@ -1174,6 +1174,16 @@ describe('LogScreen Food prefilled from a barcode', () => {
     expect(screen.getByLabelText('Calories (kcal)')).toHaveValue(99)
   })
 
+  it('keeps Estimated as the Member set it while the lookup was still out', async () => {
+    let answer: (found: Awaited<ReturnType<ProductLookup>>) => void = () => {}
+    await openItem(() => new Promise((resolve) => (answer = resolve)))
+    fireEvent.click(screen.getByLabelText('Estimated'))
+    fireEvent.click(screen.getByLabelText('Estimated'))
+    answer({ name: 'Yotvata PRO', perServing: { kcal: '120', proteinG: '25', carbsG: '3', fatG: '1.5' } })
+    await waitFor(() => expect(screen.getByLabelText('Protein (g)')).toHaveValue(25))
+    expect(screen.getByLabelText('Estimated')).not.toBeChecked()
+  })
+
   it('leaves the fields empty with a note when the barcode is not known', async () => {
     await openItem(async () => undefined)
     expect(await screen.findByText('Open Food Facts does not know this barcode.')).toBeInTheDocument()
