@@ -38,8 +38,16 @@ export function HydrationSection({ water, settings, now, day, targetMl, drinksMl
   const [asking, setAsking] = useState(false)
   const [otherText, setOtherText] = useState('')
   const otherMl = nutrition.isMilliliters(Number(otherText)) && otherText.trim() !== '' ? nutrition.milliliters(Number(otherText)) : undefined
-  useEffect(() => water.watchDay(dayStart(day), dayEnd(day), setEntries), [water, day])
-  useEffect(() => settings.watchWaterSizes(setSizes, () => {}), [settings])
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [sizesError, setSizesError] = useState<string | null>(null)
+  useEffect(() => {
+    setLoadError(null)
+    return water.watchDay(dayStart(day), dayEnd(day), setEntries, (error) => setLoadError(errorMessage(error, 'Could not load water.')))
+  }, [water, day])
+  useEffect(() => {
+    setSizesError(null)
+    return settings.watchWaterSizes(setSizes, (error) => setSizesError(errorMessage(error, 'Could not load water sizes.')))
+  }, [settings])
 
   const totalMl = entries.reduce((sum, entry) => sum + entry.amountMl, drinksMl)
   const line = targetMl === undefined ? `${litres(totalMl)} L` : `${litres(totalMl)} / ${litres(targetMl)} L`
@@ -55,6 +63,17 @@ export function HydrationSection({ water, settings, now, day, targetMl, drinksMl
     })
   }
 
+  /** Logs water, telling the Member if it fails; true when it was logged. */
+  const tryLogWater = async (amountMl: nutrition.Milliliters): Promise<boolean> => {
+    try {
+      await logWater(amountMl)
+      return true
+    } catch (err) {
+      showSnackbar({ text: errorMessage(err, 'Could not add water.') })
+      return false
+    }
+  }
+
   const deleteEntry = async (entry: WaterEntry) => {
     await water.softDelete(entry.id)
     showDeletedWithUndo(`${entry.amountMl} ml of water`, () => water.restore(entry.id))
@@ -63,6 +82,8 @@ export function HydrationSection({ water, settings, now, day, targetMl, drinksMl
   return (
     <section aria-label="Hydration">
       <button type="button" aria-expanded={listing} onClick={() => setListing(!listing)}>{`Hydration ${line}`}</button>
+      {loadError === null ? null : <p>{loadError}</p>}
+      {sizesError === null ? null : <p>{sizesError}</p>}
       {listing ? (
         <ul class="entry-list">
           {entries.map((entry) => (
@@ -77,8 +98,8 @@ export function HydrationSection({ water, settings, now, day, targetMl, drinksMl
       ) : null}
       {sizes === null ? null : (
         <div>
-          <Button variant="tonal" onClick={() => void logWater(sizes.glassMl)}>{`Glass ${sizes.glassMl} ml`}</Button>
-          <Button variant="tonal" onClick={() => void logWater(sizes.bottleMl)}>{`Bottle ${sizes.bottleMl} ml`}</Button>
+          <Button variant="tonal" onClick={() => void tryLogWater(sizes.glassMl)}>{`Glass ${sizes.glassMl} ml`}</Button>
+          <Button variant="tonal" onClick={() => void tryLogWater(sizes.bottleMl)}>{`Bottle ${sizes.bottleMl} ml`}</Button>
           <Button variant="tonal" onClick={() => setAsking(true)}>Other</Button>
         </div>
       )}
@@ -87,9 +108,11 @@ export function HydrationSection({ water, settings, now, day, targetMl, drinksMl
           onSubmit={(event) => {
             event.preventDefault()
             if (otherMl === undefined) return
-            void logWater(otherMl)
-            setAsking(false)
-            setOtherText('')
+            void tryLogWater(otherMl).then((logged) => {
+              if (!logged) return
+              setAsking(false)
+              setOtherText('')
+            })
           }}
         >
           <TextField
