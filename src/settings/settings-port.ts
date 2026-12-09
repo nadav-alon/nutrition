@@ -29,6 +29,8 @@ export interface SettingsPort {
    * (200 ml glass, 946 ml bottle). Returns the function that stops listening.
    */
   watchWaterSizes(onChange: WaterSizesListener, onError: (error: Error) => void): () => void
-  /** Turns the Member's Google Health switch on or off. */
+  /** Turns the Member's Google Health switch on or off, leaving their water sizes as they were. */
   setGoogleHealthSync(on: boolean): Promise<void>
+  /** Sets the Member's glass and bottle sizes, leaving their Google Health switch as it was. */
+  setWaterSizes(sizes: WaterSizes): Promise<void>
 }

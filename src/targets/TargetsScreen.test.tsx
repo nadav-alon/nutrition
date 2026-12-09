@@ -280,7 +280,7 @@ describe('TargetsScreen', () => {
 
   describe('Push to Google Health switch', () => {
     it('is not shown until the settings port has reported, so a tap cannot act on a guessed state', async () => {
-      const settings: SettingsPort = { watchGoogleHealthSync: () => () => {}, watchWaterSizes: () => () => {}, setGoogleHealthSync: vi.fn() }
+      const settings: SettingsPort = { watchGoogleHealthSync: () => () => {}, watchWaterSizes: () => () => {}, setGoogleHealthSync: vi.fn(), setWaterSizes: vi.fn() }
       renderScreen({ settings })
       await screen.findByLabelText('Calories (kcal)')
       expect(screen.queryByRole('switch')).not.toBeInTheDocument()

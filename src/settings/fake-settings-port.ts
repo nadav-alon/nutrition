@@ -1,13 +1,9 @@
 import { nutrition } from 'data-platform'
 import type { GoogleHealthSyncListener, SettingsPort, WaterSizes, WaterSizesListener } from './settings-port.ts'
 
-/** A `SettingsPort` whose water sizes a test can set; a real Member sets them elsewhere. */
-export interface FakeSettingsPort extends SettingsPort {
-  setWaterSizes(sizes: Partial<WaterSizes>): void
-}
 
 /** An in-memory `SettingsPort`, starting with the switch off and the default water sizes. */
-export function fakeSettingsPort(): FakeSettingsPort {
+export function fakeSettingsPort(): SettingsPort {
   let on = false
   let sizes: WaterSizes = { glassMl: nutrition.DEFAULT_GLASS_ML, bottleMl: nutrition.DEFAULT_BOTTLE_ML }
   const listeners = new Set<GoogleHealthSyncListener>()
@@ -23,8 +19,8 @@ export function fakeSettingsPort(): FakeSettingsPort {
       onChange(sizes)
       return () => sizeListeners.delete(onChange)
     },
-    setWaterSizes(next) {
-      sizes = { ...sizes, ...next }
+    async setWaterSizes(next) {
+      sizes = next
       for (const listener of sizeListeners) listener(sizes)
     },
     async setGoogleHealthSync(next) {
