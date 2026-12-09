@@ -448,6 +448,15 @@ describe('LogScreen confirm step', () => {
     expect(logged).toMatchObject({ name: 'Toast', source: { kind: 'quick' }, servings: 2, nutrition: { kcal: 360 } })
   })
 
+  it('logging a Quick Entry drink Recent again keeps its ml per Serving', async () => {
+    const { log, onDone } = await setup({ extraEntries: [{ ...quickToast, name: 'Juice', mlPerServing: nutrition.milliliters(250) }] })
+    fireEvent.click(await screen.findByRole('button', { name: /^(?!Log ).*Juice/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(onDone).toHaveBeenCalled())
+    const logged = entriesOn(log, TODAY).find((entry) => entry.name === 'Juice' && entry.eatenAt.getTime() === NOW.getTime())
+    expect(logged).toMatchObject({ mlPerServing: 250 })
+  })
+
   it('logging an Estimated Quick Entry Recent again keeps it Estimated', async () => {
     const { log, onDone } = await setup({ extraEntries: [{ ...quickToast, name: 'Guess', estimated: true }] })
     fireEvent.click(await screen.findByRole('button', { name: /^(?!Log ).*Guess/ }))
