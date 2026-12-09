@@ -55,7 +55,7 @@ async function push(item: UnsyncedEntry, logStore: LogStore, googleHealth: Googl
   await logStore.recordPushed(entry.id, nutrition.googleHealthId(name))
 }
 
-/** The drink's hydration data point, worked like the nutrition one. */
+/** The drink's hydration data point, worked like the nutrition one. Its volume is rounded to whole ml, since Servings can be fractional. */
 async function pushHydration({ work, entry }: UnsyncedEntry, logStore: LogStore, googleHealth: GoogleHealth): Promise<void> {
   if (work !== 'create') {
     if (entry.hydrationGoogleHealthId === undefined) throw new Error(`Log Entry ${entry.id} has no hydration data point to remove`)
@@ -64,7 +64,7 @@ async function pushHydration({ work, entry }: UnsyncedEntry, logStore: LogStore,
     if (work === 'remove') return
   }
   if (entry.mlPerServing === undefined) throw new Error(`Log Entry ${entry.id} is not a Drink`)
-  const name = await googleHealth.createHydration({ amountMl: nutrition.milliliters(entry.mlPerServing * entry.servings), drankAt: entry.eatenAt })
+  const name = await googleHealth.createHydration({ amountMl: nutrition.milliliters(Math.round(entry.mlPerServing * entry.servings)), drankAt: entry.eatenAt })
   await logStore.recordHydrationPushed(entry.id, nutrition.googleHealthId(name))
 }
 

@@ -156,6 +156,14 @@ describe('syncToGoogleHealth hydration', () => {
     expect(health.hydrated.map(({ point }) => [point.amountMl, point.drankAt])).toEqual([[500, juice.eatenAt]])
   })
 
+  it('rounds a drink\'s fractional volume to whole ml', async () => {
+    const stores = { log: fakeLogStore(), water: fakeWaterLog() }
+    const health = fakeGoogleHealth({ connected: true })
+    await stores.log.create({ ...juice, mlPerServing: nutrition.milliliters(333), servings: servings(0.5) })
+    expect(await syncToGoogleHealth(stores, health)).toEqual({ status: 'synced', pushed: 2, queued: 0 })
+    expect(health.hydrated.map(({ point }) => point.amountMl)).toEqual([167])
+  })
+
   it('pushes no hydration for a Log Entry that is not a drink', async () => {
     const stores = { log: fakeLogStore(), water: fakeWaterLog() }
     const health = fakeGoogleHealth({ connected: true })
