@@ -19,10 +19,14 @@ export interface LogEntry {
   readonly googleHealthId?: nutrition.GoogleHealthId
   /** Set when the pushed data point no longer matches the entry; only meaningful alongside `googleHealthId`. Absent means it matches. */
   readonly googleHealthStale?: true
+  /** The Google Health hydration data point a drink entry was pushed as, apart from its nutrition data point. Absent means it has not been pushed. */
+  readonly hydrationGoogleHealthId?: nutrition.GoogleHealthId
+  /** Set when the pushed hydration data point no longer matches the entry; only meaningful alongside `hydrationGoogleHealthId`. */
+  readonly hydrationGoogleHealthStale?: true
 }
 
 /** What logging something needs: a Food's entry carries `source.foodId`, a Quick Entry's source is `{ kind: 'quick' }`. */
-export type NewLogEntry = Omit<LogEntry, 'id' | 'googleHealthId' | 'googleHealthStale'>
+export type NewLogEntry = Omit<LogEntry, 'id' | 'googleHealthId' | 'googleHealthStale' | 'hydrationGoogleHealthId' | 'hydrationGoogleHealthStale'>
 
 /** The only fields of a Log Entry that change after logging. */
 export type LogEntryEdit = Partial<Pick<LogEntry, 'servings' | 'mealType' | 'eatenAt'>>
@@ -97,6 +101,16 @@ export interface LogStore {
    * `googleHealthStale`. Works on a soft-deleted entry; rejects for one that does not exist.
    */
   recordRemoved(id: nutrition.LogEntryId): Promise<void>
+  /**
+   * Every entry with hydration push work outstanding, across Days, oldest eaten first, tagged like
+   * `unsynced()` but for the hydration data point: only a drink (an entry with `mlPerServing`) is
+   * created, and a deleted entry is queued to be removed while it carries `hydrationGoogleHealthId`.
+   */
+  unsyncedHydration(): Promise<readonly UnsyncedEntry[]>
+  /** Like `recordPushed`, for the hydration data point. */
+  recordHydrationPushed(id: nutrition.LogEntryId, googleHealthId: nutrition.GoogleHealthId): Promise<void>
+  /** Like `recordRemoved`, for the hydration data point. */
+  recordHydrationRemoved(id: nutrition.LogEntryId): Promise<void>
 }
 
 /** Throws unless `entry` is fit to be logged: positive servings and a name. Both adapters refuse the same entries. */

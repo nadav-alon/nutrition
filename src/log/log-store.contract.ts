@@ -396,6 +396,51 @@ export function logStoreContract(name: string, makeStore: () => Promise<LogStore
       })
     })
 
+    describe('the Google Health hydration queue', () => {
+      const pushed = nutrition.googleHealthId('users/me/dataTypes/hydration-log/dataPoints/1')
+      const juice: NewLogEntry = { ...quickToast, name: 'Juice', mlPerServing: nutrition.milliliters(250) }
+      const queue = async () => (await store.unsyncedHydration()).map(({ work, entry }) => [work, entry.name])
+
+      it('holds only drinks never pushed, tagged create, and leaves out non-drinks', async () => {
+        await store.create(quickToast)
+        await store.create(juice)
+        expect(await queue()).toEqual([['create', 'Juice']])
+      })
+
+      it('keeps a drink queued for nutrition and hydration separately', async () => {
+        const id = await store.create(juice)
+        await store.recordHydrationPushed(id, pushed)
+        expect(await queue()).toEqual([])
+        expect((await store.unsynced()).map(({ work }) => work)).toEqual(['create'])
+      })
+
+      it('marks the hydration data point stale when servings or eaten time change, not Meal Type alone', async () => {
+        const id = await store.create(juice)
+        await store.recordHydrationPushed(id, pushed)
+        await store.update(await entryOf(store, id), { mealType: 'dinner' })
+        expect(await queue()).toEqual([])
+        await store.update(await entryOf(store, id), { servings: servings(2) })
+        expect(await queue()).toEqual([['replace', 'Juice']])
+        await store.recordHydrationPushed(id, pushed)
+        expect(await queue()).toEqual([])
+      })
+
+      it('queues a deleted drink as remove until the removal is recorded, and a restored one to be created again', async () => {
+        const id = await store.create(juice)
+        await store.recordHydrationPushed(id, pushed)
+        await store.softDelete(id)
+        expect(await queue()).toEqual([['remove', 'Juice']])
+        await store.recordHydrationRemoved(id)
+        expect(await queue()).toEqual([])
+        await store.restore(id)
+        expect(await queue()).toEqual([['create', 'Juice']])
+      })
+
+      it('rejects an entry that does not exist', async () => {
+        await expect(store.recordHydrationRemoved(nutrition.logEntryId('missing'))).rejects.toThrow()
+      })
+    })
+
     describe('soft deleting', () => {
       it('removes the entry from its Day, and leaves the others', async () => {
         const id = await store.create(schnitzel)
