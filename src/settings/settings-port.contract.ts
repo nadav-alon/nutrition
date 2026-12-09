@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { nutrition } from 'data-platform'
 import { watchDeliveries } from '../test/watch-deliveries.ts'
 import type { SettingsPort, WaterSizes } from './settings-port.ts'
 
@@ -38,6 +39,46 @@ export function settingsPortContract(name: string, make: () => Promise<SettingsP
       await watcher.until(1)
       watcher.stop()
       expect(watcher.seen).toEqual([{ glassMl: 200, bottleMl: 946 }])
+    })
+
+    it('delivers the glass and bottle sizes as they are set, live', async () => {
+      const port = await make()
+      const watcher = watchSizes(port)
+      await watcher.until(1)
+      await port.setWaterSizes({ glassMl: nutrition.milliliters(250), bottleMl: nutrition.milliliters(750) })
+      await watcher.until(2)
+      watcher.stop()
+      expect(watcher.seen).toEqual([
+        { glassMl: 200, bottleMl: 946 },
+        { glassMl: 250, bottleMl: 750 },
+      ])
+    })
+
+    it('sets only the size given, leaving the other at its default', async () => {
+      const port = await make()
+      await port.setWaterSizes({ bottleMl: nutrition.milliliters(750) })
+      const watcher = watchSizes(port)
+      await watcher.until(1)
+      watcher.stop()
+      expect(watcher.seen).toEqual([{ glassMl: 200, bottleMl: 750 }])
+    })
+
+    it('keeps the sizes when the switch is turned on and off, and the switch when the sizes are set', async () => {
+      const port = await make()
+      const sizes = { glassMl: nutrition.milliliters(250), bottleMl: nutrition.milliliters(750) }
+      await port.setWaterSizes(sizes)
+      await port.setGoogleHealthSync(true)
+      await port.setGoogleHealthSync(false)
+      const kept = watchSizes(port)
+      await kept.until(1)
+      kept.stop()
+      expect(kept.seen).toEqual([sizes])
+      await port.setGoogleHealthSync(true)
+      await port.setWaterSizes({ glassMl: nutrition.milliliters(300), bottleMl: nutrition.milliliters(750) })
+      const on = watchSwitch(port)
+      await on.until(1)
+      on.stop()
+      expect(on.seen).toEqual([true])
     })
 
     it('reads the switch a later watcher finds as it was last set', async () => {

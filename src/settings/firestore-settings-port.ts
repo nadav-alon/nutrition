@@ -1,4 +1,4 @@
-import { doc, onSnapshot, setDoc, type Firestore } from 'firebase/firestore'
+import { deleteField, doc, onSnapshot, setDoc, type Firestore } from 'firebase/firestore'
 import { nutrition, type core } from 'data-platform'
 import type { SettingsPort } from './settings-port.ts'
 
@@ -36,8 +36,12 @@ export function firestoreSettingsPort(db: Firestore, uid: core.Uid): SettingsPor
       )
     },
     async setGoogleHealthSync(on) {
-      // The rules refuse `false` and a hard delete, so off is a document without the field.
-      await setDoc(ref, on ? { googleHealthSync: true } : {})
+      // The rules refuse `false` and a hard delete, so off is a document without the field. A merge,
+      // so the water sizes beside it survive.
+      await setDoc(ref, { googleHealthSync: on ? true : deleteField() }, { merge: true })
+    },
+    async setWaterSizes({ glassMl, bottleMl }) {
+      await setDoc(ref, { ...(glassMl !== undefined && { glassMl }), ...(bottleMl !== undefined && { bottleMl }) }, { merge: true })
     },
   }
 }

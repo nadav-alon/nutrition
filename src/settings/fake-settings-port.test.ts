@@ -6,14 +6,14 @@ import { settingsPortContract, watchSizes } from './settings-port.contract.ts'
 settingsPortContract('fakeSettingsPort', async () => fakeSettingsPort())
 
 describe('fakeSettingsPort water sizes', () => {
-  it('delivers a size a test sets, live, keeping the other', () => {
+  it('delivers the sizes a test sets, live', () => {
     const port = fakeSettingsPort()
     const watcher = watchSizes(port)
-    port.setWaterSizes({ glassMl: nutrition.milliliters(250) })
+    void port.setWaterSizes({ glassMl: nutrition.milliliters(250), bottleMl: nutrition.milliliters(750) })
     watcher.stop()
     expect(watcher.seen).toEqual([
       { glassMl: 200, bottleMl: 946 },
-      { glassMl: 250, bottleMl: 946 },
+      { glassMl: 250, bottleMl: 750 },
     ])
   })
 })
