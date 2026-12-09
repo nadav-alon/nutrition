@@ -19,7 +19,7 @@ import { expectOneBackInAppBar } from './test/render-in-app-bar.tsx'
 const today = dayOf(new Date())
 
 function ports(): AppPorts {
-  return { log: fakeLogStore(), foods: fakeFoods(), items: fakeItems(), targets: fakeTargetsPort(), settings: fakeSettingsPort(), water: fakeWaterLog(), googleHealth: fakeGoogleHealth() }
+  return { log: fakeLogStore(), foods: fakeFoods(), items: fakeItems(), targets: fakeTargetsPort(), settings: fakeSettingsPort(), water: fakeWaterLog(), googleHealth: fakeGoogleHealth(), lookUpProduct: async () => undefined }
 }
 
 beforeEach(() => {

@@ -9,7 +9,7 @@ import { DayScreen } from './day-screen/DayScreen.tsx'
 import { FoodsScreen } from './foods-screen/FoodsScreen.tsx'
 import type { Foods } from './foods/foods.ts'
 import type { Items } from './items/items.ts'
-import { openFoodFacts, type ProductLookup } from './open-food-facts/open-food-facts.ts'
+import type { ProductLookup } from './open-food-facts/open-food-facts.ts'
 import type { GoogleHealth } from './google-health/google-health.ts'
 import { useGoogleHealthPush } from './google-health/use-google-health-push.ts'
 import { LogScreen } from './log-screen/LogScreen.tsx'
@@ -29,8 +29,6 @@ import Restaurant from '~icons/material-symbols/restaurant'
 import Target from '~icons/material-symbols/target'
 import Today from '~icons/material-symbols/today'
 
-const openFoodFactsLookup = openFoodFacts()
-
 /** The ports of the signed-in Member's data that the screens work against. */
 export interface AppPorts {
   log: LogStore
@@ -40,12 +38,12 @@ export interface AppPorts {
   settings: SettingsPort
   water: WaterLog
   googleHealth: GoogleHealth
-  /** How a new Food started from an Item with a barcode is prefilled; Open Food Facts when not given. */
-  lookUpProduct?: ProductLookup
+  /** How a new Food started from an Item with a barcode is prefilled. */
+  lookUpProduct: ProductLookup
 }
 
 /** The signed-in app: the Member's Day as home, with the screens reached from it. */
-export function App({ log: store, foods, items, targets, settings, water, googleHealth, lookUpProduct = openFoodFactsLookup }: AppPorts) {
+export function App({ log: store, foods, items, targets, settings, water, googleHealth, lookUpProduct }: AppPorts) {
   const { log, chip } = useGoogleHealthPush(store, settings, googleHealth)
   // Whichever screen the Member is on, a write the server rolled back is told to them.
   useRefusalSnackbar(log, 'A Log Entry could not be saved and was rolled back.')
