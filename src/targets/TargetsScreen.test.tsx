@@ -144,6 +144,77 @@ describe('TargetsScreen', () => {
       await screen.findByText('Targets saved')
       expect(setSizes).not.toHaveBeenCalled()
     })
+
+    it('write only the size the Member changed, so the other stays at its default', async () => {
+      const settings = fakeSettingsPort()
+      const setSizes = vi.spyOn(settings, 'setWaterSizes')
+      renderScreen({ settings })
+      await screen.findByLabelText('Glass (ml)')
+      type('Bottle (ml)', '1000')
+      save()
+      await screen.findByText('Targets saved')
+      expect(setSizes).toHaveBeenCalledWith({ bottleMl: 1000 })
+    })
+
+    it('failing to save leaves the Targets unwritten and the form dirty', async () => {
+      const port = fakeTargetsPort()
+      const settings = fakeSettingsPort()
+      vi.spyOn(settings, 'setWaterSizes').mockRejectedValue(new Error('no sizes'))
+      renderScreen({ port, settings })
+      await screen.findByLabelText('Glass (ml)')
+      type('Glass (ml)', '300')
+      type('Protein (g)', '150')
+      save()
+      expect(await screen.findByRole('alert')).toHaveTextContent('no sizes')
+      expect(stored(port)).toBeNull()
+      expect(closingTheTabIsWarned()).toBe(true)
+    })
+
+    it('saved before the Targets failed to write are not written again on retry', async () => {
+      const port = fakeTargetsPort()
+      const settings = fakeSettingsPort()
+      const write = vi.spyOn(port, 'write').mockRejectedValueOnce(new Error('no targets'))
+      const setSizes = vi.spyOn(settings, 'setWaterSizes')
+      renderScreen({ port, settings })
+      await screen.findByLabelText('Glass (ml)')
+      type('Glass (ml)', '300')
+      type('Protein (g)', '150')
+      save()
+      expect(await screen.findByRole('alert')).toHaveTextContent('no targets')
+      save()
+      await screen.findByText('Targets saved')
+      expect(write).toHaveBeenCalledTimes(2)
+      expect(setSizes).toHaveBeenCalledTimes(1)
+      expect(stored(port)).toEqual({ proteinG: 150 })
+    })
+
+    it('keep an edit while another device changes the other size, and save against the new value', async () => {
+      const settings = fakeSettingsPort()
+      renderScreen({ settings })
+      await screen.findByLabelText('Glass (ml)')
+      type('Glass (ml)', '300')
+      await settings.setWaterSizes({ bottleMl: nutrition.milliliters(800) })
+      await waitFor(() => expect(screen.getByLabelText('Bottle (ml)')).toHaveValue(800))
+      expect(screen.getByLabelText('Glass (ml)')).toHaveValue(300)
+      const setSizes = vi.spyOn(settings, 'setWaterSizes')
+      save()
+      await screen.findByText('Targets saved')
+      expect(setSizes).toHaveBeenCalledWith({ glassMl: 300 })
+    })
+
+    it('hold the whole form on Loading… until they have been reported', () => {
+      const settings: SettingsPort = { ...fakeSettingsPort(), watchWaterSizes: () => () => {} }
+      renderScreen({ settings })
+      expect(screen.getByText('Loading…')).toBeInTheDocument()
+      expect(screen.queryByLabelText('Calories (kcal)')).not.toBeInTheDocument()
+    })
+
+    it('show an error when they cannot be read, instead of a form that would skip them', async () => {
+      const settings: SettingsPort = { ...fakeSettingsPort(), watchWaterSizes: (_, onError) => (onError(new Error('settings down')), () => {}) }
+      renderScreen({ settings })
+      expect(await screen.findByRole('alert')).toHaveTextContent('settings down')
+      expect(screen.queryByLabelText('Calories (kcal)')).not.toBeInTheDocument()
+    })
   })
 
   it('shows Loading… until the Targets arrive, with no Back', async () => {
@@ -342,7 +413,7 @@ describe('TargetsScreen', () => {
 
   describe('Push to Google Health switch', () => {
     it('is not shown until the settings port has reported, so a tap cannot act on a guessed state', async () => {
-      const settings: SettingsPort = { watchGoogleHealthSync: () => () => {}, watchWaterSizes: () => () => {}, setGoogleHealthSync: vi.fn(), setWaterSizes: vi.fn() }
+      const settings: SettingsPort = { ...fakeSettingsPort(), watchGoogleHealthSync: () => () => {} }
       renderScreen({ settings })
       await screen.findByLabelText('Calories (kcal)')
       expect(screen.queryByRole('switch')).not.toBeInTheDocument()

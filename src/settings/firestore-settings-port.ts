@@ -41,7 +41,7 @@ export function firestoreSettingsPort(db: Firestore, uid: core.Uid): SettingsPor
       await setDoc(ref, { googleHealthSync: on ? true : deleteField() }, { merge: true })
     },
     async setWaterSizes({ glassMl, bottleMl }) {
-      await setDoc(ref, { glassMl, bottleMl }, { merge: true })
+      await setDoc(ref, { ...(glassMl !== undefined && { glassMl }), ...(bottleMl !== undefined && { bottleMl }) }, { merge: true })
     },
   }
 }

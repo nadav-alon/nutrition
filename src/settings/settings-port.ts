@@ -31,6 +31,9 @@ export interface SettingsPort {
   watchWaterSizes(onChange: WaterSizesListener, onError: (error: Error) => void): () => void
   /** Turns the Member's Google Health switch on or off, leaving their water sizes as they were. */
   setGoogleHealthSync(on: boolean): Promise<void>
-  /** Sets the Member's glass and bottle sizes, leaving their Google Health switch as it was. */
-  setWaterSizes(sizes: WaterSizes): Promise<void>
+  /**
+   * Sets the glass and bottle sizes given, leaving a size left out as it was (so still the default
+   * for a Member who never set it) and the Google Health switch as it was.
+   */
+  setWaterSizes(sizes: Partial<WaterSizes>): Promise<void>
 }

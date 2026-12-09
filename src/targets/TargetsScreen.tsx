@@ -14,18 +14,22 @@ import { nutrition } from 'data-platform'
 /** A Target the form edits: each is a key of `Targets`. */
 type TargetKey = keyof Targets
 
+/** Brands a plain number as each Target's value, so a wrong constructor for a key does not compile. */
+const BRAND_TARGET: { readonly [K in TargetKey]-?: (value: number) => NonNullable<Targets[K]> } = {
+  kcal: nutrition.kcal,
+  proteinG: nutrition.grams,
+  carbsG: nutrition.grams,
+  fatG: nutrition.grams,
+  hydrationMl: nutrition.milliliters,
+}
+
 interface TargetField {
   readonly key: TargetKey
   readonly fieldLabel: string
-  /** Brands a plain number as this Target's value. */
-  readonly fromNumber: (value: number) => unknown
 }
 
 /** The form's fields, in order: the macros, then the daily hydration Target in ml. */
-const FIELDS: readonly TargetField[] = [
-  ...MACROS,
-  { key: 'hydrationMl', fieldLabel: 'Hydration (ml)', fromNumber: nutrition.milliliters },
-]
+const FIELDS: readonly TargetField[] = [...MACROS, { key: 'hydrationMl', fieldLabel: 'Hydration (ml)' }]
 
 /** A glass or bottle size the form edits, kept in Nutrition Settings rather than with the Targets. */
 type SizeKey = keyof WaterSizes
@@ -35,7 +39,7 @@ interface SizeField {
   readonly fieldLabel: string
 }
 
-/** The size fields, in order, shown under the Targets once the Member's sizes have loaded. */
+/** The size fields, in order, shown under the Targets. */
 const SIZE_FIELDS: readonly SizeField[] = [
   { key: 'glassMl', fieldLabel: 'Glass (ml)' },
   { key: 'bottleMl', fieldLabel: 'Bottle (ml)' },
@@ -47,47 +51,58 @@ type Errors = Partial<Record<FieldKey, string>>
 /** Fields whose input holds text the number field could not parse, which it reports as empty. */
 type BadInput = Partial<Record<FieldKey, true>>
 
-const blankDraft: Draft = { kcal: '', proteinG: '', carbsG: '', fatG: '', hydrationMl: '', glassMl: '', bottleMl: '' }
+const ALL_FIELDS: readonly { readonly key: FieldKey; readonly fieldLabel: string }[] = [...FIELDS, ...SIZE_FIELDS]
+
+const blankDraft = Object.fromEntries(ALL_FIELDS.map(({ key }) => [key, ''])) as Draft
 const sizeRequired = 'Enter a size in ml.'
 
 const notANumber = 'Enter a number, or leave it empty for no Target.'
 
-/** The message for each field holding something other than empty or a number above zero. */
-function validate(draft: Draft, badInput: BadInput, sizesLoaded: boolean): Errors {
+/** What a field's text is: empty, not a number, a number at or below zero, or a number above zero. */
+function parse(text: string, badInput: boolean): 'empty' | 'invalid' | 'notPositive' | 'ok' {
+  if (badInput) return 'invalid'
+  const trimmed = text.trim()
+  if (trimmed === '') return 'empty'
+  const value = Number(trimmed)
+  if (!Number.isFinite(value)) return 'invalid'
+  return value <= 0 ? 'notPositive' : 'ok'
+}
+
+/** The message for each field that is not acceptable: a Target may be empty, a size may not. */
+function validate(draft: Draft, badInput: BadInput): Errors {
   const errors: Errors = {}
   for (const { key } of FIELDS) {
-    if (badInput[key] === true) {
-      errors[key] = notANumber
-      continue
-    }
-    const text = draft[key].trim()
-    if (text === '') continue
-    const value = Number(text)
-    if (!Number.isFinite(value)) errors[key] = notANumber
-    else if (value <= 0) errors[key] = 'Must be above zero. Leave it empty for no Target.'
+    const parsed = parse(draft[key], badInput[key] === true)
+    if (parsed === 'invalid') errors[key] = notANumber
+    else if (parsed === 'notPositive') errors[key] = 'Must be above zero. Leave it empty for no Target.'
   }
-  if (!sizesLoaded) return errors
   for (const { key } of SIZE_FIELDS) {
-    const text = draft[key].trim()
-    const value = Number(text)
-    if (badInput[key] === true || text === '' || !Number.isFinite(value) || value <= 0) errors[key] = sizeRequired
+    if (parse(draft[key], badInput[key] === true) !== 'ok') errors[key] = sizeRequired
   }
   return errors
+}
+
+function setTarget<K extends TargetKey>(targets: Targets, key: K, value: number) {
+  targets[key] = BRAND_TARGET[key](value)
 }
 
 /** The Targets a validated draft stands for: an empty field is left out, so it is unset. */
 function toTargets(draft: Draft): Targets {
   const targets: Targets = {}
-  for (const { key, fromNumber } of FIELDS) {
+  for (const { key } of FIELDS) {
     const text = draft[key].trim()
-    if (text !== '') (targets as Record<TargetKey, unknown>)[key] = fromNumber(Number(text))
+    if (text !== '') setTarget(targets, key, Number(text))
   }
   return targets
 }
 
-/** The sizes a validated draft stands for. */
-function toSizes(draft: Draft): WaterSizes {
-  return { glassMl: nutrition.milliliters(Number(draft.glassMl)), bottleMl: nutrition.milliliters(Number(draft.bottleMl)) }
+/** The sizes a validated draft holds that differ from `saved`, so a size the Member never touched stays unset. */
+function changedSizes(draft: Draft, saved: Draft): { glassMl?: nutrition.Milliliters; bottleMl?: nutrition.Milliliters } {
+  const sizes: { glassMl?: nutrition.Milliliters; bottleMl?: nutrition.Milliliters } = {}
+  for (const { key } of SIZE_FIELDS) {
+    if (draft[key] !== saved[key]) sizes[key] = nutrition.milliliters(Number(draft[key]))
+  }
+  return sizes
 }
 
 export type TargetsScreenProps = {
@@ -97,62 +112,75 @@ export type TargetsScreenProps = {
 }
 
 /**
- * Sets the Member's daily Targets; a field left empty means no Target for that macro. Also hosts the
- * Push to Google Health switch.
+ * Sets the Member's daily Targets; a field left empty means no Target for that macro. Also edits the
+ * glass and bottle sizes, and hosts the Push to Google Health switch.
  */
 export function TargetsScreen({ targets: port, settings }: TargetsScreenProps) {
   const [draft, setDraft] = useState<Draft>(blankDraft)
   /** The fields as last loaded or saved, which unsaved changes are measured against. */
   const [saved, setSaved] = useState<Draft>(blankDraft)
+  const savedRef = useRef(saved)
   const [targetsLoaded, setTargetsLoaded] = useState(false)
   const [sizesLoaded, setSizesLoaded] = useState(false)
   const [errors, setErrors] = useState<Errors>({})
   const [saveError, setSaveError] = useState<string | null>(null)
   const [badInput, setBadInput] = useState<BadInput>({})
+  const badInputRef = useRef(badInput)
+  badInputRef.current = badInput
   const [saving, setSaving] = useState(false)
-  const [portError, setPortError] = useState<string | null>(null)
+  const [targetsError, setTargetsError] = useState<string | null>(null)
+  const [sizesError, setSizesError] = useState<string | null>(null)
+  const portError = targetsError ?? sizesError
 
-  const allFields: readonly { key: FieldKey }[] = [...FIELDS, ...SIZE_FIELDS]
-  const hasBadInput = allFields.some(({ key }) => badInput[key] === true)
-  const dirty = hasBadInput || allFields.some(({ key }) => draft[key] !== saved[key])
-  const dirtyRef = useRef(dirty)
-  dirtyRef.current = dirty
-  const sizesLoadedRef = useRef(false)
-  sizesLoadedRef.current = sizesLoaded
+  const hasBadInput = ALL_FIELDS.some(({ key }) => badInput[key] === true)
+  const dirty = hasBadInput || ALL_FIELDS.some(({ key }) => draft[key] !== saved[key])
+
+  /** Records `values` as saved. */
+  function commitSaved(values: Partial<Draft>) {
+    const next = { ...savedRef.current }
+    for (const key of Object.keys(values) as FieldKey[]) next[key] = values[key] ?? next[key]
+    savedRef.current = next
+    setSaved(savedRef.current)
+  }
+
+  /** Follows a change from a port: a field the Member has not edited takes it, one they have keeps their edit. */
+  function follow(loaded: Partial<Draft>) {
+    const before = savedRef.current
+    setDraft((previous) => {
+      const next = { ...previous }
+      for (const key of Object.keys(loaded) as FieldKey[]) {
+        if (previous[key] === before[key] && badInputRef.current[key] !== true) next[key] = loaded[key] ?? ''
+      }
+      return next
+    })
+    commitSaved(loaded)
+  }
 
   useEffect(() => {
     return port.subscribe(
       (targets) => {
-        setPortError(null)
-        // Unsaved edits win over a change made elsewhere; a form with none follows the port.
-        if (dirtyRef.current) return
-        const loaded = Object.fromEntries(FIELDS.map(({ key }) => [key, targets?.[key] === undefined ? '' : String(targets[key])]))
-        setDraft((previous) => ({ ...previous, ...loaded }))
-        setSaved((previous) => ({ ...previous, ...loaded }))
+        setTargetsError(null)
+        follow(Object.fromEntries(FIELDS.map(({ key }) => [key, targets?.[key] === undefined ? '' : String(targets[key])])))
         setTargetsLoaded(true)
       },
-      (error) => setPortError(error.message),
+      (error) => setTargetsError(error.message),
     )
   }, [port])
 
   useEffect(() => {
     return settings.watchWaterSizes(
       (sizes) => {
-        setPortError(null)
-        // Unsaved edits win, but the first report always lands: the fields wait for it.
-        if (dirtyRef.current && sizesLoadedRef.current) return
-        const loaded = { glassMl: String(sizes.glassMl), bottleMl: String(sizes.bottleMl) }
-        setDraft((previous) => ({ ...previous, ...loaded }))
-        setSaved((previous) => ({ ...previous, ...loaded }))
+        setSizesError(null)
+        follow({ glassMl: String(sizes.glassMl), bottleMl: String(sizes.bottleMl) })
         setSizesLoaded(true)
       },
-      (error) => setPortError(error.message),
+      (error) => setSizesError(error.message),
     )
   }, [settings])
 
   useLeaveGuard(dirty)
 
-  if (!targetsLoaded) {
+  if (!targetsLoaded || !sizesLoaded) {
     return portError !== null ? (
       <StatusScreen alert>
         {portError}
@@ -168,15 +196,21 @@ export function TargetsScreen({ targets: port, settings }: TargetsScreenProps) {
   async function handleSubmit(event: JSX.TargetedEvent<HTMLFormElement>) {
     event.preventDefault()
     if (saving) return
-    const found = validate(current, badInput, sizesLoaded)
+    const found = validate(current, badInput)
     setErrors(found)
     if (Object.keys(found).length > 0) return
     setSaveError(null)
     setSaving(true)
     try {
+      // The sizes go first, and each part is recorded as saved once it lands, so a failure in the
+      // second leaves the form dirty only for what did not.
+      const sizes = changedSizes(current, savedRef.current)
+      if (Object.keys(sizes).length > 0) {
+        await settings.setWaterSizes(sizes)
+        commitSaved(Object.fromEntries(SIZE_FIELDS.map(({ key }) => [key, current[key]])))
+      }
       await port.write(toTargets(current))
-      if (sizesLoaded && SIZE_FIELDS.some(({ key }) => current[key] !== saved[key])) await settings.setWaterSizes(toSizes(current))
-      setSaved(current)
+      commitSaved(Object.fromEntries(FIELDS.map(({ key }) => [key, current[key]])))
       showSnackbar({ text: 'Targets saved' })
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : 'Could not save your Targets.')
@@ -188,7 +222,7 @@ export function TargetsScreen({ targets: port, settings }: TargetsScreenProps) {
   return (
     <main class="screen targets">
       <form class="stack" noValidate onSubmit={handleSubmit}>
-        {[...FIELDS, ...(sizesLoaded ? SIZE_FIELDS : [])].map(({ key, fieldLabel }) => (
+        {ALL_FIELDS.map(({ key, fieldLabel }) => (
           <TextField
             key={key}
             label={fieldLabel}

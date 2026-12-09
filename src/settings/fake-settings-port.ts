@@ -1,7 +1,6 @@
 import { nutrition } from 'data-platform'
 import type { GoogleHealthSyncListener, SettingsPort, WaterSizes, WaterSizesListener } from './settings-port.ts'
 
-
 /** An in-memory `SettingsPort`, starting with the switch off and the default water sizes. */
 export function fakeSettingsPort(): SettingsPort {
   let on = false
@@ -20,7 +19,7 @@ export function fakeSettingsPort(): SettingsPort {
       return () => sizeListeners.delete(onChange)
     },
     async setWaterSizes(next) {
-      sizes = next
+      sizes = { ...sizes, ...next }
       for (const listener of sizeListeners) listener(sizes)
     },
     async setGoogleHealthSync(next) {

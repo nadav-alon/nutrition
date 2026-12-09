@@ -54,6 +54,15 @@ export function settingsPortContract(name: string, make: () => Promise<SettingsP
       ])
     })
 
+    it('sets only the size given, leaving the other at its default', async () => {
+      const port = await make()
+      await port.setWaterSizes({ bottleMl: nutrition.milliliters(750) })
+      const watcher = watchSizes(port)
+      await watcher.until(1)
+      watcher.stop()
+      expect(watcher.seen).toEqual([{ glassMl: 200, bottleMl: 750 }])
+    })
+
     it('keeps the sizes when the switch is turned on and off, and the switch when the sizes are set', async () => {
       const port = await make()
       const sizes = { glassMl: nutrition.milliliters(250), bottleMl: nutrition.milliliters(750) }
