@@ -581,6 +581,18 @@ describe('LogScreen Quick Entry', () => {
     expect(entriesOn(log, TODAY)).toEqual([])
   })
 
+  it('blocks saving ml per Serving text the number input cannot parse', async () => {
+    const { log, onDone } = await setup({ withRecents: false })
+    fillQuick('Juice', apple)
+    const input = screen.getByLabelText('ml per Serving (optional)')
+    Object.defineProperty(input, 'validity', { value: { badInput: true }, configurable: true })
+    fireEvent.input(input, { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(screen.getByText('Enter a number above zero, or leave empty.')).toBeInTheDocument()
+    expect(onDone).not.toHaveBeenCalled()
+    expect(entriesOn(log, TODAY)).toEqual([])
+  })
+
   it('blocks saving an empty name with a message', async () => {
     const { log, onDone } = await setup({ withRecents: false })
     fillQuick('   ', apple)

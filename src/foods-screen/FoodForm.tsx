@@ -10,6 +10,7 @@ import { errorMessage } from '../error-message.ts'
 import { showDeletedWithUndo } from '../show-deleted-with-undo.ts'
 import { useLeaveGuard } from '../use-leave-guard.tsx'
 import { MACROS, type MacroKey } from '../macros.ts'
+import { parseMlPerServing } from '../ml-per-serving.ts'
 import type { FoodChanges, FoodFields, FoodItem, Foods, SavedFood } from '../foods/foods.ts'
 
 type Errors = Partial<Record<'name' | 'mlPerServing' | MacroKey, string>>
@@ -75,8 +76,8 @@ export function FoodForm({ foods, food, items, onDone }: FoodFormProps) {
       const value = Number(text)
       if (badInput[key] === true || text === '' || !Number.isFinite(value) || value < 0) found[key] = 'Enter a number, zero or more.'
     }
-    const mlText = draft.mlPerServing.trim()
-    if (badInput.mlPerServing === true || (mlText !== '' && !(Number(mlText) > 0 && Number.isFinite(Number(mlText))))) found.mlPerServing = 'Enter a number above zero, or leave empty.'
+    const ml = parseMlPerServing(draft.mlPerServing, badInput.mlPerServing === true)
+    if ('error' in ml) found.mlPerServing = ml.error
     if (Object.keys(found).length > 0) return { errors: found }
     const { place, servingLabel } = draft
     return {
@@ -86,7 +87,7 @@ export function FoodForm({ foods, food, items, onDone }: FoodFormProps) {
         ...(servingLabel.trim() !== '' && { servingLabel: servingLabel.trim() }),
         // Every macro passed validation above, so each converts.
         perServing: Object.fromEntries(MACROS.map(({ key, fromNumber }) => [key, fromNumber(Number(draft.macros[key]))])) as unknown as nutrition.Nutrition,
-        ...(mlText !== '' && { mlPerServing: nutrition.milliliters(Number(mlText)) }),
+        ...('ml' in ml && ml.ml !== undefined && { mlPerServing: ml.ml }),
         estimated: draft.estimated,
         ...(draft.itemId !== '' && { itemId: core.itemId(draft.itemId) }),
       },
