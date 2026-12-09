@@ -50,6 +50,40 @@ describe('TargetsScreen', () => {
     expect(screen.getByLabelText('Fat (g)')).toHaveValue(null)
   })
 
+  it('prefills the hydration Target in ml, and leaves it empty when unset', async () => {
+    const port = fakeTargetsPort()
+    await port.write({ hydrationMl: nutrition.milliliters(2500) })
+    const { unmount } = renderScreen({ port })
+    expect(await screen.findByLabelText('Hydration (ml)')).toHaveValue(2500)
+    unmount()
+    renderScreen()
+    expect(await screen.findByLabelText('Hydration (ml)')).toHaveValue(null)
+  })
+
+  it('saves the hydration Target with the other Targets, and clears it when emptied', async () => {
+    const port = fakeTargetsPort()
+    renderScreen({ port })
+    await screen.findByLabelText('Hydration (ml)')
+    type('Protein (g)', '150')
+    type('Hydration (ml)', '2500')
+    save()
+    await waitFor(() => expect(stored(port)).toEqual({ proteinG: 150, hydrationMl: 2500 }))
+    type('Hydration (ml)', '')
+    save()
+    await waitFor(() => expect(stored(port)).toEqual({ proteinG: 150 }))
+  })
+
+  it('blocks saving a hydration Target of zero', async () => {
+    const port = fakeTargetsPort()
+    const write = vi.spyOn(port, 'write')
+    renderScreen({ port })
+    await screen.findByLabelText('Hydration (ml)')
+    type('Hydration (ml)', '0')
+    save()
+    expect(screen.getByLabelText('Hydration (ml)')).toBeInvalid()
+    expect(write).not.toHaveBeenCalled()
+  })
+
   it('shows Loading… until the Targets arrive, with no Back', async () => {
     const never: TargetsPort = { ...fakeTargetsPort(), subscribe: () => () => {} }
     renderScreen({ port: never })

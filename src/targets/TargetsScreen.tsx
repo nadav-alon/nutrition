@@ -7,20 +7,37 @@ import { Button } from 'household-ui/ui/Button.tsx'
 import { showSnackbar } from 'household-ui/ui/Snackbar.tsx'
 import { useLeaveGuard } from '../use-leave-guard.tsx'
 import { StatusScreen } from '../StatusScreen.tsx'
-import { MACROS, type MacroKey } from '../macros.ts'
+import { MACROS } from '../macros.ts'
 import { TextField } from 'household-ui/ui/TextField.tsx'
+import { nutrition } from 'data-platform'
 
-type Draft = Record<MacroKey, string>
-type Errors = Partial<Record<MacroKey, string>>
+/** A Target the form edits: each is a key of `Targets`. */
+type TargetKey = keyof Targets
+
+interface TargetField {
+  readonly key: TargetKey
+  readonly fieldLabel: string
+  /** Brands a plain number as this Target's value. */
+  readonly fromNumber: (value: number) => unknown
+}
+
+/** The form's fields, in order: the macros, then the daily hydration Target in ml. */
+const FIELDS: readonly TargetField[] = [
+  ...MACROS,
+  { key: 'hydrationMl', fieldLabel: 'Hydration (ml)', fromNumber: nutrition.milliliters },
+]
+
+type Draft = Record<TargetKey, string>
+type Errors = Partial<Record<TargetKey, string>>
 /** Fields whose input holds text the number field could not parse, which it reports as empty. */
-type BadInput = Partial<Record<MacroKey, true>>
+type BadInput = Partial<Record<TargetKey, true>>
 
 const notANumber = 'Enter a number, or leave it empty for no Target.'
 
 /** The message for each field holding something other than empty or a number above zero. */
 function validate(draft: Draft, badInput: BadInput): Errors {
   const errors: Errors = {}
-  for (const { key } of MACROS) {
+  for (const { key } of FIELDS) {
     if (badInput[key] === true) {
       errors[key] = notANumber
       continue
@@ -37,9 +54,9 @@ function validate(draft: Draft, badInput: BadInput): Errors {
 /** The Targets a validated draft stands for: an empty field is left out, so it is unset. */
 function toTargets(draft: Draft): Targets {
   const targets: Targets = {}
-  for (const { key, fromNumber } of MACROS) {
+  for (const { key, fromNumber } of FIELDS) {
     const text = draft[key].trim()
-    if (text !== '') (targets as Record<MacroKey, unknown>)[key] = fromNumber(Number(text))
+    if (text !== '') (targets as Record<TargetKey, unknown>)[key] = fromNumber(Number(text))
   }
   return targets
 }
@@ -64,8 +81,8 @@ export function TargetsScreen({ targets: port, settings }: TargetsScreenProps) {
   const [saving, setSaving] = useState(false)
   const [portError, setPortError] = useState<string | null>(null)
 
-  const hasBadInput = MACROS.some(({ key }) => badInput[key] === true)
-  const dirty = hasBadInput || (draft !== null && saved !== null && MACROS.some(({ key }) => draft[key] !== saved[key]))
+  const hasBadInput = FIELDS.some(({ key }) => badInput[key] === true)
+  const dirty = hasBadInput || (draft !== null && saved !== null && FIELDS.some(({ key }) => draft[key] !== saved[key]))
   const dirtyRef = useRef(dirty)
   dirtyRef.current = dirty
 
@@ -75,7 +92,7 @@ export function TargetsScreen({ targets: port, settings }: TargetsScreenProps) {
         setPortError(null)
         // Unsaved edits win over a change made elsewhere; a form with none follows the port.
         if (dirtyRef.current) return
-        const loaded = Object.fromEntries(MACROS.map(({ key }) => [key, targets?.[key] === undefined ? '' : String(targets[key])])) as Draft
+        const loaded = Object.fromEntries(FIELDS.map(({ key }) => [key, targets?.[key] === undefined ? '' : String(targets[key])])) as Draft
         setDraft(loaded)
         setSaved(loaded)
       },
@@ -120,7 +137,7 @@ export function TargetsScreen({ targets: port, settings }: TargetsScreenProps) {
   return (
     <main class="screen targets">
       <form class="stack" noValidate onSubmit={handleSubmit}>
-        {MACROS.map(({ key, fieldLabel }) => (
+        {FIELDS.map(({ key, fieldLabel }) => (
           <TextField
             key={key}
             label={fieldLabel}
