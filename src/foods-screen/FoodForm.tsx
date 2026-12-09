@@ -13,7 +13,7 @@ import { MACROS, type MacroKey } from '../macros.ts'
 import type { FoodChanges, FoodFields, FoodItem, Foods, SavedFood } from '../foods/foods.ts'
 
 type Errors = Partial<Record<'name' | 'mlPerServing' | MacroKey, string>>
-/** Macro fields whose input holds text the number field could not parse, which it reports as empty. */
+/** Macro and ml per Serving fields whose input holds text the number field could not parse, which it reports as empty. */
 type BadInput = Partial<Record<'mlPerServing' | MacroKey, true>>
 
 /** What the form's fields hold, as the text typed into them. */
