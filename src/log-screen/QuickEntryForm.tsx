@@ -208,7 +208,7 @@ export function QuickEntryForm({ log, foods, day, now, estimate, initialName, it
             error={shows(key) ? macroErrors[key] : undefined}
           />
         ))}
-        <Checkbox label="Save as Food" checked={saveAsFood} onChange={(event) => setSaveAsFood(event.currentTarget.checked)} />
+        <Checkbox label="Save as Food" checked={saveAsFood} disabled={itemId !== undefined} onChange={(event) => setSaveAsFood(event.currentTarget.checked)} />
         {saveAsFood && (
           <>
             <TextField label="Place (optional)" value={place} onInput={(event) => setPlace(event.currentTarget.value)} />
