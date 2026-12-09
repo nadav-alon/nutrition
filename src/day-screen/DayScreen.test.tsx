@@ -885,3 +885,14 @@ describe('DayScreen hydration, the day\'s water entries', () => {
     expect(screen.getByText('Nothing logged this day.')).toBeInTheDocument()
   })
 })
+
+describe('DayScreen hydration, drinks', () => {
+  it('counts a drink Log Entry\'s volume with the water', async () => {
+    const log = fakeLogStore()
+    await log.create({ ...entry('Cola', 'snack', 15), servings: servings(2), mlPerServing: nutrition.milliliters(330) })
+    const water = fakeWaterLog()
+    await water.create({ amountMl: nutrition.milliliters(200), drankAt: NOW })
+    render(<Harness log={log} water={water} />)
+    expect(await screen.findByText('Hydration 0.86 L')).toBeInTheDocument()
+  })
+})
