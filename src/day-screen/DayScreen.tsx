@@ -18,13 +18,18 @@ import type { LogEntry, LogStore } from '../log/log-store.ts'
 import type { SyncChip } from '../google-health/use-google-health-push.ts'
 import { MACROS, type MacroKey } from '../macros.ts'
 import { mealTypeLabel } from '../log/meal-type-label.ts'
+import { HydrationSection } from './HydrationSection.tsx'
 import { useSwipe } from './use-swipe.ts'
 import { useDayEntries } from '../log/use-day-entries.ts'
 import type { Targets, TargetsPort } from '../targets/targets-port.ts'
+import type { SettingsPort } from '../settings/settings-port.ts'
+import type { WaterLog } from '../water/water-log.ts'
 
 export interface DayScreenProps {
   log: LogStore
   targets: TargetsPort
+  water: WaterLog
+  settings: SettingsPort
   /** The current instant; decides which Day is today. */
   now: Date
   /** The Day being viewed. */
@@ -120,7 +125,7 @@ function syncLabel(queued: number): string {
 }
 
 /** One Day's Log Entries against the Member's Targets; stepping to earlier Days. */
-export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenEntry, onLog, onSetTargets, syncChip }: DayScreenProps) {
+export function DayScreen({ log, targets, water, settings, now, day: viewed, onDayChange, onOpenEntry, onLog, onSetTargets, syncChip }: DayScreenProps) {
   const today = dayOf(now)
   const [picking, setPicking] = useState(false)
   // Counts the heading's taps, so each one mounts a fresh input and asks for the native picker again.
@@ -270,6 +275,14 @@ export function DayScreen({ log, targets, now, day: viewed, onDayChange, onOpenE
               ))}
             </div>
           </div>
+          <HydrationSection
+            water={water}
+            settings={settings}
+            now={now}
+            day={viewed}
+            targetMl={memberTargets?.hydrationMl}
+            drinksMl={entries.reduce((sum, entry) => sum + (entry.mlPerServing ?? 0) * entry.servings, 0)}
+          />
           {entries.length === 0 ? (
             <p>Nothing logged this day.</p>
           ) : (

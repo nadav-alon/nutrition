@@ -7,6 +7,7 @@ import { firestoreFoods } from './foods/firestore-foods.ts'
 import { firestoreItems } from './items/firestore-items.ts'
 import { firestoreLogStore } from './log/firestore-log-store.ts'
 import { firestoreSettingsPort } from './settings/firestore-settings-port.ts'
+import { firestoreWaterLog } from './water/firestore-water-log.ts'
 import { firestoreTargetsPort } from './targets/firestore-targets-port.ts'
 
 /** The app on the Firestore adapters of the Log, Foods, Items, Settings and Targets ports, for the signed-in Member. Renders nothing outside an AuthGate. */
@@ -17,7 +18,7 @@ export function FirestoreApp({ db }: { db: Firestore }) {
     () =>
       uid === undefined
         ? null
-        : { log: firestoreLogStore(db, uid), foods: firestoreFoods(db), items: firestoreItems(db), targets: firestoreTargetsPort(db, uid), settings: firestoreSettingsPort(db, uid), googleHealth: browserGoogleHealth() },
+        : { log: firestoreLogStore(db, uid), foods: firestoreFoods(db), items: firestoreItems(db), targets: firestoreTargetsPort(db, uid), settings: firestoreSettingsPort(db, uid), water: firestoreWaterLog(db, uid), googleHealth: browserGoogleHealth() },
     [db, uid],
   )
   return ports === null ? null : <App {...ports} />

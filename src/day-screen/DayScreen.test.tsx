@@ -1,5 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/preact'
-import { describe, expect, it, vi } from 'vitest'
+import { SnackbarHost } from 'household-ui/ui/Snackbar.tsx'
+import { resetSnackbar } from 'household-ui/testing/snackbar.ts'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nutrition } from 'data-platform'
 import { useState } from 'preact/hooks'
 import { dayOf } from '../day.ts'
@@ -8,6 +10,8 @@ import { servings } from '../log/servings.ts'
 import type { LogStore, NewLogEntry } from '../log/log-store.ts'
 import { fakeLogStore } from '../log/fake-log-store.ts'
 import { fakeTargetsPort } from '../targets/fake-targets-port.ts'
+import { fakeWaterLog } from '../water/fake-water-log.ts'
+import { fakeSettingsPort } from '../settings/fake-settings-port.ts'
 import { cssRule, cssRuleInMedia, hasRuleMatching, matchesWideRule } from '../test/css-rule.ts'
 import { DayScreen, type DayScreenProps } from './DayScreen.tsx'
 
@@ -21,6 +25,8 @@ function Harness(props: Partial<DayScreenProps>) {
     <DayScreen
       log={fakeLogStore()}
       targets={fakeTargetsPort()}
+      water={fakeWaterLog()}
+      settings={fakeSettingsPort()}
       now={NOW}
       day={day}
       onDayChange={setDay}
@@ -809,5 +815,35 @@ describe('DayScreen macro bars', () => {
 
   it('leaves no .macro-bar progress rule in the stylesheet', () => {
     expect(hasRuleMatching(/\.macro-bar[^{]*progress/)).toBe(false)
+  })
+})
+
+describe('DayScreen hydration', () => {
+  beforeEach(resetSnackbar)
+
+  function renderHydration(props: Partial<DayScreenProps> = {}) {
+    return render(
+      <>
+        <Harness {...props} />
+        <SnackbarHost />
+      </>,
+    )
+  }
+
+  it('shows the water drunk against the hydration Target', async () => {
+    const targets = fakeTargetsPort()
+    await targets.write({ hydrationMl: nutrition.milliliters(2500) })
+    const water = fakeWaterLog()
+    await water.create({ amountMl: nutrition.milliliters(1200), drankAt: NOW })
+    renderHydration({ targets, water })
+    expect(await screen.findByText('Hydration 1.2 / 2.5 L')).toBeInTheDocument()
+  })
+
+  it('logs a glass in one tap, and Undo removes it', async () => {
+    renderHydration()
+    fireEvent.click(await screen.findByRole('button', { name: 'Glass 200 ml' }))
+    expect(await screen.findByText('Hydration 0.2 L')).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+    expect(await screen.findByText('Hydration 0 L')).toBeInTheDocument()
   })
 })

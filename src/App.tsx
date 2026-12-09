@@ -17,6 +17,7 @@ import type { LogStore } from './log/log-store.ts'
 import { useDayEntries } from './log/use-day-entries.ts'
 import { activeDestination, routeFor, type Destination, type Route } from './routes.ts'
 import type { SettingsPort } from './settings/settings-port.ts'
+import type { WaterLog } from './water/water-log.ts'
 import { TargetsScreen } from './targets/TargetsScreen.tsx'
 import type { TargetsPort } from './targets/targets-port.ts'
 import { useStrayTapGuard } from './stray-tap-guard.ts'
@@ -34,11 +35,12 @@ export interface AppPorts {
   items: Items
   targets: TargetsPort
   settings: SettingsPort
+  water: WaterLog
   googleHealth: GoogleHealth
 }
 
 /** The signed-in app: the Member's Day as home, with the screens reached from it. */
-export function App({ log: store, foods, items, targets, settings, googleHealth }: AppPorts) {
+export function App({ log: store, foods, items, targets, settings, water, googleHealth }: AppPorts) {
   const { log, chip } = useGoogleHealthPush(store, settings, googleHealth)
   // Whichever screen the Member is on, a write the server rolled back is told to them.
   useRefusalSnackbar(log, 'A Log Entry could not be saved and was rolled back.')
@@ -57,6 +59,8 @@ export function App({ log: store, foods, items, targets, settings, googleHealth 
         <DayScreen
           log={log}
           targets={targets}
+          water={water}
+          settings={settings}
           now={now}
           day={route.day}
           onDayChange={(day) => replace({ name: 'day', day })}
