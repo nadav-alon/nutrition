@@ -12,13 +12,14 @@ import { fakeGoogleHealth, type FakeGoogleHealth } from './google-health/fake-go
 import { fakeLogStore, type FakeLogStore } from './log/fake-log-store.ts'
 import { servings } from './log/servings.ts'
 import { fakeSettingsPort } from './settings/fake-settings-port.ts'
+import { fakeWaterLog } from './water/fake-water-log.ts'
 import { fakeTargetsPort } from './targets/fake-targets-port.ts'
 import { expectOneBackInAppBar } from './test/render-in-app-bar.tsx'
 
 const today = dayOf(new Date())
 
 function ports(): AppPorts {
-  return { log: fakeLogStore(), foods: fakeFoods(), items: fakeItems(), targets: fakeTargetsPort(), settings: fakeSettingsPort(), googleHealth: fakeGoogleHealth() }
+  return { log: fakeLogStore(), foods: fakeFoods(), items: fakeItems(), targets: fakeTargetsPort(), settings: fakeSettingsPort(), water: fakeWaterLog(), googleHealth: fakeGoogleHealth() }
 }
 
 beforeEach(() => {

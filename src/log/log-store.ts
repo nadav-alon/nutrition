@@ -13,6 +13,8 @@ export interface LogEntry {
   readonly eatenAt: Date
   /** Set when the Nutrition is an estimate; only a Quick Entry carries it, a Food's entry leaves it to the Food. Absent means it is not. */
   readonly estimated?: true
+  /** The volume in ml of one serving, snapshotted when the entry is a drink; its volume is that times `servings`. Absent means it is not a drink. */
+  readonly mlPerServing?: nutrition.Milliliters
   /** The Google Health data point this entry was pushed as. Absent means it has not been pushed. */
   readonly googleHealthId?: nutrition.GoogleHealthId
   /** Set when the pushed data point no longer matches the entry; only meaningful alongside `googleHealthId`. Absent means it matches. */

@@ -63,3 +63,15 @@ _Avoid_: date, diary page
 The Member's daily goals for kcal, protein, carbs and fat, each optional. Private to that Member,
 and independent of Google Health's own goals.
 _Avoid_: goals, budget, limits
+
+**Water Entry**:
+An amount of plain water the Member drank, in ml, at a time. It belongs to the Day its drunk time falls in, is Soft deleted like a Log Entry, and is never part of a meal or of Nutrition.
+_Avoid_: water log, glass
+
+**Drink**:
+A Log Entry whose Food has a volume per Serving. Its ml (volume times Servings) counts toward the Day's hydration alongside the Water Entries.
+_Avoid_: beverage
+
+**Hydration Target**:
+The Member's optional daily goal for water, in ml, set with the other Targets. The Day's hydration, Water Entries plus Drinks, is shown against it.
+_Avoid_: water goal

@@ -1,5 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/preact'
-import { describe, expect, it, vi } from 'vitest'
+import { SnackbarHost } from 'household-ui/ui/Snackbar.tsx'
+import { resetSnackbar } from 'household-ui/testing/snackbar.ts'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nutrition } from 'data-platform'
 import { useState } from 'preact/hooks'
 import { dayOf } from '../day.ts'
@@ -8,6 +10,8 @@ import { servings } from '../log/servings.ts'
 import type { LogStore, NewLogEntry } from '../log/log-store.ts'
 import { fakeLogStore } from '../log/fake-log-store.ts'
 import { fakeTargetsPort } from '../targets/fake-targets-port.ts'
+import { fakeWaterLog } from '../water/fake-water-log.ts'
+import { fakeSettingsPort } from '../settings/fake-settings-port.ts'
 import { cssRule, cssRuleInMedia, hasRuleMatching, matchesWideRule } from '../test/css-rule.ts'
 import { DayScreen, type DayScreenProps } from './DayScreen.tsx'
 
@@ -21,6 +25,8 @@ function Harness(props: Partial<DayScreenProps>) {
     <DayScreen
       log={fakeLogStore()}
       targets={fakeTargetsPort()}
+      water={fakeWaterLog()}
+      settings={fakeSettingsPort()}
       now={NOW}
       day={day}
       onDayChange={setDay}
@@ -809,5 +815,84 @@ describe('DayScreen macro bars', () => {
 
   it('leaves no .macro-bar progress rule in the stylesheet', () => {
     expect(hasRuleMatching(/\.macro-bar[^{]*progress/)).toBe(false)
+  })
+})
+
+describe('DayScreen hydration', () => {
+  beforeEach(resetSnackbar)
+
+  function renderHydration(props: Partial<DayScreenProps> = {}) {
+    return render(
+      <>
+        <Harness {...props} />
+        <SnackbarHost />
+      </>,
+    )
+  }
+
+  it('shows the water drunk against the hydration Target', async () => {
+    const targets = fakeTargetsPort()
+    await targets.write({ hydrationMl: nutrition.milliliters(2500) })
+    const water = fakeWaterLog()
+    await water.create({ amountMl: nutrition.milliliters(1200), drankAt: NOW })
+    renderHydration({ targets, water })
+    expect(await screen.findByText('Hydration 1.2 / 2.5 L')).toBeInTheDocument()
+  })
+
+  it('logs a glass in one tap, and Undo removes it', async () => {
+    renderHydration()
+    fireEvent.click(await screen.findByRole('button', { name: 'Glass 200 ml' }))
+    expect(await screen.findByText('Hydration 0.2 L')).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+    expect(await screen.findByText('Hydration 0 L')).toBeInTheDocument()
+  })
+})
+
+describe('DayScreen hydration, Other amount', () => {
+  it('asks for ml and logs that amount', async () => {
+    render(<Harness />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Other' }))
+    fireEvent.input(screen.getByLabelText('Amount (ml)'), { target: { value: '330' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add water' }))
+    expect(await screen.findByText('Hydration 0.33 L')).toBeInTheDocument()
+  })
+
+  it('does not log an amount that is not a positive number', async () => {
+    render(<Harness />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Other' }))
+    fireEvent.input(screen.getByLabelText('Amount (ml)'), { target: { value: '0' } })
+    expect(screen.getByRole('button', { name: 'Add water' })).toBeDisabled()
+  })
+})
+
+describe('DayScreen hydration, the day\'s water entries', () => {
+  it('lists the water entries from the Hydration line, and deleting one lowers the total', async () => {
+    const water = fakeWaterLog()
+    await water.create({ amountMl: nutrition.milliliters(200), drankAt: NOW })
+    await water.create({ amountMl: nutrition.milliliters(946), drankAt: NOW })
+    render(<Harness water={water} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Hydration 1.15 L' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete 946 ml' }))
+    expect(await screen.findByText('Hydration 0.2 L')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Delete 946 ml' })).not.toBeInTheDocument()
+  })
+
+  it('keeps water out of the meals', async () => {
+    const water = fakeWaterLog()
+    await water.create({ amountMl: nutrition.milliliters(200), drankAt: NOW })
+    render(<Harness water={water} />)
+    expect(await screen.findByText('Hydration 0.2 L')).toBeInTheDocument()
+    expect(screen.getByText('Nothing logged this day.')).toBeInTheDocument()
+  })
+})
+
+describe('DayScreen hydration, drinks', () => {
+  it('counts a drink Log Entry\'s volume with the water', async () => {
+    const log = fakeLogStore()
+    await log.create({ ...entry('Cola', 'snack', 15), servings: servings(2), mlPerServing: nutrition.milliliters(330) })
+    const water = fakeWaterLog()
+    await water.create({ amountMl: nutrition.milliliters(200), drankAt: NOW })
+    render(<Harness log={log} water={water} />)
+    expect(await screen.findByText('Hydration 0.86 L')).toBeInTheDocument()
   })
 })
