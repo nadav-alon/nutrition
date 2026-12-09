@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
-import { nutrition } from 'data-platform'
+import { core, nutrition } from 'data-platform'
 import { doc, getDoc } from 'firebase/firestore'
 import { memberEmulator } from '../test/emulator.ts'
 import { firestoreFoods } from './firestore-foods.ts'
@@ -149,5 +149,61 @@ describe('firestoreFoods watchItems', () => {
     const stop = foods.watchItems(seen)
     await vi.waitFor(() => expect(seen).toHaveBeenLastCalledWith([{ id: 'beans', name: 'Beans' }, { id: 'rice', name: 'Rice' }]))
     stop()
+  })
+})
+
+describe('firestoreFoods Item claims', () => {
+  const claim = async (db: Awaited<ReturnType<typeof emulator.freshClient>>, itemId: string) => {
+    const snap = await getDoc(doc(db, `itemFoods/${itemId}`))
+    return snap.exists() ? snap.data() : undefined
+  }
+  const settled = async (db: Awaited<ReturnType<typeof emulator.freshClient>>, itemId: string, foodId: string | undefined) =>
+    vi.waitFor(async () => expect((await claim(db, itemId))?.foodId).toBe(foodId))
+
+  it('claims the Item when a Food is added linked to it', async () => {
+    const db = await emulator.freshClient()
+    const foods = firestoreFoods(db)
+    const id = await foods.add({ ...schnitzel, itemId: core.itemId('rice') })
+    await settled(db, 'rice', id)
+  })
+
+  it('moves the claim when a Food is relinked, releasing the old one', async () => {
+    const db = await emulator.freshClient()
+    const foods = firestoreFoods(db)
+    const id = await foods.add({ ...schnitzel, itemId: core.itemId('rice') })
+    await settled(db, 'rice', id)
+    await foods.edit(id, { itemId: core.itemId('beans') })
+    await settled(db, 'beans', id)
+    await settled(db, 'rice', undefined)
+  })
+
+  it('releases the claim when the link is cleared', async () => {
+    const db = await emulator.freshClient()
+    const foods = firestoreFoods(db)
+    const id = await foods.add({ ...schnitzel, itemId: core.itemId('rice') })
+    await settled(db, 'rice', id)
+    await foods.edit(id, { itemId: null })
+    await settled(db, 'rice', undefined)
+  })
+
+  it('leaves a claim another Food holds when this Food relinks', async () => {
+    const db = await emulator.freshClient()
+    const foods = firestoreFoods(db)
+    await emulator.seed('foods/other', { ...apple, itemId: 'rice' })
+    await emulator.seed('itemFoods/rice', { foodId: 'other' })
+    await emulator.seed('foods/mine', { ...schnitzel, itemId: 'rice' })
+    await foods.edit(nutrition.foodId('mine'), { itemId: core.itemId('beans') })
+    await settled(db, 'beans', 'mine')
+    expect((await claim(db, 'rice'))?.foodId).toBe('other')
+  })
+
+  it('leaves the claim in place when a linked Food is soft-deleted, which the platform lets the next Food take over', async () => {
+    const db = await emulator.freshClient()
+    const foods = firestoreFoods(db)
+    const id = await foods.add({ ...schnitzel, itemId: core.itemId('rice') })
+    await settled(db, 'rice', id)
+    await foods.softDelete(id)
+    const next = await foods.add({ ...apple, itemId: core.itemId('rice') })
+    await settled(db, 'rice', next)
   })
 })
