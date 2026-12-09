@@ -38,6 +38,12 @@ may edit or delete a Log Entry after it was pushed.
   its own name and stale flag (`googleHealthId`, `hydrationGoogleHealthId`), so editing or deleting a Drink
   updates or removes both. The same scope covers both; `syncToGoogleHealth` works the nutrition queue, then
   the hydration queue, then the Water log's.
+- **The hydration body is assumed, not yet verified live.** The adapter sends
+  `{ hydrationLog: { amountConsumed: { milliliters }, interval } }`, with `interval` shaped like the nutrition
+  log's (`startTime`, `startUtcOffset`, `endTime`, `endUtcOffset`, one minute long). Google's reference page does
+  not define the interval type, so this is inferred and has not been run against the live API. A rejected shape
+  fails every hydration push with a `HealthRequestError`, which blocks the work queued behind it; confirm it
+  against the real endpoint.
 - **Estimated is not sent.** A data point carries the name as logged, the Meal Type, the Nutrition
   totals and a one-minute interval starting at the eaten time, with the Member's local UTC offset.
 
