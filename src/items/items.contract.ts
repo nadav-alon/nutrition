@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { core } from 'data-platform'
-import type { Items, SavedItem } from './items.ts'
+import type { ItemState, Items, SavedItem } from './items.ts'
 
 /** The Items currently listed, once the listing has settled on a list satisfying `ready`. */
 function listed(items: Items, ready: (list: readonly SavedItem[]) => boolean): Promise<readonly SavedItem[]> {
@@ -14,7 +14,7 @@ function listed(items: Items, ready: (list: readonly SavedItem[]) => boolean): P
 }
 
 /** The behaviour every `Items` adapter keeps; `open` returns one over an empty Household, and `seed` adds a live Item to it. */
-export function itemsContract(name: string, open: () => Promise<{ items: Items; seed: (name: string, barcode?: core.Barcode) => Promise<core.ItemId> }>) {
+export function itemsContract(name: string, open: () => Promise<{ items: Items; seed: (name: string, barcode?: core.Barcode, state?: ItemState) => Promise<core.ItemId> }>) {
   describe(`${name} as Items`, () => {
     it('lists nothing for a Household with no Items', async () => {
       const { items } = await open()
@@ -26,8 +26,8 @@ export function itemsContract(name: string, open: () => Promise<{ items: Items; 
       const protein = await seed('Protein drink')
       const apples = await seed('Apples')
       expect(await listed(items, (list) => list.length === 2)).toEqual([
-        { id: apples, name: 'Apples' },
-        { id: protein, name: 'Protein drink' },
+        { id: apples, name: 'Apples', state: 'enough' },
+        { id: protein, name: 'Protein drink', state: 'enough' },
       ])
     })
 
@@ -36,9 +36,17 @@ export function itemsContract(name: string, open: () => Promise<{ items: Items; 
       const bare = await seed('Apples')
       const coded = await seed('Protein drink', core.barcode('7290000000001'))
       expect(await listed(items, (list) => list.length === 2)).toEqual([
-        { id: bare, name: 'Apples' },
-        { id: coded, name: 'Protein drink', barcode: '7290000000001' },
+        { id: bare, name: 'Apples', state: 'enough' },
+        { id: coded, name: 'Protein drink', state: 'enough', barcode: '7290000000001' },
       ])
+    })
+
+    it("lists an Item's State, and shows a State set through setState", async () => {
+      const { items, seed } = await open()
+      const protein = await seed('Protein drink', undefined, 'running low')
+      expect(await listed(items, (list) => list.length === 1)).toEqual([{ id: protein, name: 'Protein drink', state: 'running low' }])
+      await items.setState(protein, 'out')
+      expect(await listed(items, (list) => list[0]?.state === 'out')).toEqual([{ id: protein, name: 'Protein drink', state: 'out' }])
     })
   })
 }

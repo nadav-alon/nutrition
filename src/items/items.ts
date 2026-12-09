@@ -1,13 +1,17 @@
 import type { core } from 'data-platform'
 
+/** How much of an Item the Household has left. */
+export type ItemState = 'enough' | 'running low' | 'out'
+
 /** A live Catalogue Item as the Household sees it: what it is called and, when it has any, its first barcode. Only that one is kept, so an Item whose first barcode Open Food Facts does not know never tries its others. */
 export interface SavedItem {
   id: core.ItemId
   name: string
+  state: ItemState
   barcode?: core.Barcode
 }
 
-/** The Household's Catalogue Items, owned by the home catalogue app and only read here. */
+/** The Household's Catalogue Items, owned by the home catalogue app; read here, and their State is set when the Member reports stock. */
 export interface Items {
   /**
    * Calls `listener` with every live Item, ordered by name, and again after each change. The first
@@ -15,4 +19,6 @@ export interface Items {
    * passed to `onError`, after which no more lists arrive. Returns how to stop.
    */
   watch(listener: (items: readonly SavedItem[]) => void, onError?: (error: Error) => void): () => void
+  /** Sets the Item's State, keeping the State history entry. Rejects when the write fails. */
+  setState(id: core.ItemId, state: ItemState): Promise<void>
 }
