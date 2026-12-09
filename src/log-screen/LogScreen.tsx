@@ -10,6 +10,7 @@ import { SearchBar } from 'household-ui/ui/SearchBar.tsx'
 import { type Day } from '../day.ts'
 import type { EstimateLink } from '../estimate-link.ts'
 import type { Foods, SavedFood } from '../foods/foods.ts'
+import type { Items, SavedItem } from '../items/items.ts'
 import { BackArrow } from '../BackArrow.tsx'
 import { estimatedMark } from '../foods/EstimatedMark.tsx'
 import { matches } from '../foods/matches.ts'
@@ -31,6 +32,7 @@ const RECENT_ENTRY_WINDOW = 100
 export interface LogScreenProps {
   log: LogStore
   foods: Foods
+  items: Items
   /** The Day being logged on. */
   day: Day
   /** The current instant; the eaten time is defaulted from it. */
@@ -95,9 +97,10 @@ function recentRow(recent: Recent, foodsById: ReadonlyMap<nutrition.FoodId, Save
 type Mode = { kind: 'choose' } | { kind: 'confirm'; picked: Picked } | { kind: 'quick'; name?: string }
 
 /** Logging one thing on a Day: a Recent, a saved Food, or a Quick Entry. */
-export function LogScreen({ log, foods, day, now, onDone, onSaved, estimate }: LogScreenProps) {
+export function LogScreen({ log, foods, items, day, now, onDone, onSaved, estimate }: LogScreenProps) {
   const [mode, setMode] = useState<Mode>(estimate === undefined ? { kind: 'choose' } : { kind: 'quick' })
   const [savedFoods, setSavedFoods] = useState<readonly SavedFood[]>([])
+  const [savedItems, setSavedItems] = useState<readonly SavedItem[]>([])
   const [recentEntries, setRecentEntries] = useState<readonly LogEntry[]>([])
   const [loadError, setLoadError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -105,6 +108,7 @@ export function LogScreen({ log, foods, day, now, onDone, onSaved, estimate }: L
   // Set synchronously, so a second tap in the same tick sees it before `busy` has rendered.
   const inFlight = useRef(false)
   useEffect(() => foods.watch(setSavedFoods, (err) => setLoadError(errorMessage(err, 'Could not load Foods.'))), [foods])
+  useEffect(() => items.watch(setSavedItems, (err) => setLoadError(errorMessage(err, 'Could not load Catalogue Items.'))), [items])
   useEffect(() => {
     let current = true
     log
@@ -134,6 +138,9 @@ export function LogScreen({ log, foods, day, now, onDone, onSaved, estimate }: L
   const [query, setQuery] = useState('')
   const typed = query.trim()
   const found = typed === '' ? [] : savedFoods.filter((food) => matches(food, query))
+  // An Item with a Food is offered as that Food, so only Items no live Food links to are offered themselves.
+  const linkedItemIds = new Set(savedFoods.flatMap((food) => food.itemId ?? []))
+  const foundItems = typed === '' ? [] : savedItems.filter((item) => !linkedItemIds.has(item.id) && item.name.toLowerCase().includes(typed.toLowerCase()))
   const foodsById = new Map(savedFoods.map((food) => [food.id, food]))
   const offered = recents(recentEntries, foodsById, guessMealType(now)).flatMap((recent) => recentRow(recent, foodsById) ?? [])
   const offeredFoodIds = new Set(offered.map((row) => row.key))
@@ -186,6 +193,7 @@ export function LogScreen({ log, foods, day, now, onDone, onSaved, estimate }: L
       {loadError !== null && <p role="alert">{loadError}</p>}
       {actionError !== null && <p role="alert">{actionError}</p>}
       {searching ? (
+        <>
         <section aria-label="Foods">
           <SectionHeading level={3}>Foods</SectionHeading>
           {found.length === 0 ? (
@@ -207,6 +215,17 @@ export function LogScreen({ log, foods, day, now, onDone, onSaved, estimate }: L
             Quick entry for “{typed}”
           </Button>
         </section>
+          {foundItems.length > 0 && (
+            <section aria-label="Catalogue items">
+              <SectionHeading level={3}>Catalogue items</SectionHeading>
+              <ul class="entry-list">
+                {foundItems.map((item) => (
+                  <ListRow key={item.id} headline={item.name} onActivate={() => undefined} />
+                ))}
+              </ul>
+            </section>
+          )}
+        </>
       ) : (
         <>
           {recentsSectionRows.length > 0 && (

@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nutrition } from 'data-platform'
 import { day, dayEnd, dayStart, type Day } from '../day.ts'
 import { fakeFoods } from '../foods/fake-foods.ts'
+import { fakeItems } from '../items/fake-items.ts'
 import type { FoodFields, Foods, SavedFood } from '../foods/foods.ts'
 import { fakeLogStore } from '../log/fake-log-store.ts'
 import type { LogEntry, LogStore } from '../log/log-store.ts'
@@ -46,6 +47,7 @@ async function setup({
 }: { now?: Date; withRecents?: boolean; foodEstimated?: boolean; viewed?: Day; extraEntries?: readonly Parameters<LogStore['create']>[0][] } = {}) {
   const foods: Foods = fakeFoods()
   const log: LogStore = fakeLogStore()
+  const items = fakeItems()
   const foodId = await foods.add({ ...schnitzelFields, estimated: foodEstimated })
   if (withRecents) {
     await log.create({ ...schnitzel, source: { kind: 'food', foodId } })
@@ -55,11 +57,11 @@ async function setup({
   const onDone = vi.fn()
   const view = renderInAppBar(
     <>
-      <LogScreen log={log} foods={foods} day={viewed} now={now} onDone={onDone} />
+      <LogScreen log={log} foods={foods} items={items} day={viewed} now={now} onDone={onDone} />
       <SnackbarHost />
     </>,
   )
-  return { foods, log, foodId, onDone, ...view }
+  return { foods, items, log, foodId, onDone, ...view }
 }
 
 describe('LogScreen Recents', () => {
@@ -163,7 +165,7 @@ describe('LogScreen Recents, beyond the list', () => {
   })
 
   it('shows no Recents heading when there are no Foods and nothing logged', async () => {
-    renderInAppBar(<LogScreen log={fakeLogStore()} foods={fakeFoods()} day={TODAY} now={NOW} onDone={vi.fn()} />)
+    renderInAppBar(<LogScreen log={fakeLogStore()} foods={fakeFoods()} items={fakeItems()} day={TODAY} now={NOW} onDone={vi.fn()} />)
     await screen.findByLabelText('Search foods')
     expect(screen.queryByText('Recents')).toBeNull()
   })
@@ -196,14 +198,14 @@ describe('LogScreen Recents, beyond the list', () => {
       onError?.(new Error('foods offline'))
       return () => {}
     })
-    renderInAppBar(<LogScreen log={fakeLogStore()} foods={foods} day={TODAY} now={NOW} onDone={vi.fn()} />)
+    renderInAppBar(<LogScreen log={fakeLogStore()} foods={foods} items={fakeItems()} day={TODAY} now={NOW} onDone={vi.fn()} />)
     expect(await screen.findByRole('alert')).toHaveTextContent('foods offline')
   })
 
   it('shows a failure to load Recents', async () => {
     const log = fakeLogStore()
     vi.spyOn(log, 'recent').mockRejectedValue(new Error('recents offline'))
-    renderInAppBar(<LogScreen log={log} foods={fakeFoods()} day={TODAY} now={NOW} onDone={vi.fn()} />)
+    renderInAppBar(<LogScreen log={log} foods={fakeFoods()} items={fakeItems()} day={TODAY} now={NOW} onDone={vi.fn()} />)
     expect(await screen.findByRole('alert')).toHaveTextContent('recents offline')
   })
 })
@@ -774,7 +776,7 @@ describe('LogScreen opened from an estimate link', () => {
     const foods: Foods = fakeFoods()
     const log: LogStore = fakeLogStore()
     const onDone = vi.fn()
-    renderInAppBar(<LogScreen log={log} foods={foods} day={TODAY} now={NOW} onDone={onDone} estimate={estimate} />)
+    renderInAppBar(<LogScreen log={log} foods={foods} items={fakeItems()} day={TODAY} now={NOW} onDone={onDone} estimate={estimate} />)
     return { foods, log, onDone }
   }
 
@@ -903,7 +905,7 @@ describe('LogScreen opened from an estimate link', () => {
 
 describe('LogScreen back arrow', () => {
   it('has one Back on each step', async () => {
-    renderInAppBar(<LogScreen log={fakeLogStore()} foods={fakeFoods()} day={TODAY} now={NOW} onDone={vi.fn()} />)
+    renderInAppBar(<LogScreen log={fakeLogStore()} foods={fakeFoods()} items={fakeItems()} day={TODAY} now={NOW} onDone={vi.fn()} />)
     expectOneBackInAppBar()
     fireEvent.click(screen.getByRole('button', { name: 'Quick entry' }))
     expectOneBackInAppBar()
@@ -953,7 +955,7 @@ describe('LogScreen system back, beyond one visit', () => {
     fireEvent.click(await screen.findByRole('button', { name: /^(?!Log ).*Toast/ }))
     expect(history.state).toMatchObject({ logStep: true })
     unmount()
-    const remounted = renderInAppBar(<LogScreen log={fakeLogStore()} foods={fakeFoods()} day={TODAY} now={NOW} onDone={onDone} />)
+    const remounted = renderInAppBar(<LogScreen log={fakeLogStore()} foods={fakeFoods()} items={fakeItems()} day={TODAY} now={NOW} onDone={onDone} />)
     expect(await screen.findByLabelText('Search foods')).toBeInTheDocument()
     await waitFor(() => expect(history.state).not.toMatchObject({ logStep: true }))
     remounted.unmount()
@@ -962,7 +964,7 @@ describe('LogScreen system back, beyond one visit', () => {
   it('gives an estimate link’s Quick Entry its own entry, so system back and Back both return to the list', async () => {
     const onDone = vi.fn()
     renderInAppBar(
-      <LogScreen log={fakeLogStore()} foods={fakeFoods()} day={TODAY} now={NOW} onDone={onDone} estimate={{ name: 'Shawarma plate', place: '', kcal: '', proteinG: '', carbsG: '', fatG: '', servings: '1', estimated: false }} />,
+      <LogScreen log={fakeLogStore()} foods={fakeFoods()} items={fakeItems()} day={TODAY} now={NOW} onDone={onDone} estimate={{ name: 'Shawarma plate', place: '', kcal: '', proteinG: '', carbsG: '', fatG: '', servings: '1', estimated: false }} />,
     )
     await waitFor(() => expect(history.state).toMatchObject({ logStep: true }))
     history.back()
@@ -1061,5 +1063,38 @@ describe('LogScreen Recents, relog', () => {
     const recentsSection = await screen.findByRole('region', { name: 'Recents' })
     fireEvent.click(await within(recentsSection).findByRole('button', { name: /^(?!Log ).*Schnitzel plate/ }))
     expect(await screen.findByRole('button', { name: 'Save' })).toBeInTheDocument()
+  })
+})
+
+describe('LogScreen Catalogue Items', () => {
+  const search = (text: string) => fireEvent.input(screen.getByLabelText('Search foods'), { target: { value: text } })
+
+  it('offers a live Item with no Food that matches the typed text, in its own group after Foods', async () => {
+    const { items } = await setup()
+    items.seed('Protein drink')
+    items.seed('Toilet paper')
+    search('protein')
+    const group = await screen.findByRole('region', { name: 'Catalogue items' })
+    expect(within(group).getByText('Protein drink')).toBeInTheDocument()
+    expect(within(group).queryByText('Toilet paper')).toBeNull()
+    const foodsGroup = screen.getByRole('region', { name: 'Foods' })
+    expect(foodsGroup.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('offers no Items while nothing is typed', async () => {
+    const { items } = await setup()
+    items.seed('Protein drink')
+    await screen.findByRole('region', { name: 'Recents' })
+    expect(screen.queryByRole('region', { name: 'Catalogue items' })).toBeNull()
+  })
+
+  it('does not offer an Item whose Food exists, which appears as that Food', async () => {
+    const { items, foods } = await setup()
+    const item = items.seed('Protein drink')
+    await foods.add({ ...schnitzelFields, name: 'Yotvata PRO coffee protein drink', itemId: item })
+    search('protein drink')
+    const foodsGroup = await screen.findByRole('region', { name: 'Foods' })
+    expect(within(foodsGroup).getByText('Yotvata PRO coffee protein drink')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Catalogue items' })).toBeNull()
   })
 })
