@@ -22,8 +22,8 @@ export function firestoreFoods(db: Firestore): Foods {
           if (data.deletedAt !== undefined) continue
           const parsed = nutrition.foodSchema.safeParse(data)
           if (!parsed.success) continue
-          const { name, place, servingLabel, perServing, estimated, itemId } = parsed.data
-          live.push({ id: nutrition.foodId(snap.id), name, place, servingLabel, perServing, estimated: estimated === true, ...(itemId !== undefined && { itemId: core.itemId(itemId) }) })
+          const { name, place, servingLabel, perServing, mlPerServing, estimated, itemId } = parsed.data
+          live.push({ id: nutrition.foodId(snap.id), name, place, servingLabel, perServing, ...(mlPerServing !== undefined && { mlPerServing }), estimated: estimated === true, ...(itemId !== undefined && { itemId: core.itemId(itemId) }) })
         }
         listener(live.sort(byName))
       }, (error) => onError?.(error))
@@ -35,13 +35,14 @@ export function firestoreFoods(db: Firestore): Foods {
         { onError },
       )
     },
-    async add({ name, place, servingLabel, perServing, estimated, itemId }) {
+    async add({ name, place, servingLabel, perServing, mlPerServing, estimated, itemId }) {
       const ref = doc(foods)
       const data = {
         name,
         ...(place === undefined ? {} : { place }),
         ...(servingLabel === undefined ? {} : { servingLabel }),
         perServing,
+        ...(mlPerServing === undefined ? {} : { mlPerServing }),
         ...(estimated ? { estimated: true } : {}),
         ...(itemId === undefined ? {} : { itemId }),
       }
@@ -55,7 +56,7 @@ export function firestoreFoods(db: Firestore): Foods {
       }
       return nutrition.foodId(ref.id)
     },
-    async edit(id, { name, place, servingLabel, perServing, estimated, itemId }) {
+    async edit(id, { name, place, servingLabel, perServing, mlPerServing, estimated, itemId }) {
       const cleared = (value: string | null) => (value === null ? deleteField() : value)
       const ref = doc(foods, id)
       const snapshot = await assertLive(ref)
@@ -65,6 +66,7 @@ export function firestoreFoods(db: Firestore): Foods {
         ...(place === undefined ? {} : { place: cleared(place) }),
         ...(servingLabel === undefined ? {} : { servingLabel: cleared(servingLabel) }),
         ...(perServing === undefined ? {} : { perServing }),
+        ...(mlPerServing === undefined ? {} : { mlPerServing: mlPerServing === null ? deleteField() : mlPerServing }),
         ...(estimated === undefined ? {} : { estimated: estimated ? true : deleteField() }),
         ...(itemId === undefined ? {} : { itemId: cleared(itemId) }),
       })

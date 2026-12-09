@@ -46,6 +46,16 @@ export function foodsContract(name: string, open: () => Promise<Foods>) {
       expect(await listed(foods, (list) => list.length > 0)).toEqual([{ ...apple, id, itemId: 'item-1' }])
     })
 
+    it('keeps the volume per Serving of a Drink, changes it, and clears it with null', async () => {
+      const foods = await open()
+      const id = await foods.add({ ...apple, name: 'Cola', mlPerServing: nutrition.milliliters(330) })
+      expect((await listed(foods, (l) => l.length > 0))[0]?.mlPerServing).toBe(330)
+      await foods.edit(id, { mlPerServing: nutrition.milliliters(500) })
+      expect((await listed(foods, (l) => l[0]?.mlPerServing === 500))[0]?.mlPerServing).toBe(500)
+      await foods.edit(id, { mlPerServing: null })
+      expect((await listed(foods, (l) => l[0]?.mlPerServing === undefined))[0]?.mlPerServing).toBeUndefined()
+    })
+
     it('adds a Food with no place or serving label', async () => {
       const foods = await open()
       const id = await foods.add(apple)
