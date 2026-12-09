@@ -1,5 +1,5 @@
 import { fakeRefusals, type Unsubscribe } from '../refusals.ts'
-import type { WaterEntry, WaterLog } from './water-log.ts'
+import { unsyncedWaterEntry, type WaterEntry, type WaterLog } from './water-log.ts'
 
 interface Watcher {
   readonly start: Date
@@ -30,6 +30,12 @@ export function fakeWaterLog(): FakeWaterLog {
     for (const watcher of watchers) watcher.onEntries(inDay(watcher))
   }
 
+  const existing = (id: string) => {
+    const entry = entries.get(id)
+    if (!entry) throw new Error(`No Water Entry ${id}`)
+    return entry
+  }
+
   return {
     refuseWrite: refusals.refuseWrite,
     watchRefusals: refusals.watch,
@@ -52,6 +58,20 @@ export function fakeWaterLog(): FakeWaterLog {
     async restore(id) {
       deleted.delete(id)
       notify()
+    },
+    async recordPushed(id, googleHealthId) {
+      entries.set(id, { ...existing(id), googleHealthId })
+      notify()
+    },
+    async recordRemoved(id) {
+      const { googleHealthId: _id, ...neverPushed } = existing(id)
+      entries.set(id, neverPushed)
+      notify()
+    },
+    async unsynced() {
+      return [...entries.values()]
+        .sort((a, b) => a.drankAt.getTime() - b.drankAt.getTime())
+        .flatMap((entry) => unsyncedWaterEntry(entry, deleted.has(entry.id)) ?? [])
     },
   }
 }
