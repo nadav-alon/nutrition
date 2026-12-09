@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import type { JSX } from 'preact'
-import type { SettingsPort } from '../settings/settings-port.ts'
+import type { SettingsPort, WaterSizes } from '../settings/settings-port.ts'
 import type { Targets, TargetsPort } from './targets-port.ts'
 import { GoogleHealthSwitch } from './GoogleHealthSwitch.tsx'
 import { Button } from 'household-ui/ui/Button.tsx'
@@ -27,15 +27,33 @@ const FIELDS: readonly TargetField[] = [
   { key: 'hydrationMl', fieldLabel: 'Hydration (ml)', fromNumber: nutrition.milliliters },
 ]
 
-type Draft = Record<TargetKey, string>
-type Errors = Partial<Record<TargetKey, string>>
+/** A glass or bottle size the form edits, kept in Nutrition Settings rather than with the Targets. */
+type SizeKey = keyof WaterSizes
+
+interface SizeField {
+  readonly key: SizeKey
+  readonly fieldLabel: string
+}
+
+/** The size fields, in order, shown under the Targets once the Member's sizes have loaded. */
+const SIZE_FIELDS: readonly SizeField[] = [
+  { key: 'glassMl', fieldLabel: 'Glass (ml)' },
+  { key: 'bottleMl', fieldLabel: 'Bottle (ml)' },
+]
+
+type FieldKey = TargetKey | SizeKey
+type Draft = Record<FieldKey, string>
+type Errors = Partial<Record<FieldKey, string>>
 /** Fields whose input holds text the number field could not parse, which it reports as empty. */
-type BadInput = Partial<Record<TargetKey, true>>
+type BadInput = Partial<Record<FieldKey, true>>
+
+const blankDraft: Draft = { kcal: '', proteinG: '', carbsG: '', fatG: '', hydrationMl: '', glassMl: '', bottleMl: '' }
+const sizeRequired = 'Enter a size in ml.'
 
 const notANumber = 'Enter a number, or leave it empty for no Target.'
 
 /** The message for each field holding something other than empty or a number above zero. */
-function validate(draft: Draft, badInput: BadInput): Errors {
+function validate(draft: Draft, badInput: BadInput, sizesLoaded: boolean): Errors {
   const errors: Errors = {}
   for (const { key } of FIELDS) {
     if (badInput[key] === true) {
@@ -47,6 +65,12 @@ function validate(draft: Draft, badInput: BadInput): Errors {
     const value = Number(text)
     if (!Number.isFinite(value)) errors[key] = notANumber
     else if (value <= 0) errors[key] = 'Must be above zero. Leave it empty for no Target.'
+  }
+  if (!sizesLoaded) return errors
+  for (const { key } of SIZE_FIELDS) {
+    const text = draft[key].trim()
+    const value = Number(text)
+    if (badInput[key] === true || text === '' || !Number.isFinite(value) || value <= 0) errors[key] = sizeRequired
   }
   return errors
 }
@@ -61,9 +85,14 @@ function toTargets(draft: Draft): Targets {
   return targets
 }
 
+/** The sizes a validated draft stands for. */
+function toSizes(draft: Draft): WaterSizes {
+  return { glassMl: nutrition.milliliters(Number(draft.glassMl)), bottleMl: nutrition.milliliters(Number(draft.bottleMl)) }
+}
+
 export type TargetsScreenProps = {
   targets: TargetsPort
-  /** Where the Push to Google Health switch is read and written; it applies at once, apart from the Targets form. */
+  /** Where the glass and bottle sizes are edited with the form, and the Push to Google Health switch is read and written at once, apart from it. */
   settings: SettingsPort
 }
 
@@ -72,19 +101,24 @@ export type TargetsScreenProps = {
  * Push to Google Health switch.
  */
 export function TargetsScreen({ targets: port, settings }: TargetsScreenProps) {
-  const [draft, setDraft] = useState<Draft | null>(null)
+  const [draft, setDraft] = useState<Draft>(blankDraft)
   /** The fields as last loaded or saved, which unsaved changes are measured against. */
-  const [saved, setSaved] = useState<Draft | null>(null)
+  const [saved, setSaved] = useState<Draft>(blankDraft)
+  const [targetsLoaded, setTargetsLoaded] = useState(false)
+  const [sizesLoaded, setSizesLoaded] = useState(false)
   const [errors, setErrors] = useState<Errors>({})
   const [saveError, setSaveError] = useState<string | null>(null)
   const [badInput, setBadInput] = useState<BadInput>({})
   const [saving, setSaving] = useState(false)
   const [portError, setPortError] = useState<string | null>(null)
 
-  const hasBadInput = FIELDS.some(({ key }) => badInput[key] === true)
-  const dirty = hasBadInput || (draft !== null && saved !== null && FIELDS.some(({ key }) => draft[key] !== saved[key]))
+  const allFields: readonly { key: FieldKey }[] = [...FIELDS, ...SIZE_FIELDS]
+  const hasBadInput = allFields.some(({ key }) => badInput[key] === true)
+  const dirty = hasBadInput || allFields.some(({ key }) => draft[key] !== saved[key])
   const dirtyRef = useRef(dirty)
   dirtyRef.current = dirty
+  const sizesLoadedRef = useRef(false)
+  sizesLoadedRef.current = sizesLoaded
 
   useEffect(() => {
     return port.subscribe(
@@ -92,17 +126,33 @@ export function TargetsScreen({ targets: port, settings }: TargetsScreenProps) {
         setPortError(null)
         // Unsaved edits win over a change made elsewhere; a form with none follows the port.
         if (dirtyRef.current) return
-        const loaded = Object.fromEntries(FIELDS.map(({ key }) => [key, targets?.[key] === undefined ? '' : String(targets[key])])) as Draft
-        setDraft(loaded)
-        setSaved(loaded)
+        const loaded = Object.fromEntries(FIELDS.map(({ key }) => [key, targets?.[key] === undefined ? '' : String(targets[key])]))
+        setDraft((previous) => ({ ...previous, ...loaded }))
+        setSaved((previous) => ({ ...previous, ...loaded }))
+        setTargetsLoaded(true)
       },
       (error) => setPortError(error.message),
     )
   }, [port])
 
+  useEffect(() => {
+    return settings.watchWaterSizes(
+      (sizes) => {
+        setPortError(null)
+        // Unsaved edits win, but the first report always lands: the fields wait for it.
+        if (dirtyRef.current && sizesLoadedRef.current) return
+        const loaded = { glassMl: String(sizes.glassMl), bottleMl: String(sizes.bottleMl) }
+        setDraft((previous) => ({ ...previous, ...loaded }))
+        setSaved((previous) => ({ ...previous, ...loaded }))
+        setSizesLoaded(true)
+      },
+      (error) => setPortError(error.message),
+    )
+  }, [settings])
+
   useLeaveGuard(dirty)
 
-  if (draft === null) {
+  if (!targetsLoaded) {
     return portError !== null ? (
       <StatusScreen alert>
         {portError}
@@ -118,13 +168,14 @@ export function TargetsScreen({ targets: port, settings }: TargetsScreenProps) {
   async function handleSubmit(event: JSX.TargetedEvent<HTMLFormElement>) {
     event.preventDefault()
     if (saving) return
-    const found = validate(current, badInput)
+    const found = validate(current, badInput, sizesLoaded)
     setErrors(found)
     if (Object.keys(found).length > 0) return
     setSaveError(null)
     setSaving(true)
     try {
       await port.write(toTargets(current))
+      if (sizesLoaded && SIZE_FIELDS.some(({ key }) => current[key] !== saved[key])) await settings.setWaterSizes(toSizes(current))
       setSaved(current)
       showSnackbar({ text: 'Targets saved' })
     } catch (error) {
@@ -137,7 +188,7 @@ export function TargetsScreen({ targets: port, settings }: TargetsScreenProps) {
   return (
     <main class="screen targets">
       <form class="stack" noValidate onSubmit={handleSubmit}>
-        {FIELDS.map(({ key, fieldLabel }) => (
+        {[...FIELDS, ...(sizesLoaded ? SIZE_FIELDS : [])].map(({ key, fieldLabel }) => (
           <TextField
             key={key}
             label={fieldLabel}

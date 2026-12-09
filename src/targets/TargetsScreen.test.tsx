@@ -84,6 +84,68 @@ describe('TargetsScreen', () => {
     expect(write).not.toHaveBeenCalled()
   })
 
+  describe('glass and bottle sizes', () => {
+    it('are prefilled in ml, defaulting when the Member has set none', async () => {
+      const settings = fakeSettingsPort()
+      await settings.setWaterSizes({ glassMl: nutrition.milliliters(250), bottleMl: nutrition.milliliters(750) })
+      const { unmount } = renderScreen({ settings })
+      expect(await screen.findByLabelText('Glass (ml)')).toHaveValue(250)
+      expect(screen.getByLabelText('Bottle (ml)')).toHaveValue(750)
+      unmount()
+      renderScreen()
+      expect(await screen.findByLabelText('Glass (ml)')).toHaveValue(200)
+      expect(screen.getByLabelText('Bottle (ml)')).toHaveValue(946)
+    })
+
+    it('are saved with the Targets, so the Day buttons follow them', async () => {
+      const port = fakeTargetsPort()
+      const settings = fakeSettingsPort()
+      renderScreen({ port, settings })
+      await screen.findByLabelText('Glass (ml)')
+      type('Glass (ml)', '300')
+      type('Bottle (ml)', '1000')
+      type('Protein (g)', '150')
+      save()
+      await waitFor(() => expect(stored(port)).toEqual({ proteinG: 150 }))
+      const seen: unknown[] = []
+      settings.watchWaterSizes((sizes) => seen.push(sizes), () => {})()
+      expect(seen).toEqual([{ glassMl: 300, bottleMl: 1000 }])
+    })
+
+    it.each(['', '0', '-5'])('block saving %j, writing nothing', async (value) => {
+      const port = fakeTargetsPort()
+      const settings = fakeSettingsPort()
+      const write = vi.spyOn(port, 'write')
+      const setSizes = vi.spyOn(settings, 'setWaterSizes')
+      renderScreen({ port, settings })
+      await screen.findByLabelText('Glass (ml)')
+      type('Glass (ml)', value)
+      save()
+      expect(screen.getByLabelText('Glass (ml)')).toBeInvalid()
+      expect(write).not.toHaveBeenCalled()
+      expect(setSizes).not.toHaveBeenCalled()
+    })
+
+    it('count as unsaved changes', async () => {
+      renderScreen()
+      await screen.findByLabelText('Bottle (ml)')
+      expect(closingTheTabIsWarned()).toBe(false)
+      type('Bottle (ml)', '1000')
+      expect(closingTheTabIsWarned()).toBe(true)
+    })
+
+    it('are left unwritten when only a Target changed', async () => {
+      const settings = fakeSettingsPort()
+      const setSizes = vi.spyOn(settings, 'setWaterSizes')
+      renderScreen({ settings })
+      await screen.findByLabelText('Glass (ml)')
+      type('Protein (g)', '150')
+      save()
+      await screen.findByText('Targets saved')
+      expect(setSizes).not.toHaveBeenCalled()
+    })
+  })
+
   it('shows Loading… until the Targets arrive, with no Back', async () => {
     const never: TargetsPort = { ...fakeTargetsPort(), subscribe: () => () => {} }
     renderScreen({ port: never })
