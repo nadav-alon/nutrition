@@ -3,7 +3,7 @@ import { core } from 'data-platform'
 import type { ItemState, Items, SavedItem } from './items.ts'
 
 /** The Items currently listed, once the listing has settled on a list satisfying `ready`. */
-function listed(items: Items, ready: (list: readonly SavedItem[]) => boolean): Promise<readonly SavedItem[]> {
+export function listed(items: Items, ready: (list: readonly SavedItem[]) => boolean): Promise<readonly SavedItem[]> {
   return new Promise((resolve) => {
     const stop = items.watch((list) => {
       if (!ready(list)) return

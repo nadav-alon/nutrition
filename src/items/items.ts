@@ -22,3 +22,10 @@ export interface Items {
   /** Sets the Item's State, keeping the State history entry. Rejects when the write fails. */
   setState(id: core.ItemId, state: ItemState): Promise<void>
 }
+
+/** What the Member can report next about an Item in `state`: the State it moves to when used, with its button label; none once it is out. */
+export function nextStockAction(state: ItemState): { state: ItemState; label: string } | undefined {
+  if (state === 'enough') return { state: 'running low', label: 'Running low' }
+  if (state === 'running low') return { state: 'out', label: 'Out' }
+  return undefined
+}

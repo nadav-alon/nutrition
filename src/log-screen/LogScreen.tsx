@@ -10,7 +10,7 @@ import { SearchBar } from 'household-ui/ui/SearchBar.tsx'
 import { type Day } from '../day.ts'
 import type { EstimateLink } from '../estimate-link.ts'
 import type { Foods, SavedFood } from '../foods/foods.ts'
-import type { ItemState, Items, SavedItem } from '../items/items.ts'
+import { nextStockAction, type Items, type SavedItem } from '../items/items.ts'
 import { BackArrow } from '../BackArrow.tsx'
 import { estimatedMark } from '../foods/EstimatedMark.tsx'
 import { byName, matches } from '../foods/matches.ts'
@@ -62,13 +62,6 @@ interface PickRowFields {
   picked: Picked
 }
 
-/** The State an Item moves to when the Member reports it used; none for an Item that is already out. */
-const NEXT_STATE: Record<ItemState, { state: ItemState; label: string } | undefined> = {
-  enough: { state: 'running low', label: 'Running low' },
-  'running low': { state: 'out', label: 'Out' },
-  out: undefined,
-}
-
 /** The confirm step's subject for a saved Food. */
 function pickedFood(food: SavedFood): Picked {
   return {
@@ -114,6 +107,9 @@ export function LogScreen({ log, foods, items, day, now, onDone, onSaved, estima
   // Items are offered only once Foods have loaded, so an Item with a Food is never shown as its own row first.
   const [foodsLoaded, setFoodsLoaded] = useState(false)
   const [savedItems, setSavedItems] = useState<readonly SavedItem[]>([])
+  // The latest Items, for the snackbar action, which outlives the render that offered it.
+  const liveItems = useRef<readonly SavedItem[]>([])
+  liveItems.current = savedItems
   const [recentEntries, setRecentEntries] = useState<readonly LogEntry[]>([])
   const [loadError, setLoadError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -181,14 +177,21 @@ export function LogScreen({ log, foods, items, day, now, onDone, onSaved, estima
       // The snackbar holds one action: the linked Item's next State when it has one, otherwise Undo.
       const itemId = row.picked.source.kind === 'food' ? foodsById.get(row.picked.source.foodId)?.itemId : undefined
       const item = itemId === undefined ? undefined : savedItems.find((candidate) => candidate.id === itemId)
-      const next = item === undefined ? undefined : NEXT_STATE[item.state]
+      const next = item === undefined ? undefined : nextStockAction(item.state)
       // The snackbar outlives this screen, so a failure is reported on the snackbar, not in screen state.
       const reportFailure = (fallback: string) => (err: unknown) => showSnackbar({ text: errorMessage(err, fallback) })
       showSnackbar({
         text,
         action:
           item !== undefined && next !== undefined
-            ? { label: next.label, onAction: () => void items.setState(item.id, next.state).catch(reportFailure('Could not update stock.')) }
+            ? {
+                label: next.label,
+                onAction: () => {
+                  // The Item may have moved since the snackbar was offered; a stale transition is not written.
+                  if (liveItems.current.find((candidate) => candidate.id === item.id)?.state !== item.state) return
+                  void items.setState(item.id, next.state).catch(reportFailure('Could not update stock.'))
+                },
+              }
             : { label: 'Undo', onAction: () => void log.softDelete(id).catch(reportFailure('Could not undo.')) },
       })
     } catch (err) {

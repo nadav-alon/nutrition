@@ -7,6 +7,7 @@ import { day, dayEnd, dayStart, type Day } from '../day.ts'
 import { fakeFoods } from '../foods/fake-foods.ts'
 import { fakeItems } from '../items/fake-items.ts'
 import type { ItemState } from '../items/items.ts'
+import { listed } from '../items/items.contract.ts'
 import type { FoodFields, Foods, SavedFood } from '../foods/foods.ts'
 import { fakeLogStore } from '../log/fake-log-store.ts'
 import type { LogEntry, LogStore } from '../log/log-store.ts'
@@ -1224,14 +1225,14 @@ describe('LogScreen stock actions after logging a Food linked to an Item', () =>
     return { items }
   }
   const relogOf = async (name: string) => within((await screen.findByText(name)).closest('li')!).getByRole('button', { name: /^Log .* now$/ })
-  const stateOf = async (items: ReturnType<typeof fakeItems>) => new Promise<ItemState>((resolve) => { const stop = items.watch((list) => { queueMicrotask(() => stop()); resolve(list[0]!.state) }) })
+  const stateOf = async (items: ReturnType<typeof fakeItems>) => (await listed(items, () => true))[0]!.state
 
   it('offers Running low for an Item that is enough, and tapping it sets that State', async () => {
     const { items } = await logLinked('enough')
     fireEvent.click(await relogOf('Protein drink'))
     expect(await screen.findByText('Logged Protein drink to Lunch')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Running low' }))
-    await waitFor(async () => expect(await stateOf(items)).toBe('running low'))
+    await listed(items, (list) => list[0]?.state === 'running low')
   })
 
   it('offers Out for an Item that is running low, and tapping it sets that State', async () => {
@@ -1240,7 +1241,7 @@ describe('LogScreen stock actions after logging a Food linked to an Item', () =>
     await screen.findByText('Logged Protein drink to Lunch')
     expect(screen.queryByRole('button', { name: 'Running low' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Out' }))
-    await waitFor(async () => expect(await stateOf(items)).toBe('out'))
+    await listed(items, (list) => list[0]?.state === 'out')
   })
 
   it('offers no stock action for an Item that is out', async () => {
@@ -1249,13 +1250,37 @@ describe('LogScreen stock actions after logging a Food linked to an Item', () =>
     await screen.findByText('Logged Protein drink to Lunch')
     expect(screen.queryByRole('button', { name: 'Running low' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Out' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument()
   })
 
   it('leaves the State alone when the action is not tapped', async () => {
     const { items } = await logLinked('enough')
     fireEvent.click(await relogOf('Protein drink'))
     await screen.findByText('Logged Protein drink to Lunch')
+    await new Promise((resolve) => setTimeout(resolve, 0))
     expect(await stateOf(items)).toBe('enough')
+  })
+
+  it('does not write a stale transition when the Item moved after the snackbar was offered', async () => {
+    const { items } = await logLinked('enough')
+    fireEvent.click(await relogOf('Protein drink'))
+    await screen.findByText('Logged Protein drink to Lunch')
+    const [item] = await listed(items, () => true)
+    await items.setState(item!.id, 'out')
+    await listed(items, (list) => list[0]?.state === 'out')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    fireEvent.click(screen.getByRole('button', { name: 'Running low' }))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(await stateOf(items)).toBe('out')
+  })
+
+  it('replaces the snackbar with a failure when the State cannot be set', async () => {
+    const { items } = await logLinked('enough')
+    items.setState = async () => { throw new Error('offline') }
+    fireEvent.click(await relogOf('Protein drink'))
+    await screen.findByText('Logged Protein drink to Lunch')
+    fireEvent.click(screen.getByRole('button', { name: 'Running low' }))
+    expect(await screen.findByText('offline')).toBeInTheDocument()
   })
 
   it('shows the plain snackbar with Undo for a Food with no Item', async () => {

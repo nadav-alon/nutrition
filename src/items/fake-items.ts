@@ -21,9 +21,10 @@ export function fakeItems(): FakeItems {
       return id
     },
     async setState(id, state) {
-      const item = saved.find((candidate) => candidate.id === id)
-      if (item === undefined) throw new Error(`No Item ${id}`)
-      item.state = state
+      const index = saved.findIndex((candidate) => candidate.id === id)
+      if (index === -1) throw new Error(`No Item ${id}`)
+      // Replaced, not mutated, so a list already handed to a listener keeps the State it had.
+      saved[index] = { ...saved[index]!, state }
       for (const listener of listeners) listener(live())
     },
     watch(listener) {
