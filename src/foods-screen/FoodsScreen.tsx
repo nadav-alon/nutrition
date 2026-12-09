@@ -6,7 +6,7 @@ import { SearchBar } from 'household-ui/ui/SearchBar.tsx'
 import Add from '~icons/material-symbols/add'
 import { StatusScreen } from '../StatusScreen.tsx'
 import { errorMessage } from '../error-message.ts'
-import type { Foods, SavedFood } from '../foods/foods.ts'
+import type { FoodItem, Foods, SavedFood } from '../foods/foods.ts'
 import { estimatedMark } from '../foods/EstimatedMark.tsx'
 import { matches } from '../foods/matches.ts'
 import { supportingLine } from '../foods/supporting-line.ts'
@@ -22,9 +22,16 @@ export interface FoodsScreenProps {
   onCloseForm: () => void
 }
 
+/** `line` with the name of the Item `food` is linked to; a link to an Item that is not live is ignored. */
+function withItem(line: string, { itemId }: SavedFood, items: readonly FoodItem[]): string {
+  const item = items.find((candidate) => candidate.id === itemId)
+  return item === undefined ? line : `${line} · ${item.name}`
+}
+
 /** The Household's Foods: listed by name with place and per-Serving kcal and protein, Estimated ones marked. */
 export function FoodsScreen({ foods, form, onOpenForm, onCloseForm }: FoodsScreenProps) {
   const [list, setList] = useState<readonly SavedFood[] | null>(null)
+  const [items, setItems] = useState<readonly FoodItem[] | null>(null)
   const [query, setQuery] = useState('')
   const [listError, setListError] = useState<string | null>(null)
 
@@ -32,11 +39,20 @@ export function FoodsScreen({ foods, form, onOpenForm, onCloseForm }: FoodsScree
     return foods.watch(setList, (error) => setListError(errorMessage(error, 'Could not load Foods.')))
   }, [foods])
 
+  useEffect(() => {
+    return foods.watchItems(setItems, (error) => setListError(errorMessage(error, 'Could not load Items.')))
+  }, [foods])
+
   // The list is a navigation destination and has no Back; the form, opened from it, does.
   const leave = form === undefined ? undefined : onCloseForm
+  /** The Items `food` may be linked to: those no other Food has. */
+  const itemsFor = (food: SavedFood | undefined) => {
+    const taken = new Set(list?.filter((other) => other.id !== food?.id).map((other) => other.itemId))
+    return (items ?? []).filter((item) => !taken.has(item.id))
+  }
   if (listError !== null) return <StatusScreen onBack={leave} alert>{listError}</StatusScreen>
-  if (list === null) return <StatusScreen onBack={leave} />
-  if (form === 'new') return <FoodForm key="new" foods={foods} onDone={onCloseForm} />
+  if (list === null || items === null) return <StatusScreen onBack={leave} />
+  if (form === 'new') return <FoodForm key="new" foods={foods} items={itemsFor(undefined)} onDone={onCloseForm} />
   if (form !== undefined) {
     const food = list.find((candidate) => candidate.id === form)
     if (food === undefined) {
@@ -46,7 +62,7 @@ export function FoodsScreen({ foods, form, onOpenForm, onCloseForm }: FoodsScree
         </StatusScreen>
       )
     }
-    return <FoodForm key={food.id} foods={foods} food={food} onDone={onCloseForm} />
+    return <FoodForm key={food.id} foods={foods} food={food} items={itemsFor(food)} onDone={onCloseForm} />
   }
   const shown = list.filter((food) => matches(food, query))
   return (
@@ -62,7 +78,7 @@ export function FoodsScreen({ foods, form, onOpenForm, onCloseForm }: FoodsScree
             <ListRow
               key={food.id}
               headline={food.name}
-              supporting={supportingLine(food)}
+              supporting={withItem(supportingLine(food), food, items)}
               onActivate={() => onOpenForm(food.id)}
               trailing={estimatedMark(food.estimated)}
             />

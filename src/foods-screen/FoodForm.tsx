@@ -1,15 +1,16 @@
 import { useState } from 'preact/hooks'
 import type { JSX } from 'preact'
-import { nutrition } from 'data-platform'
+import { core, nutrition } from 'data-platform'
 import { Button } from 'household-ui/ui/Button.tsx'
 import { Checkbox } from 'household-ui/ui/Checkbox.tsx'
+import { Select } from 'household-ui/ui/Select.tsx'
 import { TextField } from 'household-ui/ui/TextField.tsx'
 import { BackArrow } from '../BackArrow.tsx'
 import { errorMessage } from '../error-message.ts'
 import { showDeletedWithUndo } from '../show-deleted-with-undo.ts'
 import { useLeaveGuard } from '../use-leave-guard.tsx'
 import { MACROS, type MacroKey } from '../macros.ts'
-import type { FoodChanges, FoodFields, Foods, SavedFood } from '../foods/foods.ts'
+import type { FoodChanges, FoodFields, FoodItem, Foods, SavedFood } from '../foods/foods.ts'
 
 type Errors = Partial<Record<'name' | MacroKey, string>>
 /** Macro fields whose input holds text the number field could not parse, which it reports as empty. */
@@ -22,23 +23,27 @@ interface Draft {
   servingLabel: string
   macros: Record<MacroKey, string>
   estimated: boolean
+  /** The id of the linked Item, or empty for none. */
+  itemId: string
 }
 
 /** The changes that make a Food read as `fields`: a place or serving label left out is cleared. */
-function toChanges({ place, servingLabel, ...rest }: FoodFields): FoodChanges {
-  return { ...rest, place: place ?? null, servingLabel: servingLabel ?? null }
+function toChanges({ place, servingLabel, itemId, ...rest }: FoodFields): FoodChanges {
+  return { ...rest, place: place ?? null, servingLabel: servingLabel ?? null, itemId: itemId ?? null }
 }
 
 export interface FoodFormProps {
   foods: Foods
   /** The Food being edited; without one the form adds a new Food. */
   food?: SavedFood
+  /** The live Items this Food may be linked to: those no other Food has. The Food's own Item is offered even when it is missing from here. */
+  items: readonly FoodItem[]
   /** Called when the form is done: after a save or delete, or when the Member backs out, which with unsaved changes needs their agreement to discard them. */
   onDone: () => void
 }
 
-/** The form for a Food's fields: name, place, serving label, per-Serving Nutrition and whether it is Estimated. */
-export function FoodForm({ foods, food, onDone }: FoodFormProps) {
+/** The form for a Food's fields: name, place, serving label, per-Serving Nutrition and whether it is Estimated, and the Item it is made from. */
+export function FoodForm({ foods, food, items, onDone }: FoodFormProps) {
   /** The fields as loaded, which unsaved changes are measured against. */
   const initial: Draft = {
     name: food?.name ?? '',
@@ -46,7 +51,9 @@ export function FoodForm({ foods, food, onDone }: FoodFormProps) {
     servingLabel: food?.servingLabel ?? '',
     macros: Object.fromEntries(MACROS.map(({ key }) => [key, food === undefined ? '' : String(food.perServing[key])])) as Record<MacroKey, string>,
     estimated: food?.estimated ?? false,
+    itemId: food?.itemId ?? '',
   }
+  const itemOptions = food?.itemId === undefined || items.some((item) => item.id === food.itemId) ? items : [{ id: food.itemId, name: 'Unavailable item' }, ...items]
   const [draft, setDraft] = useState<Draft>(initial)
   const [badInput, setBadInput] = useState<BadInput>({})
   const [errors, setErrors] = useState<Errors>({})
@@ -75,6 +82,7 @@ export function FoodForm({ foods, food, onDone }: FoodFormProps) {
         // Every macro passed validation above, so each converts.
         perServing: Object.fromEntries(MACROS.map(({ key, fromNumber }) => [key, fromNumber(Number(draft.macros[key]))])) as unknown as nutrition.Nutrition,
         estimated: draft.estimated,
+        ...(draft.itemId !== '' && { itemId: core.itemId(draft.itemId) }),
       },
     }
   }
@@ -144,6 +152,14 @@ export function FoodForm({ foods, food, onDone }: FoodFormProps) {
             }}
           />
         ))}
+        <Select label="Item" value={draft.itemId} onChange={(event) => setDraft({ ...draft, itemId: event.currentTarget.value })}>
+          <option value="">None</option>
+          {itemOptions.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.name}
+            </option>
+          ))}
+        </Select>
         <Checkbox label="Estimated" checked={draft.estimated} onChange={(event) => setDraft({ ...draft, estimated: event.currentTarget.checked })} />
         {saveError !== null && <p role="alert">{saveError}</p>}
         <Button type="submit" variant="filled" disabled={saving}>

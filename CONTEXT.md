@@ -18,6 +18,10 @@ A dish or product the Household has saved that is not a Recipe ("canteen schnitz
 Nutrition of one Serving. Edited only in this app.
 _Avoid_: meal, item, product
 
+**Item**:
+A thing in the Household's catalogue, as the platform defines it. A Food may be linked to the one Item it is made from, at most one live Food per Item; the Food form chooses among the Items no other Food has, and the Food list shows the linked Item.
+_Avoid_: using it for a Food
+
 **Serving**:
 One portion of a Food, as its serving label describes it ("1 plate"). Log Entries count in
 Servings, fractions allowed.

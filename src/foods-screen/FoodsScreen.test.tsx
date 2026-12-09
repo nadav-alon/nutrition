@@ -493,3 +493,73 @@ describe('FoodsScreen leaving the form', () => {
     await waitFor(() => expect(closingTheTabIsWarned()).toBe(true))
   })
 })
+
+describe('FoodsScreen Item link', () => {
+  async function withItems() {
+    const foods = fakeFoods()
+    const rice = foods.addItem('Rice')
+    foods.addItem('Beans')
+    const schnitzelId = await foods.add(schnitzel)
+    return { foods, rice, schnitzelId }
+  }
+  const optionNames = () => within(screen.getByLabelText('Item')).getAllByRole('option').map((option) => option.textContent)
+
+  it('offers the live Items no other Food has, and none', async () => {
+    const { foods, rice } = await withItems()
+    await foods.add({ ...apple, itemId: rice })
+    renderInAppBar(<Foods foods={foods} />)
+    fireEvent.click(await screen.findByRole('button', { name: /Canteen schnitzel/ }))
+    expect(optionNames()).toEqual(['None', 'Beans'])
+  })
+
+  it('offers a Food its own Item', async () => {
+    const { foods, rice, schnitzelId } = await withItems()
+    await foods.edit(schnitzelId, { itemId: rice })
+    renderInAppBar(<Foods foods={foods} />)
+    fireEvent.click(await screen.findByRole('button', { name: /Canteen schnitzel/ }))
+    expect(optionNames()).toEqual(['None', 'Beans', 'Rice'])
+    expect(screen.getByLabelText('Item')).toHaveValue(rice)
+  })
+
+  it('links the Food on save, and the list shows the Item', async () => {
+    const { foods, rice, schnitzelId } = await withItems()
+    renderInAppBar(<Foods foods={foods} />)
+    fireEvent.click(await screen.findByRole('button', { name: /Canteen schnitzel/ }))
+    fireEvent.change(screen.getByLabelText('Item'), { target: { value: rice } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByRole('listitem')).toHaveTextContent('Work canteen · 620 kcal · 34 g protein · Rice')
+    expect((await listed(foods))[0]).toMatchObject({ id: schnitzelId, itemId: rice })
+  })
+
+  it('links a new Food', async () => {
+    const { foods, rice } = await withItems()
+    renderInAppBar(<Foods foods={foods} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Add food' }))
+    fill('Name', 'Rice bowl')
+    for (const label of ['Calories (kcal)', 'Protein (g)', 'Carbs (g)', 'Fat (g)']) fill(label, '1')
+    fireEvent.change(screen.getByLabelText('Item'), { target: { value: rice } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findAllByRole('listitem')
+    expect((await listed(foods)).find((food) => food.name === 'Rice bowl')?.itemId).toBe(rice)
+  })
+
+  it('clears the link when None is chosen', async () => {
+    const { foods, rice, schnitzelId } = await withItems()
+    await foods.edit(schnitzelId, { itemId: rice })
+    renderInAppBar(<Foods foods={foods} />)
+    fireEvent.click(await screen.findByRole('button', { name: /Canteen schnitzel/ }))
+    fireEvent.change(screen.getByLabelText('Item'), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByRole('listitem')).not.toHaveTextContent('Rice')
+    expect((await listed(foods))[0]?.itemId).toBeUndefined()
+  })
+
+  it('counts a changed Item as unsaved', async () => {
+    const { foods, rice } = await withItems()
+    renderInAppBar(<Foods foods={foods} />)
+    fireEvent.click(await screen.findByRole('button', { name: /Canteen schnitzel/ }))
+    fireEvent.change(screen.getByLabelText('Item'), { target: { value: rice } })
+    fireEvent.click(screen.getByRole('button', { name: /back/i }))
+    expect(discardDialog()).toBeInTheDocument()
+  })
+})
