@@ -1,4 +1,4 @@
-import type { nutrition } from 'data-platform'
+import type { core, nutrition } from 'data-platform'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { Button } from 'household-ui/ui/Button.tsx'
 import { IconButton } from 'household-ui/ui/IconButton.tsx'
@@ -94,7 +94,7 @@ function recentRow(recent: Recent, foodsById: ReadonlyMap<nutrition.FoodId, Save
 }
 
 /** Which step of logging the screen is on: choosing what to log, confirming a pick, or typing a Quick Entry. */
-type Mode = { kind: 'choose' } | { kind: 'confirm'; picked: Picked } | { kind: 'quick'; name?: string }
+type Mode = { kind: 'choose' } | { kind: 'confirm'; picked: Picked } | { kind: 'quick'; name?: string; itemId?: core.ItemId }
 
 /** Logging one thing on a Day: a Recent, a saved Food, or a Quick Entry. */
 export function LogScreen({ log, foods, items, day, now, onDone, onSaved, estimate }: LogScreenProps) {
@@ -183,7 +183,7 @@ export function LogScreen({ log, foods, items, day, now, onDone, onSaved, estima
     return <ConfirmStep log={log} picked={mode.picked} day={day} now={now} onSaved={saved} onBack={backToChoosing} />
   }
   if (mode.kind === 'quick') {
-    return <QuickEntryForm log={log} foods={foods} day={day} now={now} estimate={estimate} onSaved={saved} onBack={backToChoosing} initialName={mode.name} />
+    return <QuickEntryForm log={log} foods={foods} day={day} now={now} estimate={estimate} onSaved={saved} onBack={backToChoosing} initialName={mode.name} itemId={mode.itemId} />
   }
   const searching = typed !== ''
   return (
@@ -220,7 +220,7 @@ export function LogScreen({ log, foods, items, day, now, onDone, onSaved, estima
               <SectionHeading level={3}>Catalogue items</SectionHeading>
               <ul class="entry-list">
                 {foundItems.map((item) => (
-                  <ListRow key={item.id} headline={item.name} onActivate={() => undefined} />
+                  <ListRow key={item.id} headline={item.name} onActivate={() => enter({ kind: 'quick', name: item.name, itemId: item.id })} />
                 ))}
               </ul>
             </section>

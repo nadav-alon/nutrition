@@ -1088,6 +1088,24 @@ describe('LogScreen Catalogue Items', () => {
     expect(screen.queryByRole('region', { name: 'Catalogue items' })).toBeNull()
   })
 
+  it('opens the Food form with the Item\'s name when picked, and saving creates a Food linked to the Item and logs it', async () => {
+    const { items, foods, log, onDone } = await setup({ withRecents: false })
+    const item = items.seed('Protein drink')
+    search('protein')
+    fireEvent.click(await within(await screen.findByRole('region', { name: 'Catalogue items' })).findByText('Protein drink'))
+    expect(screen.getByLabelText('Name')).toHaveValue('Protein drink')
+    expect(screen.getByLabelText('Save as Food')).toBeChecked()
+    fireEvent.input(screen.getByLabelText('Calories (kcal)'), { target: { value: '120' } })
+    fireEvent.input(screen.getByLabelText('Protein (g)'), { target: { value: '25' } })
+    fireEvent.input(screen.getByLabelText('Carbs (g)'), { target: { value: '3' } })
+    fireEvent.input(screen.getByLabelText('Fat (g)'), { target: { value: '1.5' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(onDone).toHaveBeenCalled())
+    const created = foodsIn(foods).find((food) => food.name === 'Protein drink')
+    expect(created).toMatchObject({ itemId: item })
+    expect(entriesOn(log, TODAY)).toEqual([expect.objectContaining({ name: 'Protein drink', source: { kind: 'food', foodId: created?.id } })])
+  })
+
   it('does not offer an Item whose Food exists, which appears as that Food', async () => {
     const { items, foods } = await setup()
     const item = items.seed('Protein drink')
