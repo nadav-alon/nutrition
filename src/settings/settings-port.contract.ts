@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { watchDeliveries } from '../test/watch-deliveries.ts'
-import type { SettingsPort } from './settings-port.ts'
+import type { SettingsPort, WaterSizes } from './settings-port.ts'
 
 export function watchSwitch(port: SettingsPort) {
   return watchDeliveries<boolean>((onChange, onError) => port.watchGoogleHealthSync(onChange, onError))
+}
+
+export function watchSizes(port: SettingsPort) {
+  return watchDeliveries<WaterSizes>((onChange, onError) => port.watchWaterSizes(onChange, onError))
 }
 
 /** The behaviour every `SettingsPort` shares; `make` returns a port for a Member with no settings document. */
@@ -27,6 +31,13 @@ export function settingsPortContract(name: string, make: () => Promise<SettingsP
       await watcher.until(3)
       watcher.stop()
       expect(watcher.seen).toEqual([false, true, false])
+    })
+
+    it('reads a Member with no settings document as the default glass and bottle', async () => {
+      const watcher = watchSizes(await make())
+      await watcher.until(1)
+      watcher.stop()
+      expect(watcher.seen).toEqual([{ glassMl: 200, bottleMl: 946 }])
     })
 
     it('reads the switch a later watcher finds as it was last set', async () => {

@@ -3,7 +3,7 @@ import { afterAll, describe, expect, it, vi } from 'vitest'
 import { core, nutrition } from 'data-platform'
 import { startEmulator, type Emulator } from '../test/emulator.ts'
 import { firestoreSettingsPort } from './firestore-settings-port.ts'
-import { settingsPortContract, watchSwitch } from './settings-port.contract.ts'
+import { settingsPortContract, watchSizes, watchSwitch } from './settings-port.contract.ts'
 
 let emulator: Emulator
 
@@ -40,5 +40,16 @@ describe('firestoreSettingsPort with a malformed settings document', () => {
     await vi.waitFor(() => expect(watcher.errors).toHaveLength(1), { timeout: 2000 })
     watcher.stop()
     expect(watcher.seen).toEqual([])
+  })
+})
+
+describe('firestoreSettingsPort with a size set', () => {
+  it("reads the Member's glass, defaulting the bottle left out", async () => {
+    const port = await freshPort()
+    await emulator.seed(SETTINGS_PATH, { glassMl: 250 })
+    const watcher = watchSizes(port)
+    await watcher.until(1)
+    watcher.stop()
+    expect(watcher.seen).toEqual([{ glassMl: 250, bottleMl: 946 }])
   })
 })

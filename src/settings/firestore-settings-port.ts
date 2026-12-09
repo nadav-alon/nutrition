@@ -21,6 +21,20 @@ export function firestoreSettingsPort(db: Firestore, uid: core.Uid): SettingsPor
         onError,
       )
     },
+    watchWaterSizes(onChange, onError) {
+      return onSnapshot(
+        ref,
+        (snapshot) => {
+          const parsed = nutrition.nutritionSettingsSchema.safeParse(snapshot.exists() ? snapshot.data() : {})
+          if (!parsed.success) return onError(new Error(`Malformed Nutrition Settings document: ${parsed.error.message}`))
+          onChange({
+            glassMl: parsed.data.glassMl ?? nutrition.DEFAULT_GLASS_ML,
+            bottleMl: parsed.data.bottleMl ?? nutrition.DEFAULT_BOTTLE_ML,
+          })
+        },
+        onError,
+      )
+    },
     async setGoogleHealthSync(on) {
       // The rules refuse `false` and a hard delete, so off is a document without the field.
       await setDoc(ref, on ? { googleHealthSync: true } : {})
