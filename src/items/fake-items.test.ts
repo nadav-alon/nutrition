@@ -1,0 +1,7 @@
+import { fakeItems } from './fake-items.ts'
+import { itemsContract } from './items.contract.ts'
+
+itemsContract('fakeItems', async () => {
+  const items = fakeItems()
+  return { items, seed: async (name) => items.seed(name) }
+})

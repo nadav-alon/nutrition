@@ -7,6 +7,7 @@ import { resetSnackbar } from 'household-ui/testing/snackbar.ts'
 import { App, type AppPorts } from './App.tsx'
 import { dayOf, previousDay } from './day.ts'
 import { fakeFoods, type FakeFoods } from './foods/fake-foods.ts'
+import { fakeItems } from './items/fake-items.ts'
 import { fakeGoogleHealth, type FakeGoogleHealth } from './google-health/fake-google-health.ts'
 import { fakeLogStore, type FakeLogStore } from './log/fake-log-store.ts'
 import { servings } from './log/servings.ts'
@@ -17,7 +18,7 @@ import { expectOneBackInAppBar } from './test/render-in-app-bar.tsx'
 const today = dayOf(new Date())
 
 function ports(): AppPorts {
-  return { log: fakeLogStore(), foods: fakeFoods(), targets: fakeTargetsPort(), settings: fakeSettingsPort(), googleHealth: fakeGoogleHealth() }
+  return { log: fakeLogStore(), foods: fakeFoods(), items: fakeItems(), targets: fakeTargetsPort(), settings: fakeSettingsPort(), googleHealth: fakeGoogleHealth() }
 }
 
 beforeEach(() => {
