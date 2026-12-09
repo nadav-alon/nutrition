@@ -3,5 +3,5 @@ import { itemsContract } from './items.contract.ts'
 
 itemsContract('fakeItems', async () => {
   const items = fakeItems()
-  return { items, seed: async (name) => items.seed(name) }
+  return { items, seed: async (name, barcode) => items.seed(name, barcode) }
 })

@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/preact'
 import { SnackbarHost } from 'household-ui/ui/Snackbar.tsx'
 import { resetSnackbar } from 'household-ui/testing/snackbar.ts'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { nutrition } from 'data-platform'
+import { core, nutrition } from 'data-platform'
 import { day, dayEnd, dayStart, type Day } from '../day.ts'
 import { fakeFoods } from '../foods/fake-foods.ts'
 import { fakeItems } from '../items/fake-items.ts'
@@ -16,6 +16,7 @@ import { cssRule, matchesWideRule } from '../test/css-rule.ts'
 import { expectKitCheckbox } from '../test/kit-checkbox.ts'
 import { expectMealType, expectMealTypeFills, pickMealType } from '../test/meal-type-field.ts'
 import { clearKitSearchBar, expectKitSearchBar } from '../test/kit-search-bar.ts'
+import type { ProductLookup } from '../open-food-facts/open-food-facts.ts'
 import { LogScreen } from './LogScreen.tsx'
 
 const { grams, kcal } = nutrition
@@ -44,7 +45,8 @@ async function setup({
   extraEntries = [],
   foodEstimated = false,
   now = NOW,
-}: { now?: Date; withRecents?: boolean; foodEstimated?: boolean; viewed?: Day; extraEntries?: readonly Parameters<LogStore['create']>[0][] } = {}) {
+  lookUpProduct,
+}: { lookUpProduct?: ProductLookup; now?: Date; withRecents?: boolean; foodEstimated?: boolean; viewed?: Day; extraEntries?: readonly Parameters<LogStore['create']>[0][] } = {}) {
   const foods: Foods = fakeFoods()
   const log: LogStore = fakeLogStore()
   const items = fakeItems()
@@ -57,7 +59,7 @@ async function setup({
   const onDone = vi.fn()
   const view = renderInAppBar(
     <>
-      <LogScreen log={log} foods={foods} items={items} day={viewed} now={now} onDone={onDone} />
+      <LogScreen log={log} foods={foods} items={items} day={viewed} now={now} onDone={onDone} lookUpProduct={lookUpProduct} />
       <SnackbarHost />
     </>,
   )
@@ -1114,5 +1116,92 @@ describe('LogScreen Catalogue Items', () => {
     const foodsGroup = await screen.findByRole('region', { name: 'Foods' })
     expect(within(foodsGroup).getByText('Yotvata PRO coffee protein drink')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Catalogue items' })).toBeNull()
+  })
+})
+
+describe('LogScreen Food prefilled from a barcode', () => {
+  const BARCODE = core.barcode('7290000000001')
+  const search = (text: string) => fireEvent.input(screen.getByLabelText('Search foods'), { target: { value: text } })
+  const known: ProductLookup = async () => ({
+    name: 'Yotvata PRO',
+    servingLabel: '250 ml',
+    perServing: { kcal: '120', proteinG: '25', carbsG: '3', fatG: '1.5' },
+  })
+
+  async function openItem(lookUpProduct: ProductLookup | undefined, barcode: core.Barcode | null = BARCODE) {
+    const view = await setup({ withRecents: false, lookUpProduct })
+    view.items.seed('Protein drink', barcode ?? undefined)
+    search('protein')
+    fireEvent.click(await within(await screen.findByRole('region', { name: 'Catalogue items' })).findByText('Protein drink'))
+    return view
+  }
+
+  it('fills the name, serving label and Nutrition from what the barcode is known to be, marked Estimated', async () => {
+    const lookUp = vi.fn(known)
+    await openItem(lookUp)
+    await waitFor(() => expect(screen.getByLabelText('Name')).toHaveValue('Yotvata PRO'))
+    expect(lookUp).toHaveBeenCalledWith(BARCODE)
+    expect(screen.getByLabelText('Serving label (optional)')).toHaveValue('250 ml')
+    expect(screen.getByLabelText('Calories (kcal)')).toHaveValue(120)
+    expect(screen.getByLabelText('Protein (g)')).toHaveValue(25)
+    expect(screen.getByLabelText('Carbs (g)')).toHaveValue(3)
+    expect(screen.getByLabelText('Fat (g)')).toHaveValue(1.5)
+    expect(screen.getByLabelText('Estimated')).toBeChecked()
+  })
+
+  it('saves the prefilled values as an Estimated Food, edited first when the Member changes them', async () => {
+    const { foods, onDone } = await openItem(known)
+    await waitFor(() => expect(screen.getByLabelText('Name')).toHaveValue('Yotvata PRO'))
+    fireEvent.input(screen.getByLabelText('Calories (kcal)'), { target: { value: '130' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(onDone).toHaveBeenCalled())
+    expect(foodsIn(foods).find((food) => food.name === 'Yotvata PRO')).toMatchObject({
+      servingLabel: '250 ml',
+      estimated: true,
+      perServing: { kcal: 130, proteinG: 25, carbsG: 3, fatG: 1.5 },
+      itemId: expect.stringContaining('item-'),
+    })
+  })
+
+  it('keeps what the Member typed while the lookup was still out', async () => {
+    let answer: (found: Awaited<ReturnType<ProductLookup>>) => void = () => {}
+    await openItem(() => new Promise((resolve) => (answer = resolve)))
+    fireEvent.input(screen.getByLabelText('Name'), { target: { value: 'My shake' } })
+    fireEvent.input(screen.getByLabelText('Calories (kcal)'), { target: { value: '99' } })
+    answer({ name: 'Yotvata PRO', perServing: { kcal: '120', proteinG: '25', carbsG: '3', fatG: '1.5' } })
+    await waitFor(() => expect(screen.getByLabelText('Protein (g)')).toHaveValue(25))
+    expect(screen.getByLabelText('Name')).toHaveValue('My shake')
+    expect(screen.getByLabelText('Calories (kcal)')).toHaveValue(99)
+  })
+
+  it('keeps Estimated as the Member set it while the lookup was still out', async () => {
+    let answer: (found: Awaited<ReturnType<ProductLookup>>) => void = () => {}
+    await openItem(() => new Promise((resolve) => (answer = resolve)))
+    fireEvent.click(screen.getByLabelText('Estimated'))
+    fireEvent.click(screen.getByLabelText('Estimated'))
+    answer({ name: 'Yotvata PRO', perServing: { kcal: '120', proteinG: '25', carbsG: '3', fatG: '1.5' } })
+    await waitFor(() => expect(screen.getByLabelText('Protein (g)')).toHaveValue(25))
+    expect(screen.getByLabelText('Estimated')).not.toBeChecked()
+  })
+
+  it('leaves the fields empty with a note when the barcode is not known', async () => {
+    await openItem(async () => undefined)
+    expect(await screen.findByText('Open Food Facts does not know this barcode.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Name')).toHaveValue('Protein drink')
+    expect(screen.getByLabelText('Calories (kcal)')).toHaveValue(null)
+    expect(screen.getByLabelText('Estimated')).not.toBeChecked()
+  })
+
+  it('leaves the fields empty with a note when the lookup fails', async () => {
+    await openItem(async () => Promise.reject(new TypeError('offline')))
+    expect(await screen.findByText('Could not reach Open Food Facts.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Calories (kcal)')).toHaveValue(null)
+  })
+
+  it('does not look anything up for an Item without a barcode', async () => {
+    const lookUp = vi.fn(known)
+    await openItem(lookUp, null)
+    expect(lookUp).not.toHaveBeenCalled()
+    expect(screen.queryByText(/Open Food Facts/)).toBeNull()
   })
 })

@@ -23,6 +23,7 @@ import { recents, type Recent } from '../log/recents.ts'
 import { ConfirmStep, type Picked } from './ConfirmStep.tsx'
 import { defaultConfirmValues } from './confirm-fields.tsx'
 import { logPicked } from './log-picked.ts'
+import type { ProductLookup } from '../open-food-facts/open-food-facts.ts'
 import { QuickEntryForm } from './QuickEntryForm.tsx'
 import { useStepHistory } from './use-step-history.ts'
 
@@ -43,6 +44,8 @@ export interface LogScreenProps {
   onSaved?: () => void
   /** An estimate link's contents: the screen opens on a Quick Entry filled with them. */
   estimate?: EstimateLink
+  /** How a new Food started from an Item with a barcode is prefilled; without one the form starts empty. */
+  lookUpProduct?: ProductLookup
 }
 
 /** What a row on the choose step shows and what picking it confirms: a Recent, or a Food only listed. */
@@ -94,10 +97,10 @@ function recentRow(recent: Recent, foodsById: ReadonlyMap<nutrition.FoodId, Save
 }
 
 /** Which step of logging the screen is on: choosing what to log, confirming a pick, or typing a Quick Entry. */
-type Mode = { kind: 'choose' } | { kind: 'confirm'; picked: Picked } | { kind: 'quick'; name?: string; itemId?: core.ItemId }
+type Mode = { kind: 'choose' } | { kind: 'confirm'; picked: Picked } | { kind: 'quick'; name?: string; itemId?: core.ItemId; barcode?: core.Barcode }
 
 /** Logging one thing on a Day: a Recent, a saved Food, or a Quick Entry. */
-export function LogScreen({ log, foods, items, day, now, onDone, onSaved, estimate }: LogScreenProps) {
+export function LogScreen({ log, foods, items, day, now, onDone, onSaved, estimate, lookUpProduct }: LogScreenProps) {
   const [mode, setMode] = useState<Mode>(estimate === undefined ? { kind: 'choose' } : { kind: 'quick' })
   const [savedFoods, setSavedFoods] = useState<readonly SavedFood[]>([])
   // Items are offered only once Foods have loaded, so an Item with a Food is never shown as its own row first.
@@ -188,7 +191,7 @@ export function LogScreen({ log, foods, items, day, now, onDone, onSaved, estima
     return <ConfirmStep log={log} picked={mode.picked} day={day} now={now} onSaved={saved} onBack={backToChoosing} />
   }
   if (mode.kind === 'quick') {
-    return <QuickEntryForm log={log} foods={foods} day={day} now={now} estimate={estimate} onSaved={saved} onBack={backToChoosing} initialName={mode.name} itemId={mode.itemId} />
+    return <QuickEntryForm log={log} foods={foods} day={day} now={now} estimate={estimate} onSaved={saved} onBack={backToChoosing} initialName={mode.name} itemId={mode.itemId} barcode={mode.barcode} lookUpProduct={lookUpProduct} />
   }
   const searching = typed !== ''
   return (
@@ -225,7 +228,7 @@ export function LogScreen({ log, foods, items, day, now, onDone, onSaved, estima
               <SectionHeading level={3}>Catalogue items</SectionHeading>
               <ul class="entry-list">
                 {foundItems.map((item) => (
-                  <ListRow key={item.id} headline={item.name} onActivate={() => enter({ kind: 'quick', name: item.name, itemId: item.id })} />
+                  <ListRow key={item.id} headline={item.name} onActivate={() => enter({ kind: 'quick', name: item.name, itemId: item.id, barcode: item.barcode })} />
                 ))}
               </ul>
             </section>

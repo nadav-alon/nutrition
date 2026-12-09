@@ -1,4 +1,4 @@
-import { useRef, useState } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import type { JSX } from 'preact'
 import { type core, nutrition } from 'data-platform'
 import { Button } from 'household-ui/ui/Button.tsx'
@@ -9,6 +9,7 @@ import { BackArrow } from '../BackArrow.tsx'
 import { errorMessage } from '../error-message.ts'
 import { findSameFood, type FoodFields, type Foods, type SavedFood } from '../foods/foods.ts'
 import { MACROS, type MacroKey } from '../macros.ts'
+import type { ProductLookup } from '../open-food-facts/open-food-facts.ts'
 import { newEntryInitial, useConfirmFields } from './confirm-fields.tsx'
 import { logPicked, type LogStepProps, type Picked } from './log-picked.ts'
 
@@ -67,13 +68,16 @@ export type QuickEntryFormProps = LogStepProps & {
   initialName?: string
   /** The Catalogue Item the Food being made is linked to; the form then starts with "Save as Food" ticked. */
   itemId?: core.ItemId
+  /** The Item's barcode; with `lookUpProduct`, the form is prefilled from what the barcode's product is known to be. */
+  barcode?: core.Barcode
+  lookUpProduct?: ProductLookup
 }
 
 /**
  * A name and per-Serving Nutrition typed once, with the confirm fields, logged as a Quick Entry; or,
  * with "Save as Food", saved as a Food first and logged as an entry of that Food.
  */
-export function QuickEntryForm({ log, foods, day, now, estimate, initialName, itemId, onSaved, onBack }: QuickEntryFormProps) {
+export function QuickEntryForm({ log, foods, day, now, estimate, initialName, itemId, barcode, lookUpProduct, onSaved, onBack }: QuickEntryFormProps) {
   const { values, fields } = useConfirmFields(newEntryInitial(day, now, estimate?.servings))
   const [name, setName] = useState(estimate?.name ?? initialName ?? '')
   const [macroText, setMacroText] = useState<MacroText>({
@@ -97,6 +101,33 @@ export function QuickEntryForm({ log, foods, day, now, estimate, initialName, it
   const shows = (field: 'name' | MacroKey) => saveTapped || touched.has(field)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  /** What became of the barcode lookup: still asking, prefilled, or why the fields were left for typing. */
+  const [lookup, setLookup] = useState<'none' | 'asking' | 'found' | 'unknown' | 'failed'>(barcode !== undefined && lookUpProduct !== undefined ? 'asking' : 'none')
+  const startName = useRef(name)
+  /** Whether the Member has ticked or unticked Estimated, after which a late answer leaves it alone. */
+  const estimatedTouched = useRef(false)
+
+  useEffect(() => {
+    if (barcode === undefined || lookUpProduct === undefined) return
+    let current = true
+    lookUpProduct(barcode).then(
+      (product) => {
+        if (!current) return
+        if (product === undefined) return setLookup('unknown')
+        // The Member's own typing wins over what arrives late: only a field still as it started is filled.
+        setName((typed) => (typed === startName.current ? product.name : typed))
+        setMacroText((typed) => Object.fromEntries(MACROS.map(({ key }) => [key, typed[key] === '' ? product.perServing[key] : typed[key]])) as MacroText)
+        setServingLabel((typed) => (typed === '' ? (product.servingLabel ?? '') : typed))
+        if (!estimatedTouched.current) setEstimated(true)
+        setLookup('found')
+      },
+      () => current && setLookup('failed'),
+    )
+    return () => {
+      current = false
+    }
+  }, [barcode, lookUpProduct])
 
   const trimmedName = name.trim()
   const nameError = trimmedName === '' ? 'Enter a name.' : undefined
@@ -208,6 +239,9 @@ export function QuickEntryForm({ log, foods, day, now, estimate, initialName, it
             error={shows(key) ? macroErrors[key] : undefined}
           />
         ))}
+        {lookup === 'found' && <p role="status">Prefilled from Open Food Facts for one serving. Check it against the label, and untick Estimated once you have.</p>}
+        {lookup === 'unknown' && <p role="status">Open Food Facts does not know this barcode.</p>}
+        {lookup === 'failed' && <p role="status">Could not reach Open Food Facts.</p>}
         <Checkbox label="Save as Food" checked={saveAsFood} disabled={itemId !== undefined} onChange={(event) => setSaveAsFood(event.currentTarget.checked)} />
         {saveAsFood && (
           <>
@@ -219,7 +253,10 @@ export function QuickEntryForm({ log, foods, day, now, estimate, initialName, it
             />
           </>
         )}
-        <Checkbox label="Estimated" checked={estimated} onChange={(event) => setEstimated(event.currentTarget.checked)} />
+        <Checkbox label="Estimated" checked={estimated} onChange={(event) => {
+            estimatedTouched.current = true
+            setEstimated(event.currentTarget.checked)
+          }} />
         {fields}
         {error !== null && <p role="alert">{error}</p>}
         <Button type="submit" variant="filled" disabled={saving}>

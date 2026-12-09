@@ -1,9 +1,10 @@
 import type { core } from 'data-platform'
 
-/** A live Catalogue Item as the Household sees it: what it is called, which is all this app reads of it. */
+/** A live Catalogue Item as the Household sees it: what it is called and, when it has any, its first barcode. Only that one is kept, so an Item whose first barcode Open Food Facts does not know never tries its others. */
 export interface SavedItem {
   id: core.ItemId
   name: string
+  barcode?: core.Barcode
 }
 
 /** The Household's Catalogue Items, owned by the home catalogue app and only read here. */
