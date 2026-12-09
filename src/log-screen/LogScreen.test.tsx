@@ -889,6 +889,24 @@ describe('LogScreen opened from an estimate link', () => {
     expect(entry?.estimated).toBeUndefined()
   })
 
+  it('logs a typed ml per Serving against an existing Food that has none, and keeps the Food\'s own when it has one', async () => {
+    const { foods, log, onDone } = await setupLink(full)
+    await foods.add({ ...schnitzelFields, name: 'Shawarma plate', place: 'Hummus Bar' })
+    fillMl('300')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(onDone).toHaveBeenCalled())
+    expect(entriesOn(log, TODAY)).toEqual([expect.objectContaining({ name: 'Shawarma plate', mlPerServing: 300 })])
+  })
+
+  it('logs an existing Food\'s own ml per Serving over the one typed', async () => {
+    const { foods, log, onDone } = await setupLink(full)
+    await foods.add({ ...schnitzelFields, name: 'Shawarma plate', place: 'Hummus Bar', mlPerServing: nutrition.milliliters(200) })
+    fillMl('300')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(onDone).toHaveBeenCalled())
+    expect(entriesOn(log, TODAY)).toEqual([expect.objectContaining({ name: 'Shawarma plate', mlPerServing: 200 })])
+  })
+
   it('logs an Estimated existing Food Estimated, whatever the link says', async () => {
     const { foods, log, onDone } = await setupLink({ ...full, estimated: false })
     const existingId = await foods.add({ ...schnitzelFields, name: 'Shawarma plate', place: 'Hummus Bar', estimated: true })

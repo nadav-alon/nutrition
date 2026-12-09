@@ -188,7 +188,8 @@ export function QuickEntryForm({ log, foods, day, now, estimate, initialName, it
             source: { kind: 'food', foodId },
             perServing: existing.perServing,
             servingLabel: existing.servingLabel,
-            ...(existing.mlPerServing !== undefined && { mlPerServing: existing.mlPerServing }),
+            // A Food with no volume of its own takes the one typed here, so the entry is still a Drink.
+            ...((existing.mlPerServing ?? mlPerServing) !== undefined && { mlPerServing: existing.mlPerServing ?? mlPerServing }),
             ...(existing.estimated && { estimated: true as const }),
           }
         } else if (created === null) {
