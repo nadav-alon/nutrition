@@ -191,6 +191,12 @@ export function logStoreContract(name: string, makeStore: () => Promise<LogStore
         expect(entry.nutrition).toEqual({ kcal: 1300, proteinG: 60, carbsG: 140, fatG: 50 })
       })
 
+      it('keeps the volume per serving of a drink when its servings change', async () => {
+        const id = await store.create({ ...schnitzel, mlPerServing: nutrition.milliliters(330) })
+        await store.update(await entryOf(store, id), { servings: servings(3) })
+        expect((await entryNamed('Schnitzel plate')).mlPerServing).toBe(330)
+      })
+
       it('rescales from the last snapshot, not the original Food', async () => {
         const id = await store.create(schnitzel)
         await store.update(await entryOf(store, id), { servings: servings(3) })
