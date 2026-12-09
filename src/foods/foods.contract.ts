@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { nutrition } from 'data-platform'
+import { core, nutrition } from 'data-platform'
 import type { FoodFields, Foods, SavedFood } from './foods.ts'
 
 export const schnitzel: FoodFields = {
@@ -38,6 +38,12 @@ export function foodsContract(name: string, open: () => Promise<Foods>) {
       const foods = await open()
       const id = await foods.add(schnitzel)
       expect(await listed(foods, (list) => list.length > 0)).toEqual([{ ...schnitzel, id }])
+    })
+
+    it('adds a Food linked to a Catalogue Item and lists it with the link', async () => {
+      const foods = await open()
+      const id = await foods.add({ ...apple, itemId: core.itemId('item-1') })
+      expect(await listed(foods, (list) => list.length > 0)).toEqual([{ ...apple, id, itemId: 'item-1' }])
     })
 
     it('adds a Food with no place or serving label', async () => {
