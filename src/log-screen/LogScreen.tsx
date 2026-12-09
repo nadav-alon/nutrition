@@ -69,6 +69,7 @@ function pickedFood(food: SavedFood): Picked {
     source: { kind: 'food', foodId: food.id },
     perServing: food.perServing,
     servingLabel: food.servingLabel,
+    ...(food.mlPerServing !== undefined && { mlPerServing: food.mlPerServing }),
     ...(food.estimated && { estimated: true as const }),
   }
 }
@@ -88,7 +89,7 @@ function recentRow(recent: Recent, foodsById: ReadonlyMap<nutrition.FoodId, Save
       perServing: recent.perServing,
       estimated,
       recent: true,
-      picked: { name: recent.name, source: { kind: 'quick' }, perServing: recent.perServing, ...(estimated && { estimated: true as const }) },
+      picked: { name: recent.name, source: { kind: 'quick' }, perServing: recent.perServing, ...(recent.mlPerServing !== undefined && { mlPerServing: recent.mlPerServing }), ...(estimated && { estimated: true as const }) },
     }
   }
   const food = foodsById.get(recent.foodId)

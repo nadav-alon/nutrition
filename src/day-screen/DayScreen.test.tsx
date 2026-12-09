@@ -895,4 +895,14 @@ describe('DayScreen hydration, drinks', () => {
     render(<Harness log={log} water={water} />)
     expect(await screen.findByText('Hydration 0.86 L')).toBeInTheDocument()
   })
+
+  it('follows an edit of a drink entry\'s Servings', async () => {
+    const log = fakeLogStore()
+    await log.create({ ...entry('Cola', 'snack', 15), servings: servings(2), mlPerServing: nutrition.milliliters(330) })
+    render(<Harness log={log} />)
+    expect(await screen.findByText('Hydration 0.66 L')).toBeInTheDocument()
+    const [cola] = await log.recent(1)
+    await log.update(cola!, { servings: servings(3) })
+    expect(await screen.findByText('Hydration 0.99 L')).toBeInTheDocument()
+  })
 })

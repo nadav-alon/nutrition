@@ -10,11 +10,12 @@ import { errorMessage } from '../error-message.ts'
 import { showDeletedWithUndo } from '../show-deleted-with-undo.ts'
 import { useLeaveGuard } from '../use-leave-guard.tsx'
 import { MACROS, type MacroKey } from '../macros.ts'
+import { parseMlPerServing } from '../ml-per-serving.ts'
 import type { FoodChanges, FoodFields, FoodItem, Foods, SavedFood } from '../foods/foods.ts'
 
-type Errors = Partial<Record<'name' | MacroKey, string>>
-/** Macro fields whose input holds text the number field could not parse, which it reports as empty. */
-type BadInput = Partial<Record<MacroKey, true>>
+type Errors = Partial<Record<'name' | 'mlPerServing' | MacroKey, string>>
+/** Macro and ml per Serving fields whose input holds text the number field could not parse, which it reports as empty. */
+type BadInput = Partial<Record<'mlPerServing' | MacroKey, true>>
 
 /** What the form's fields hold, as the text typed into them. */
 interface Draft {
@@ -22,14 +23,16 @@ interface Draft {
   place: string
   servingLabel: string
   macros: Record<MacroKey, string>
+  /** The volume per Serving, or empty when the Food is not a Drink. */
+  mlPerServing: string
   estimated: boolean
   /** The id of the linked Item, or empty for none. */
   itemId: string
 }
 
-/** The changes that make a Food read as `fields`: a place or serving label left out is cleared. */
-function toChanges({ place, servingLabel, itemId, ...rest }: FoodFields): FoodChanges {
-  return { ...rest, place: place ?? null, servingLabel: servingLabel ?? null, itemId: itemId ?? null }
+/** The changes that make a Food read as `fields`: a place, serving label or volume left out is cleared. */
+function toChanges({ place, servingLabel, mlPerServing, itemId, ...rest }: FoodFields): FoodChanges {
+  return { ...rest, place: place ?? null, servingLabel: servingLabel ?? null, mlPerServing: mlPerServing ?? null, itemId: itemId ?? null }
 }
 
 export interface FoodFormProps {
@@ -42,7 +45,7 @@ export interface FoodFormProps {
   onDone: () => void
 }
 
-/** The form for a Food's fields: name, place, serving label, per-Serving Nutrition and whether it is Estimated, and the Item it is made from. */
+/** The form for a Food's fields: name, place, serving label, per-Serving Nutrition, its volume per Serving if it is a Drink, and whether it is Estimated, and the Item it is made from. */
 export function FoodForm({ foods, food, items, onDone }: FoodFormProps) {
   /** The fields as loaded, which unsaved changes are measured against. */
   const initial: Draft = {
@@ -50,6 +53,7 @@ export function FoodForm({ foods, food, items, onDone }: FoodFormProps) {
     place: food?.place ?? '',
     servingLabel: food?.servingLabel ?? '',
     macros: Object.fromEntries(MACROS.map(({ key }) => [key, food === undefined ? '' : String(food.perServing[key])])) as Record<MacroKey, string>,
+    mlPerServing: food?.mlPerServing === undefined ? '' : String(food.mlPerServing),
     estimated: food?.estimated ?? false,
     itemId: food?.itemId ?? '',
   }
@@ -72,6 +76,8 @@ export function FoodForm({ foods, food, items, onDone }: FoodFormProps) {
       const value = Number(text)
       if (badInput[key] === true || text === '' || !Number.isFinite(value) || value < 0) found[key] = 'Enter a number, zero or more.'
     }
+    const ml = parseMlPerServing(draft.mlPerServing, badInput.mlPerServing === true)
+    if ('error' in ml) found.mlPerServing = ml.error
     if (Object.keys(found).length > 0) return { errors: found }
     const { place, servingLabel } = draft
     return {
@@ -81,6 +87,7 @@ export function FoodForm({ foods, food, items, onDone }: FoodFormProps) {
         ...(servingLabel.trim() !== '' && { servingLabel: servingLabel.trim() }),
         // Every macro passed validation above, so each converts.
         perServing: Object.fromEntries(MACROS.map(({ key, fromNumber }) => [key, fromNumber(Number(draft.macros[key]))])) as unknown as nutrition.Nutrition,
+        ...('ml' in ml && ml.ml !== undefined && { mlPerServing: ml.ml }),
         estimated: draft.estimated,
         ...(draft.itemId !== '' && { itemId: core.itemId(draft.itemId) }),
       },
@@ -152,6 +159,24 @@ export function FoodForm({ foods, food, items, onDone }: FoodFormProps) {
             }}
           />
         ))}
+        <TextField
+          label="ml per Serving (optional)"
+          type="number"
+          inputMode="decimal"
+          step="any"
+          value={draft.mlPerServing}
+          error={errors.mlPerServing}
+          onInput={(event) => {
+            const { value, validity } = event.currentTarget
+            setBadInput((previous) => {
+              const next = { ...previous }
+              if (value === '' && validity.badInput) next.mlPerServing = true
+              else delete next.mlPerServing
+              return next
+            })
+            setDraft({ ...draft, mlPerServing: value })
+          }}
+        />
         <Select label="Item" value={draft.itemId} onChange={(event) => setDraft({ ...draft, itemId: event.currentTarget.value })}>
           <option value="">None</option>
           {itemOptions.map((item) => (

@@ -41,7 +41,7 @@ Nutrition totals, so editing a Food later never rewrites what was logged.
 _Avoid_: meal, record, diary entry
 
 **Quick Entry**:
-A Log Entry with no saved Food behind it: a name and Nutrition typed once.
+A Log Entry with no saved Food behind it: a name and Nutrition typed once, and optionally a volume per Serving, which makes it a Drink.
 _Avoid_: one-off, ad-hoc entry
 
 **Estimate link**:
@@ -50,7 +50,7 @@ _Avoid_: deep link, prefill link
 
 **Recents**:
 The distinct things the Member logged lately, Foods and Quick Entries alike, offered for logging again: those eaten under the current Meal Type first, then the most often logged, ties by most recent.
-Logging a Quick Entry again makes a new Quick Entry with the same name, Nutrition and Estimated flag.
+Logging a Quick Entry again makes a new Quick Entry with the same name, Nutrition, volume per Serving and Estimated flag.
 _Avoid_: history, favourites
 
 **Meal Type**:
@@ -73,7 +73,7 @@ An amount of plain water the Member drank, in ml, at a time. It belongs to the D
 _Avoid_: water log, glass
 
 **Drink**:
-A Log Entry whose Food has a volume per Serving. Its ml (volume times Servings) counts toward the Day's hydration alongside the Water Entries.
+A Log Entry whose Food or Quick Entry has a volume per Serving. Its ml (volume times Servings) counts toward the Day's hydration alongside the Water Entries.
 _Avoid_: beverage
 
 **Hydration Target**:

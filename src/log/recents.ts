@@ -4,10 +4,10 @@ import type { LogEntry } from './log-store.ts'
 import { rescaleNutrition } from './rescale.ts'
 import { servings } from './servings.ts'
 
-/** A thing offered for logging again: a saved Food, or a Quick Entry's name, per-Serving Nutrition and Estimated flag. */
+/** A thing offered for logging again: a saved Food, or a Quick Entry's name, per-Serving Nutrition, Estimated flag and ml per Serving. */
 export type Recent =
   | { readonly kind: 'food'; readonly foodId: platformNutrition.FoodId; readonly name: string }
-  | { readonly kind: 'quick'; readonly name: string; readonly perServing: platformNutrition.Nutrition; readonly estimated?: true }
+  | { readonly kind: 'quick'; readonly name: string; readonly perServing: platformNutrition.Nutrition; readonly estimated?: true; readonly mlPerServing?: platformNutrition.Milliliters }
 
 export const MAX_RECENTS = 10
 
@@ -25,7 +25,7 @@ interface Candidate {
  * least once under `mealType` first, then the most often logged first, ties by newest occurrence,
  * at most `MAX_RECENTS`. A Food entry whose Food is not in
  * `liveFoods` is dropped; the rest carry the live Food's current name. A Quick Entry, identified by
- * its name ignoring case and whitespace, carries the name, per-Serving Nutrition and Estimated flag of its newest
+ * its name ignoring case and whitespace, carries the name, per-Serving Nutrition, Estimated flag and ml per Serving of its newest
  * occurrence.
  */
 export function recents(
@@ -50,6 +50,7 @@ export function recents(
         name: entry.name,
         perServing: rescaleNutrition(entry.nutrition, entry.servings, servings(1)),
         ...(entry.estimated && { estimated: true as const }),
+        ...(entry.mlPerServing !== undefined && { mlPerServing: entry.mlPerServing }),
       }
     }
     const seen = candidates.get(key)

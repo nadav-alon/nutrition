@@ -175,6 +175,31 @@ describe('FoodsScreen add', () => {
     ])
   })
 
+  it('saves a Drink with its ml per Serving, and leaves the field off a Food that is not one', async () => {
+    const foods = fakeFoods()
+    renderInAppBar(<Foods foods={foods} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Add food' }))
+    fill('Name', 'Cola')
+    fillNutrition('139', '0', '35', '0')
+    fill('ml per Serving (optional)', '330')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByRole('listitem')
+    expect(await listed(foods)).toEqual([expect.objectContaining({ name: 'Cola', mlPerServing: 330 })])
+  })
+
+  it('blocks saving an ml per Serving that is not above zero', async () => {
+    const foods = fakeFoods()
+    const add = vi.spyOn(foods, 'add')
+    renderInAppBar(<Foods foods={foods} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Add food' }))
+    fill('Name', 'Cola')
+    fillNutrition('139', '0', '35', '0')
+    fill('ml per Serving (optional)', '0')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(screen.getByLabelText('ml per Serving (optional)')).toBeInvalid()
+    expect(add).not.toHaveBeenCalled()
+  })
+
   it('leaves out an empty place and serving label', async () => {
     const foods = fakeFoods()
     renderInAppBar(<Foods foods={foods} />)
@@ -265,6 +290,23 @@ describe('FoodsScreen edit', () => {
     expect(row).toHaveTextContent('580 kcal')
     expect(row).not.toHaveTextContent('Estimated')
     expect(await listed(foods)).toHaveLength(1)
+  })
+
+  it('shows, changes and clears the ml per Serving of a Drink', async () => {
+    const foods = fakeFoods()
+    await foods.add({ ...apple, name: 'Cola', mlPerServing: nutrition.milliliters(330) })
+    renderInAppBar(<Foods foods={foods} />)
+    fireEvent.click(await screen.findByRole('button', { name: /Cola/ }))
+    expect(screen.getByLabelText('ml per Serving (optional)')).toHaveValue(330)
+    fill('ml per Serving (optional)', '500')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByRole('listitem')
+    expect((await listed(foods))[0]?.mlPerServing).toBe(500)
+    fireEvent.click(screen.getByRole('button', { name: /Cola/ }))
+    fill('ml per Serving (optional)', '')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByRole('listitem')
+    expect((await listed(foods))[0]?.mlPerServing).toBeUndefined()
   })
 
   it('clears the place and serving label when they are emptied', async () => {

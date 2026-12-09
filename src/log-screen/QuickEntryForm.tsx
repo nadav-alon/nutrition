@@ -9,6 +9,7 @@ import { BackArrow } from '../BackArrow.tsx'
 import { errorMessage } from '../error-message.ts'
 import { findSameFood, type FoodFields, type Foods, type SavedFood } from '../foods/foods.ts'
 import { MACROS, type MacroKey } from '../macros.ts'
+import { parseMlPerServing } from '../ml-per-serving.ts'
 import type { ProductLookup } from '../open-food-facts/open-food-facts.ts'
 import { newEntryInitial, useConfirmFields } from './confirm-fields.tsx'
 import { logPicked, type LogStepProps, type Picked } from './log-picked.ts'
@@ -89,6 +90,9 @@ export function QuickEntryForm({ log, foods, day, now, estimate, initialName, it
   const [saveAsFood, setSaveAsFood] = useState(estimate !== undefined || itemId !== undefined)
   const [place, setPlace] = useState(estimate?.place ?? '')
   const [servingLabel, setServingLabel] = useState('')
+  const [mlText, setMlText] = useState('')
+  /** Whether the ml field holds text the number input could not parse, which it reports as empty. */
+  const [mlBadInput, setMlBadInput] = useState(false)
   const [estimated, setEstimated] = useState(estimate?.estimated ?? false)
   /** The Food created by a save whose logging then failed, with the fields it was saved with, so a retry brings it up to date rather than saving a second one. */
   const createdFood = useRef<{ id: nutrition.FoodId; fields: FoodFields } | null>(null)
@@ -137,7 +141,9 @@ export function QuickEntryForm({ log, foods, day, now, estimate, initialName, it
     carbsG: macroError(macroText.carbsG),
     fatG: macroError(macroText.fatG),
   }
-  const valid = values !== undefined && nameError === undefined && MACROS.every(({ key }) => macroErrors[key] === undefined)
+  const ml = parseMlPerServing(mlText, mlBadInput)
+  const mlError = 'error' in ml ? ml.error : undefined
+  const valid = values !== undefined && mlError === undefined && nameError === undefined && MACROS.every(({ key }) => macroErrors[key] === undefined)
 
   async function handleSubmit(event: JSX.TargetedEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -150,13 +156,16 @@ export function QuickEntryForm({ log, foods, day, now, estimate, initialName, it
     setSaving(true)
     setError(null)
     try {
-      let picked: Picked = { name: trimmedName, source: { kind: 'quick' }, perServing, ...(estimated && { estimated: true as const }) }
+      const mlPerServing = 'ml' in ml ? ml.ml : undefined
+      const drink = mlPerServing === undefined ? {} : { mlPerServing }
+      let picked: Picked = { name: trimmedName, source: { kind: 'quick' }, perServing, ...drink, ...(estimated && { estimated: true as const }) }
       if (saveAsFood) {
         const foodFields: FoodFields = {
           name: trimmedName,
           ...(place.trim() !== '' && { place: place.trim() }),
           ...(servingLabel.trim() !== '' && { servingLabel: servingLabel.trim() }),
           perServing,
+          ...drink,
           estimated,
           ...(itemId !== undefined && { itemId }),
         }
@@ -179,6 +188,8 @@ export function QuickEntryForm({ log, foods, day, now, estimate, initialName, it
             source: { kind: 'food', foodId },
             perServing: existing.perServing,
             servingLabel: existing.servingLabel,
+            // A Food with no volume of its own takes the one typed here, so the entry is still a Drink.
+            ...((existing.mlPerServing ?? mlPerServing) !== undefined && { mlPerServing: existing.mlPerServing ?? mlPerServing }),
             ...(existing.estimated && { estimated: true as const }),
           }
         } else if (created === null) {
@@ -192,11 +203,12 @@ export function QuickEntryForm({ log, foods, day, now, estimate, initialName, it
               ...editable,
               place: foodFields.place ?? null,
               servingLabel: foodFields.servingLabel ?? null,
+              mlPerServing: foodFields.mlPerServing ?? null,
             })
             createdFood.current = { id: foodId, fields: foodFields }
           }
         }
-        if (existing === undefined) picked = { name: trimmedName, source: { kind: 'food', foodId }, perServing, ...(estimated && { estimated: true as const }) }
+        if (existing === undefined) picked = { name: trimmedName, source: { kind: 'food', foodId }, perServing, ...drink, ...(estimated && { estimated: true as const }) }
       } else if (createdFood.current !== null) {
         // A first attempt saved a Food that the Member has since opted out of: drop it, so it is not left behind unlogged.
         await foods.softDelete(createdFood.current.id)
@@ -239,6 +251,19 @@ export function QuickEntryForm({ log, foods, day, now, estimate, initialName, it
             error={shows(key) ? macroErrors[key] : undefined}
           />
         ))}
+        <TextField
+          label="ml per Serving (optional)"
+          type="number"
+          inputMode="decimal"
+          step="any"
+          value={mlText}
+          onInput={(event) => {
+            const { value, validity } = event.currentTarget
+            setMlBadInput(value === '' && validity.badInput)
+            setMlText(value)
+          }}
+          error={saveTapped ? mlError : undefined}
+        />
         {lookup === 'found' && <p role="status">Prefilled from Open Food Facts for one serving. Check it against the label, and untick Estimated once you have.</p>}
         {lookup === 'unknown' && <p role="status">Open Food Facts does not know this barcode.</p>}
         {lookup === 'failed' && <p role="status">Could not reach Open Food Facts.</p>}
