@@ -20,7 +20,7 @@
   "dependencies": {
     "data-platform": "github:nadav-alon/data-platform#v0.32.1",
     "firebase": "^12.19.0",
-    "household-ui": "github:nadav-alon/household-ui#v0.34.0",
+    "household-ui": "github:nadav-alon/household-ui#v0.35.0",
     "preact": "^10.29.8"
   },
   "devDependencies": {
