@@ -1,5 +1,6 @@
 import { collection, deleteField, doc, getDoc, getDocFromCache, onSnapshot, serverTimestamp, setDoc, writeBatch, updateDoc, type DocumentData, type DocumentReference, type DocumentSnapshot, type Firestore, type UpdateData, type WriteBatch } from 'firebase/firestore'
 import { core, nutrition } from 'data-platform'
+import { watchItems } from 'data-platform/client'
 import { settleInBackground } from '../settle-in-background.ts'
 import { refusalChannel } from '../refusals.ts'
 import { byName, type Foods, type SavedFood } from './foods.ts'
@@ -26,6 +27,13 @@ export function firestoreFoods(db: Firestore): Foods {
         }
         listener(live.sort(byName))
       }, (error) => onError?.(error))
+    },
+    watchItems(listener, onError) {
+      return watchItems(
+        db,
+        (watched) => listener(watched.map(({ id, item }) => ({ id, name: item.name })).sort((a, b) => a.name.localeCompare(b.name))),
+        { onError },
+      )
     },
     async add({ name, place, servingLabel, perServing, estimated, itemId }) {
       const ref = doc(foods)

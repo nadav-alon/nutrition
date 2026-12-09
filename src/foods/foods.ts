@@ -23,6 +23,12 @@ export interface FoodChanges {
   itemId?: core.ItemId | null
 }
 
+/** A live Item of the Household's catalogue, which a Food can be linked to. */
+export interface FoodItem {
+  id: core.ItemId
+  name: string
+}
+
 /** A live Food as the Household sees it. */
 export interface SavedFood extends FoodFields {
   id: nutrition.FoodId
@@ -39,6 +45,12 @@ export interface Foods {
    * passed to `onError`, after which no more lists arrive. Returns how to stop.
    */
   watch(listener: (foods: readonly SavedFood[]) => void, onError?: (error: Error) => void): () => void
+  /**
+   * Calls `listener` with every live Item of the catalogue, ordered by name, and again after each change; the first
+   * call is the current list. Which of them already have a Food is for the caller to work out from `watch`.
+   * A listening failure is passed to `onError`, after which no more lists arrive. Returns how to stop.
+   */
+  watchItems(listener: (items: readonly FoodItem[]) => void, onError?: (error: Error) => void): () => void
   /**
    * Calls `onRefused` each time the server later refuses an `add`, `edit`, `softDelete` or `restore` that had
    * already resolved on the local write, which rolls the Food back out of the list. Refusals from

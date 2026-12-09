@@ -138,3 +138,16 @@ describe('firestoreFoods when the server refuses a write', () => {
     expect(gone).not.toHaveBeenCalled()
   })
 })
+
+describe('firestoreFoods watchItems', () => {
+  it('lists the live Items by name, leaving out soft-deleted ones', async () => {
+    const foods = firestoreFoods(await emulator.freshClient())
+    await emulator.seed('items/rice', { name: 'Rice', state: 'enough' })
+    await emulator.seed('items/beans', { name: 'Beans', state: 'enough' })
+    await emulator.seed('items/gone', { name: 'Gone', state: 'enough', deletedAt: new Date() })
+    const seen = vi.fn()
+    const stop = foods.watchItems(seen)
+    await vi.waitFor(() => expect(seen).toHaveBeenLastCalledWith([{ id: 'beans', name: 'Beans' }, { id: 'rice', name: 'Rice' }]))
+    stop()
+  })
+})
