@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { fakeWaterLog } from '../water/fake-water-log.ts'
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { core, nutrition } from 'data-platform'
 import { memberEmulator } from '../test/emulator.ts'
@@ -102,7 +103,7 @@ describe('firestoreLogStore with a malformed Log Entry document', () => {
   it('syncs the good entries to Google Health through a log holding one', async () => {
     const { store } = await withMalformed()
     const health = fakeGoogleHealth({ connected: true })
-    expect(await syncToGoogleHealth(store, health)).toEqual({ status: 'synced', pushed: 1, queued: 0 })
+    expect(await syncToGoogleHealth({ log: store, water: fakeWaterLog() }, health)).toEqual({ status: 'synced', pushed: 1, queued: 0 })
     expect(health.created.map((point) => point.entry.name)).toEqual(['Schnitzel plate'])
   })
 })

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { showSnackbar } from 'household-ui/ui/Snackbar.tsx'
 import type { LogStore } from '../log/log-store.ts'
+import type { WaterLog } from '../water/water-log.ts'
 import type { SettingsPort } from '../settings/settings-port.ts'
 import { NotLinkedError } from './google-health.ts'
 import type { GoogleHealth } from './google-health.ts'
@@ -48,16 +49,37 @@ function savingThen(log: LogStore, afterSave: () => void): LogStore {
   }
 }
 
+/** `water` with every save followed by `afterSave`, as `savingThen` does for the Log store. */
+function waterSavingThen(water: WaterLog, afterSave: () => void): WaterLog {
+  return {
+    ...water,
+    async create(entry) {
+      const id = await water.create(entry)
+      afterSave()
+      return id
+    },
+    async softDelete(id) {
+      await water.softDelete(id)
+      afterSave()
+    },
+    async restore(id) {
+      await water.restore(id)
+      afterSave()
+    },
+  }
+}
+
 /**
- * Pushes the Member's Log Entries to Google Health while their switch is on: after each save through
+ * Pushes the Member's Log Entries and Water Entries to Google Health while their switch is on: after each save through
  * the returned `log`, and when the switch is found on. With the switch off Google Health is never
  * touched and there is no chip. The chip shows while entries wait and the sync could not clear them.
  */
 export function useGoogleHealthPush(
   store: LogStore,
+  waterStore: WaterLog,
   settings: SettingsPort,
   googleHealth: GoogleHealth,
-): { log: LogStore; chip: SyncChip | null } {
+): { log: LogStore; water: WaterLog; chip: SyncChip | null } {
   const on = useRef(false)
   // Runs are chained, so two saves in quick succession never push the same entry twice.
   const running = useRef<Promise<unknown>>(Promise.resolve())
@@ -80,7 +102,7 @@ export function useGoogleHealthPush(
     () => () => {
       if (!on.current) return
       running.current = running.current
-        .then(() => syncToGoogleHealth(store, googleHealth))
+        .then(() => syncToGoogleHealth({ log: store, water: waterStore }, googleHealth))
         .then((result) => {
           if (!on.current) return
           queuedNow.current = result.queued
@@ -90,7 +112,7 @@ export function useGoogleHealthPush(
         })
         .catch(failWith)
     },
-    [store, googleHealth, failWith],
+    [store, waterStore, googleHealth, failWith],
   )
 
   useEffect(
@@ -110,6 +132,7 @@ export function useGoogleHealthPush(
   )
 
   const log = useMemo(() => savingThen(store, sync), [store, sync])
+  const water = useMemo(() => waterSavingThen(waterStore, sync), [waterStore, sync])
   const chip = useMemo<SyncChip | null>(
     () =>
       waiting === null
@@ -130,5 +153,5 @@ export function useGoogleHealthPush(
           },
     [waiting, googleHealth, sync, failWith],
   )
-  return { log, chip }
+  return { log, water, chip }
 }

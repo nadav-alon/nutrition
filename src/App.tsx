@@ -43,8 +43,8 @@ export interface AppPorts {
 }
 
 /** The signed-in app: the Member's Day as home, with the screens reached from it. */
-export function App({ log: store, foods, items, targets, settings, water, googleHealth, lookUpProduct }: AppPorts) {
-  const { log, chip } = useGoogleHealthPush(store, settings, googleHealth)
+export function App({ log: store, foods, items, targets, settings, water: waterLog, googleHealth, lookUpProduct }: AppPorts) {
+  const { log, water, chip } = useGoogleHealthPush(store, waterLog, settings, googleHealth)
   // Whichever screen the Member is on, a write the server rolled back is told to them.
   useRefusalSnackbar(log, 'A Log Entry could not be saved and was rolled back.')
   useRefusalSnackbar(foods, 'A change to a Food was refused and rolled back.')
