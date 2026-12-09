@@ -194,37 +194,37 @@ export function LogScreen({ log, foods, items, day, now, onDone, onSaved, estima
       {actionError !== null && <p role="alert">{actionError}</p>}
       {searching ? (
         <>
-        <section aria-label="Foods">
-          <SectionHeading level={3}>Foods</SectionHeading>
-          {found.length === 0 ? (
-            <p>No Foods match.</p>
-          ) : (
-            <ul class="entry-list">
-              {found.map((food) => (
-                <ListRow
-                  key={food.id}
-                  headline={food.name}
-                  supporting={supportingLine(food)}
-                  onActivate={() => pickFood(food)}
-                  trailing={estimatedMark(food.estimated)}
-                />
-              ))}
-            </ul>
-          )}
-          <Button variant="tonal" onClick={() => enter({ kind: 'quick', name: typed })}>
-            Quick entry for “{typed}”
-          </Button>
-        </section>
-          {foundItems.length > 0 && (
-            <section aria-label="Catalogue items">
-              <SectionHeading level={3}>Catalogue items</SectionHeading>
+          <section aria-label="Foods">
+            <SectionHeading level={3}>Foods</SectionHeading>
+            {found.length === 0 ? (
+              <p>No Foods match.</p>
+            ) : (
               <ul class="entry-list">
-                {foundItems.map((item) => (
-                  <ListRow key={item.id} headline={item.name} onActivate={() => enter({ kind: 'quick', name: item.name, itemId: item.id })} />
+                {found.map((food) => (
+                  <ListRow
+                    key={food.id}
+                    headline={food.name}
+                    supporting={supportingLine(food)}
+                    onActivate={() => pickFood(food)}
+                    trailing={estimatedMark(food.estimated)}
+                  />
                 ))}
               </ul>
-            </section>
-          )}
+            )}
+            <Button variant="tonal" onClick={() => enter({ kind: 'quick', name: typed })}>
+              Quick entry for “{typed}”
+            </Button>
+          </section>
+            {foundItems.length > 0 && (
+              <section aria-label="Catalogue items">
+                <SectionHeading level={3}>Catalogue items</SectionHeading>
+                <ul class="entry-list">
+                  {foundItems.map((item) => (
+                    <ListRow key={item.id} headline={item.name} onActivate={() => enter({ kind: 'quick', name: item.name, itemId: item.id })} />
+                  ))}
+                </ul>
+              </section>
+            )}
         </>
       ) : (
         <>
