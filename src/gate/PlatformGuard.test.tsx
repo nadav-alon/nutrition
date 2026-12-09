@@ -48,6 +48,12 @@ describe('PlatformGuard', () => {
     vi.unstubAllGlobals()
   })
 
+  it('tells the user to reload when the deploy requires a newer app', async () => {
+    mocks.data = { version: core.PLATFORM_VERSION, minRequiredPlatform: '999.0.0' }
+    render(<PlatformGuard db={db} />)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/reload to get the latest version/i)
+  })
+
   it('shows the banner when nothing has deployed meta/platform', async () => {
     render(<PlatformGuard db={db} />)
     expect(await screen.findByRole('alert')).toHaveTextContent(/update your platform deploy/i)

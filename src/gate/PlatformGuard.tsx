@@ -9,11 +9,11 @@ export const HOUSEHOLD_SETUP_DOC_URL = url(
   'https://github.com/nadav-alon/data-platform/blob/main/docs/household-setup.md',
 )
 
-/** The Household's deployed platform version, or `undefined` if none is deployed or it does not parse. */
-async function readDeployedPlatformVersion(db: Firestore): Promise<core.Semver | undefined> {
+/** The Household's deployed `meta/platform`, or `undefined` if none is deployed or it does not parse. */
+async function readDeployedPlatformMeta(db: Firestore): Promise<core.PlatformMeta | undefined> {
   const snapshot = await getDoc(doc(db, core.PLATFORM_DOC_PATH))
   const result = core.platformMetaSchema.safeParse(snapshot.data())
-  return result.success ? result.data.version : undefined
+  return result.success ? result.data : undefined
 }
 
 /**
@@ -28,7 +28,7 @@ export function PlatformGuard({ db }: { db: Firestore }) {
   useEffect(() => {
     let cancelled = false
     setCheck(null)
-    readDeployedPlatformVersion(db)
+    readDeployedPlatformMeta(db)
       .then((deployed) => {
         if (!cancelled) setCheck(core.checkPlatform(deployed))
       })
@@ -43,6 +43,9 @@ export function PlatformGuard({ db }: { db: Firestore }) {
   if (check === null || check === 'ok') return null
   if (check === 'failed') {
     return <AlertBanner message="Couldn't check your platform version. Check your connection and reload." />
+  }
+  if (check === 'appOutdated') {
+    return <AlertBanner message="This app is older than your platform deploy allows. Reload to get the latest version." />
   }
   return (
     <AlertBanner
