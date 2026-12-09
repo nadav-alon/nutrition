@@ -1,6 +1,6 @@
 import { core, nutrition } from 'data-platform'
 import { fakeRefusals } from '../refusals.ts'
-import { byName, type FoodFields, type FoodItem, type Foods, type SavedFood } from './foods.ts'
+import { byItemName, byName, type FoodFields, type FoodItem, type Foods, type SavedFood } from './foods.ts'
 
 /** An in-memory `Foods` that can also be told the server refused a write. */
 export interface FakeFoods extends Foods {
@@ -36,13 +36,13 @@ export function fakeFoods(): FakeFoods {
     addItem(name) {
       const id = core.itemId(`item-${items.length + 1}`)
       items.push({ id, name })
-      const list = [...items].sort((a, b) => a.name.localeCompare(b.name))
+      const list = [...items].sort(byItemName)
       for (const listener of itemListeners) listener(list)
       return id
     },
     watchItems(listener) {
       itemListeners.add(listener)
-      listener([...items].sort((a, b) => a.name.localeCompare(b.name)))
+      listener([...items].sort(byItemName))
       return () => itemListeners.delete(listener)
     },
     watchRefusals: refusals.watch,

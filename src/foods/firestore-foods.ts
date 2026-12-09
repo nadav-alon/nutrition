@@ -3,7 +3,7 @@ import { core, nutrition } from 'data-platform'
 import { watchItems } from 'data-platform/client'
 import { settleInBackground } from '../settle-in-background.ts'
 import { refusalChannel } from '../refusals.ts'
-import { byName, type Foods, type SavedFood } from './foods.ts'
+import { byItemName, byName, type Foods, type SavedFood } from './foods.ts'
 
 /**
  * `Foods` over the platform's `foods` collection, as the signed-in Member that `db` belongs to.
@@ -31,7 +31,7 @@ export function firestoreFoods(db: Firestore): Foods {
     watchItems(listener, onError) {
       return watchItems(
         db,
-        (watched) => listener(watched.map(({ id, item }) => ({ id, name: item.name })).sort((a, b) => a.name.localeCompare(b.name))),
+        (watched) => listener(watched.map(({ id, item }) => ({ id, name: item.name })).sort(byItemName)),
         { onError },
       )
     },
