@@ -13,13 +13,20 @@ export interface FoodFields {
   itemId?: core.ItemId
 }
 
-/** Changes to a Food: what is given replaces what was there, and `null` clears the place or serving label. */
+/** Changes to a Food: what is given replaces what was there, and `null` clears the place, serving label or Item link. */
 export interface FoodChanges {
   name?: string
   place?: string | null
   servingLabel?: string | null
   perServing?: nutrition.Nutrition
   estimated?: boolean
+  itemId?: core.ItemId | null
+}
+
+/** A live Item of the Household's catalogue, which a Food can be linked to. */
+export interface FoodItem {
+  id: core.ItemId
+  name: string
 }
 
 /** A live Food as the Household sees it. */
@@ -39,6 +46,12 @@ export interface Foods {
    */
   watch(listener: (foods: readonly SavedFood[]) => void, onError?: (error: Error) => void): () => void
   /**
+   * Calls `listener` with every live Item of the catalogue, ordered by name, and again after each change; the first
+   * call is the current list. Which of them already have a Food is for the caller to work out from `watch`.
+   * A listening failure is passed to `onError`, after which no more lists arrive. Returns how to stop.
+   */
+  watchItems(listener: (items: readonly FoodItem[]) => void, onError?: (error: Error) => void): () => void
+  /**
    * Calls `onRefused` each time the server later refuses an `add`, `edit`, `softDelete` or `restore` that had
    * already resolved on the local write, which rolls the Food back out of the list. Refusals from
    * before the subscription are not replayed.
@@ -56,6 +69,11 @@ export interface Foods {
 
 /** The order `Foods.watch` lists in. */
 export function byName(a: SavedFood, b: SavedFood): number {
+  return a.name.localeCompare(b.name)
+}
+
+/** The order `Foods.watchItems` lists in. */
+export function byItemName(a: FoodItem, b: FoodItem): number {
   return a.name.localeCompare(b.name)
 }
 

@@ -1,11 +1,13 @@
-import { nutrition } from 'data-platform'
+import { core, nutrition } from 'data-platform'
 import { fakeRefusals } from '../refusals.ts'
-import { byName, type FoodFields, type Foods, type SavedFood } from './foods.ts'
+import { byItemName, byName, type FoodFields, type FoodItem, type Foods, type SavedFood } from './foods.ts'
 
 /** An in-memory `Foods` that can also be told the server refused a write. */
 export interface FakeFoods extends Foods {
   /** Reports a refused write to every `watchRefusals` subscriber. */
   refuseWrite(error?: unknown): void
+  /** Adds a live Item to the catalogue, which `watchItems` then lists, and returns its id. */
+  addItem(name: string): core.ItemId
 }
 
 /** An in-memory `Foods`, for tests of everything that reads or writes the Household's Foods. */
@@ -15,6 +17,8 @@ export function fakeFoods(): FakeFoods {
   const deleted = new Set<nutrition.FoodId>()
   const listeners = new Set<(foods: readonly SavedFood[]) => void>()
   let counter = 0
+  const items: FoodItem[] = []
+  const itemListeners = new Set<(items: readonly FoodItem[]) => void>()
 
   const live = () => [...saved.values()].filter((food) => !deleted.has(food.id)).sort(byName)
   const notify = () => {
@@ -29,6 +33,18 @@ export function fakeFoods(): FakeFoods {
 
   return {
     refuseWrite: refusals.refuseWrite,
+    addItem(name) {
+      const id = core.itemId(`item-${items.length + 1}`)
+      items.push({ id, name })
+      const list = [...items].sort(byItemName)
+      for (const listener of itemListeners) listener(list)
+      return id
+    },
+    watchItems(listener) {
+      itemListeners.add(listener)
+      listener([...items].sort(byItemName))
+      return () => itemListeners.delete(listener)
+    },
     watchRefusals: refusals.watch,
     watch(listener) {
       listeners.add(listener)
@@ -43,8 +59,9 @@ export function fakeFoods(): FakeFoods {
     },
     async edit(id, changes) {
       const food = liveFood(id)
-      const { place, servingLabel, ...rest } = changes
+      const { place, servingLabel, itemId, ...rest } = changes
       const next: SavedFood = { ...food, ...rest }
+      if (itemId !== undefined) next.itemId = itemId ?? undefined
       if (place !== undefined) next.place = place ?? undefined
       if (servingLabel !== undefined) next.servingLabel = servingLabel ?? undefined
       saved.set(id, next)

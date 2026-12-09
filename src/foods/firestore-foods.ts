@@ -1,8 +1,9 @@
-import { collection, deleteField, doc, getDoc, getDocFromCache, onSnapshot, serverTimestamp, setDoc, writeBatch, updateDoc, type DocumentData, type DocumentReference, type DocumentSnapshot, type Firestore, type UpdateData } from 'firebase/firestore'
+import { collection, deleteField, doc, getDoc, getDocFromCache, onSnapshot, serverTimestamp, setDoc, writeBatch, updateDoc, type DocumentData, type DocumentReference, type DocumentSnapshot, type Firestore, type UpdateData, type WriteBatch } from 'firebase/firestore'
 import { core, nutrition } from 'data-platform'
+import { watchItems } from 'data-platform/client'
 import { settleInBackground } from '../settle-in-background.ts'
 import { refusalChannel } from '../refusals.ts'
-import { byName, type Foods, type SavedFood } from './foods.ts'
+import { byItemName, byName, type Foods, type SavedFood } from './foods.ts'
 
 /**
  * `Foods` over the platform's `foods` collection, as the signed-in Member that `db` belongs to.
@@ -27,6 +28,13 @@ export function firestoreFoods(db: Firestore): Foods {
         listener(live.sort(byName))
       }, (error) => onError?.(error))
     },
+    watchItems(listener, onError) {
+      return watchItems(
+        db,
+        (watched) => listener(watched.map(({ id, item }) => ({ id, name: item.name })).sort(byItemName)),
+        { onError },
+      )
+    },
     async add({ name, place, servingLabel, perServing, estimated, itemId }) {
       const ref = doc(foods)
       const data = {
@@ -47,15 +55,21 @@ export function firestoreFoods(db: Firestore): Foods {
       }
       return nutrition.foodId(ref.id)
     },
-    async edit(id, { name, place, servingLabel, perServing, estimated }) {
+    async edit(id, { name, place, servingLabel, perServing, estimated, itemId }) {
       const cleared = (value: string | null) => (value === null ? deleteField() : value)
-      await updateLive(id, {
+      const ref = doc(foods, id)
+      const snapshot = await assertLive(ref)
+      const batch = writeBatch(db)
+      batch.update(ref, {
         ...(name === undefined ? {} : { name }),
         ...(place === undefined ? {} : { place: cleared(place) }),
         ...(servingLabel === undefined ? {} : { servingLabel: cleared(servingLabel) }),
         ...(perServing === undefined ? {} : { perServing }),
         ...(estimated === undefined ? {} : { estimated: estimated ? true : deleteField() }),
+        ...(itemId === undefined ? {} : { itemId: cleared(itemId) }),
       })
+      if (itemId !== undefined) await linkInBatch(batch, ref, snapshot.data()?.itemId, itemId)
+      settleInBackground('Food', batch.commit(), refusals.report)
     },
     async softDelete(id) {
       await updateLive(id, { deletedAt: serverTimestamp() })
@@ -65,6 +79,22 @@ export function firestoreFoods(db: Firestore): Foods {
       await assertExists(ref)
       settleInBackground('Food', updateDoc(ref, { deletedAt: deleteField() }), refusals.report)
     },
+  }
+
+  /**
+   * Adds to `batch` the claim writes that move the Food at `ref` from the Item `previous` to `next` (`null` for none):
+   * the platform refuses a link without the Item's claim, and a released claim is hard-deleted. The old claim is
+   * only released when it is the Food's own; a Food linked before claims existed holds none.
+   */
+  async function linkInBatch(batch: WriteBatch, ref: DocumentReference, previous: string | undefined, next: core.ItemId | null): Promise<void> {
+    if (previous === (next ?? undefined)) return
+    if (previous !== undefined) {
+      const claim = doc(db, core.ITEM_FOODS_COLLECTION, previous)
+      // Unreadable (offline, never cached) leaves the claim: the platform lets the next Food take over one whose holder no longer links.
+      const held = await readCacheFirst(claim).then((snap) => snap.data()?.foodId === ref.id, () => false)
+      if (held) batch.delete(claim)
+    }
+    if (next !== null) batch.set(doc(db, core.ITEM_FOODS_COLLECTION, next), { foodId: ref.id })
   }
 
   /** Updates a Food the local cache holds live, resolving on the local write; see `assertLive` for what that trusts. */
@@ -83,9 +113,10 @@ export function firestoreFoods(db: Firestore): Foods {
  * edit then lands on the soft-deleted document, a second soft delete rewrites `deletedAt`, and a Food removed
  * server-side is refused only in the log. This is accepted, as for Log Entries.
  */
-async function assertLive(ref: DocumentReference): Promise<void> {
+async function assertLive(ref: DocumentReference): Promise<DocumentSnapshot> {
   const snapshot = await readCacheFirst(ref)
   if (!isLive(snapshot)) throw new Error(`No such Food: ${ref.id}`)
+  return snapshot
 }
 
 /** Rejects unless the Food exists, live or soft-deleted. It reads as `assertLive` does, so the same cache-first and offline caveats apply. */
