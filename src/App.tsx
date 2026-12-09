@@ -45,6 +45,7 @@ export function App({ log: store, foods, items, targets, settings, water, google
   // Whichever screen the Member is on, a write the server rolled back is told to them.
   useRefusalSnackbar(log, 'A Log Entry could not be saved and was rolled back.')
   useRefusalSnackbar(foods, 'A change to a Food was refused and rolled back.')
+  useRefusalSnackbar(water, 'A Water Entry could not be saved and was rolled back.')
   const { now, today } = useNow()
   const { route, hashFor, go, back, replace } = useRoute(today)
   const destinations = DESTINATIONS.map((destination) => ({ ...destination, href: hashFor(routeFor(destination.key, today)) }))
