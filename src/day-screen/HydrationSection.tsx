@@ -3,8 +3,12 @@ import { useEffect, useState } from 'preact/hooks'
 import { showSnackbar } from 'household-ui/ui/Snackbar.tsx'
 import { Button } from 'household-ui/ui/Button.tsx'
 import { TextField } from 'household-ui/ui/TextField.tsx'
+import { IconButton } from 'household-ui/ui/IconButton.tsx'
+import { ListRow } from 'household-ui/ui/ListRow.tsx'
+import Delete from '~icons/material-symbols/delete'
 import { dayEnd, dayStart, defaultEatenTime, type Day } from '../day.ts'
 import { errorMessage } from '../error-message.ts'
+import { showDeletedWithUndo } from '../show-deleted-with-undo.ts'
 import type { SettingsPort, WaterSizes } from '../settings/settings-port.ts'
 import type { WaterEntry, WaterLog } from '../water/water-log.ts'
 
@@ -30,6 +34,7 @@ function litres(ml: number): string {
 export function HydrationSection({ water, settings, now, day, targetMl, drinksMl }: HydrationSectionProps) {
   const [entries, setEntries] = useState<readonly WaterEntry[]>([])
   const [sizes, setSizes] = useState<WaterSizes | null>(null)
+  const [listing, setListing] = useState(false)
   const [asking, setAsking] = useState(false)
   const [otherText, setOtherText] = useState('')
   const otherMl = nutrition.isMilliliters(Number(otherText)) && otherText.trim() !== '' ? nutrition.milliliters(Number(otherText)) : undefined
@@ -50,9 +55,26 @@ export function HydrationSection({ water, settings, now, day, targetMl, drinksMl
     })
   }
 
+  const deleteEntry = async (entry: WaterEntry) => {
+    await water.softDelete(entry.id)
+    showDeletedWithUndo(`${entry.amountMl} ml of water`, () => water.restore(entry.id))
+  }
+
   return (
     <section aria-label="Hydration">
-      <p>{`Hydration ${line}`}</p>
+      <button type="button" aria-expanded={listing} onClick={() => setListing(!listing)}>{`Hydration ${line}`}</button>
+      {listing ? (
+        <ul class="entry-list">
+          {entries.map((entry) => (
+            <ListRow
+              key={entry.id}
+              headline={`${entry.amountMl} ml`}
+              supporting={entry.drankAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+              trailing={<IconButton symbol={Delete} label={`Delete ${entry.amountMl} ml`} onClick={() => void deleteEntry(entry)} />}
+            />
+          ))}
+        </ul>
+      ) : null}
       {sizes === null ? null : (
         <div>
           <Button variant="tonal" onClick={() => void logWater(sizes.glassMl)}>{`Glass ${sizes.glassMl} ml`}</Button>

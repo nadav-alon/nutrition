@@ -864,3 +864,24 @@ describe('DayScreen hydration, Other amount', () => {
     expect(screen.getByRole('button', { name: 'Add water' })).toBeDisabled()
   })
 })
+
+describe('DayScreen hydration, the day\'s water entries', () => {
+  it('lists the water entries from the Hydration line, and deleting one lowers the total', async () => {
+    const water = fakeWaterLog()
+    await water.create({ amountMl: nutrition.milliliters(200), drankAt: NOW })
+    await water.create({ amountMl: nutrition.milliliters(946), drankAt: NOW })
+    render(<Harness water={water} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Hydration 1.15 L' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete 946 ml' }))
+    expect(await screen.findByText('Hydration 0.2 L')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Delete 946 ml' })).not.toBeInTheDocument()
+  })
+
+  it('keeps water out of the meals', async () => {
+    const water = fakeWaterLog()
+    await water.create({ amountMl: nutrition.milliliters(200), drankAt: NOW })
+    render(<Harness water={water} />)
+    expect(await screen.findByText('Hydration 0.2 L')).toBeInTheDocument()
+    expect(screen.getByText('Nothing logged this day.')).toBeInTheDocument()
+  })
+})
