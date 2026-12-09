@@ -525,6 +525,11 @@ function fillQuick(name: string, macros: { kcal: string; protein: string; carbs:
   fireEvent.input(screen.getByLabelText('Fat (g)'), { target: { value: macros.fat } })
 }
 
+/** Fills the Quick Entry's ml per Serving; `fillQuick` has opened the form. */
+function fillMl(value: string) {
+  fireEvent.input(screen.getByLabelText('ml per Serving (optional)'), { target: { value } })
+}
+
 const apple = { kcal: '95', protein: '0.5', carbs: '25', fat: '0.3' }
 
 describe('LogScreen Quick Entry', () => {
@@ -545,6 +550,26 @@ describe('LogScreen Quick Entry', () => {
         nutrition: { kcal: 190, proteinG: 1, carbsG: 50, fatG: 0.6 },
       }),
     ])
+  })
+
+  it('logs a Quick Entry drink with its ml per Serving, and leaves it off one that is not', async () => {
+    const { log, onDone } = await setup({ withRecents: false })
+    fillQuick('Juice', apple)
+    fillMl('250')
+    fireEvent.input(screen.getByLabelText('Servings'), { target: { value: '2' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(onDone).toHaveBeenCalled())
+    expect(entriesOn(log, TODAY)).toEqual([expect.objectContaining({ name: 'Juice', source: { kind: 'quick' }, servings: 2, mlPerServing: 250 })])
+  })
+
+  it('blocks saving an ml per Serving that is not above zero', async () => {
+    const { log, onDone } = await setup({ withRecents: false })
+    fillQuick('Juice', apple)
+    fillMl('0')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(screen.getByText('Enter a number above zero, or leave empty.')).toBeInTheDocument()
+    expect(onDone).not.toHaveBeenCalled()
+    expect(entriesOn(log, TODAY)).toEqual([])
   })
 
   it('blocks saving an empty name with a message', async () => {
@@ -659,6 +684,17 @@ describe('LogScreen Quick Entry saved as a Food', () => {
     expect(entriesOn(log, TODAY)).toEqual([
       expect.objectContaining({ name: 'Apple', source: { kind: 'food', foodId: saved?.id }, servings: 2, estimated: true }),
     ])
+  })
+
+  it('saves a drink as a Food with its ml per Serving, and logs it as a Drink', async () => {
+    const { foods, log, onDone } = await setup({ withRecents: false })
+    fillQuick('Juice', apple)
+    fillMl('250')
+    fireEvent.click(screen.getByLabelText('Save as Food'))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(onDone).toHaveBeenCalled())
+    expect(foodsIn(foods).find((food) => food.name === 'Juice')).toMatchObject({ mlPerServing: 250 })
+    expect(entriesOn(log, TODAY)).toEqual([expect.objectContaining({ name: 'Juice', source: expect.objectContaining({ kind: 'food' }), mlPerServing: 250 })])
   })
 
   it('leaves out an empty place and serving label, and is not Estimated by default', async () => {
