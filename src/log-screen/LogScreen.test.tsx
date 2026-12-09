@@ -427,6 +427,17 @@ describe('LogScreen confirm step', () => {
     expect(entriesOn(log, TODAY).map((entry) => entry.name)).toEqual(['Schnitzel plate'])
   })
 
+  it('logging a Drink Food snapshots its ml per Serving onto the entry', async () => {
+    const { foods, log, onDone } = await setup()
+    await foods.add({ ...schnitzelFields, name: 'Cola', place: undefined, mlPerServing: nutrition.milliliters(330) })
+    fireEvent.click(await screen.findByRole('button', { name: /^(?!Log ).*Cola/ }))
+    fireEvent.input(screen.getByLabelText('Servings'), { target: { value: '2' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(onDone).toHaveBeenCalled())
+    const logged = entriesOn(log, TODAY).find((entry) => entry.name === 'Cola')
+    expect(logged).toMatchObject({ source: { kind: 'food' }, servings: 2, mlPerServing: 330 })
+  })
+
   it('logging a Quick Entry Recent again makes a new Quick Entry with the same name and Nutrition', async () => {
     const { log, onDone } = await setup()
     fireEvent.click(await screen.findByRole('button', { name: /^(?!Log ).*Toast/ }))

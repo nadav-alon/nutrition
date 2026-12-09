@@ -11,6 +11,8 @@ export interface Picked {
   readonly source: nutrition.LogEntrySource
   readonly perServing: nutrition.Nutrition
   readonly servingLabel?: string
+  /** The volume of one Serving when it is a Drink; the Log Entry snapshots it. */
+  readonly mlPerServing?: nutrition.Milliliters
   /** The Nutrition is an estimate: a Food's Estimated flag, or a Quick Entry's own. The Log Entry keeps it. */
   readonly estimated?: true
 }
@@ -33,6 +35,7 @@ export function logPicked(log: LogStore, picked: Picked, values: ConfirmValues):
     source: picked.source,
     nutrition: rescaleNutrition(picked.perServing, servings(1), values.servings),
     ...(picked.estimated && { estimated: true as const }),
+    ...(picked.mlPerServing !== undefined && { mlPerServing: picked.mlPerServing }),
     ...values,
   })
 }
