@@ -59,3 +59,25 @@ describe('fakeGoogleHealth', () => {
     expect(health.isConnected()).toBe(false)
   })
 })
+
+describe('fakeGoogleHealth hydration', () => {
+  const point = { amountMl: nutrition.milliliters(200), drankAt: new Date('2026-11-27T12:00:00Z') }
+
+  it('creates and removes hydration data points apart from nutrition ones', async () => {
+    const health = fakeGoogleHealth({ connected: true })
+    const first = await health.createHydration(point)
+    const second = await health.createHydration(point)
+    await health.create(entry)
+    await health.removeHydration([first])
+    expect(health.hydrated.map((logged) => logged.name)).toEqual([second])
+    expect(health.created).toHaveLength(1)
+  })
+
+  it('rejects as not connected without a token, and takes a queued failure', async () => {
+    const health = fakeGoogleHealth()
+    await expect(health.createHydration(point)).rejects.toBeInstanceOf(NotConnectedError)
+    await health.connect()
+    health.fail(new NotLinkedError())
+    await expect(health.createHydration(point)).rejects.toBeInstanceOf(NotLinkedError)
+  })
+})
