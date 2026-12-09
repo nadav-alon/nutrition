@@ -1,9 +1,10 @@
 import type { core } from 'data-platform'
 
-/** A live Catalogue Item as the Household sees it: what it is called, which is all this app reads of it. */
+/** A live Catalogue Item as the Household sees it: what it is called and, when it has any, its first barcode. */
 export interface SavedItem {
   id: core.ItemId
   name: string
+  barcode?: core.Barcode
 }
 
 /** The Household's Catalogue Items, owned by the home catalogue app and only read here. */

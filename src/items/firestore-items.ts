@@ -9,7 +9,7 @@ export function firestoreItems(db: Firestore): Items {
     watch(listener, onError) {
       return watchItems(
         db,
-        (watched) => listener(watched.map(({ id, item }) => ({ id, name: item.name })).sort(byName)),
+        (watched) => listener(watched.map(({ id, item }) => ({ id, name: item.name, ...(item.barcodes?.[0] !== undefined && { barcode: item.barcodes[0] }) })).sort(byName)),
         { onError },
       )
     },
