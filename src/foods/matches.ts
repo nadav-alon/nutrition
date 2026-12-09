@@ -1,7 +1,10 @@
-import type { SavedFood } from './foods.ts'
-
-/** Whether the query, ignoring case and surrounding space, appears in the Food's name or place; an empty query appears in every Food. */
-export function matches(food: SavedFood, query: string): boolean {
+/** Whether the query, ignoring case and surrounding space, appears in the name or place; an empty query appears in everything. Foods have a place, Catalogue Items only a name. */
+export function matches(subject: { name: string; place?: string }, query: string): boolean {
   const needle = query.trim().toLowerCase()
-  return food.name.toLowerCase().includes(needle) || (food.place?.toLowerCase().includes(needle) ?? false)
+  return subject.name.toLowerCase().includes(needle) || (subject.place?.toLowerCase().includes(needle) ?? false)
+}
+
+/** Orders anything with a name by that name, for `sort`. */
+export function byName(a: { name: string }, b: { name: string }): number {
+  return a.name.localeCompare(b.name)
 }

@@ -1,4 +1,4 @@
-import type { nutrition } from 'data-platform'
+import type { core, nutrition } from 'data-platform'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { Button } from 'household-ui/ui/Button.tsx'
 import { IconButton } from 'household-ui/ui/IconButton.tsx'
@@ -10,9 +10,10 @@ import { SearchBar } from 'household-ui/ui/SearchBar.tsx'
 import { type Day } from '../day.ts'
 import type { EstimateLink } from '../estimate-link.ts'
 import type { Foods, SavedFood } from '../foods/foods.ts'
+import type { Items, SavedItem } from '../items/items.ts'
 import { BackArrow } from '../BackArrow.tsx'
 import { estimatedMark } from '../foods/EstimatedMark.tsx'
-import { matches } from '../foods/matches.ts'
+import { byName, matches } from '../foods/matches.ts'
 import { supportingLine } from '../foods/supporting-line.ts'
 import { errorMessage } from '../error-message.ts'
 import type { LogEntry, LogStore } from '../log/log-store.ts'
@@ -31,6 +32,7 @@ const RECENT_ENTRY_WINDOW = 100
 export interface LogScreenProps {
   log: LogStore
   foods: Foods
+  items: Items
   /** The Day being logged on. */
   day: Day
   /** The current instant; the eaten time is defaulted from it. */
@@ -92,19 +94,26 @@ function recentRow(recent: Recent, foodsById: ReadonlyMap<nutrition.FoodId, Save
 }
 
 /** Which step of logging the screen is on: choosing what to log, confirming a pick, or typing a Quick Entry. */
-type Mode = { kind: 'choose' } | { kind: 'confirm'; picked: Picked } | { kind: 'quick'; name?: string }
+type Mode = { kind: 'choose' } | { kind: 'confirm'; picked: Picked } | { kind: 'quick'; name?: string; itemId?: core.ItemId }
 
 /** Logging one thing on a Day: a Recent, a saved Food, or a Quick Entry. */
-export function LogScreen({ log, foods, day, now, onDone, onSaved, estimate }: LogScreenProps) {
+export function LogScreen({ log, foods, items, day, now, onDone, onSaved, estimate }: LogScreenProps) {
   const [mode, setMode] = useState<Mode>(estimate === undefined ? { kind: 'choose' } : { kind: 'quick' })
   const [savedFoods, setSavedFoods] = useState<readonly SavedFood[]>([])
+  // Items are offered only once Foods have loaded, so an Item with a Food is never shown as its own row first.
+  const [foodsLoaded, setFoodsLoaded] = useState(false)
+  const [savedItems, setSavedItems] = useState<readonly SavedItem[]>([])
   const [recentEntries, setRecentEntries] = useState<readonly LogEntry[]>([])
   const [loadError, setLoadError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   // Set synchronously, so a second tap in the same tick sees it before `busy` has rendered.
   const inFlight = useRef(false)
-  useEffect(() => foods.watch(setSavedFoods, (err) => setLoadError(errorMessage(err, 'Could not load Foods.'))), [foods])
+  useEffect(() => foods.watch((loaded) => {
+    setSavedFoods(loaded)
+    setFoodsLoaded(true)
+  }, (err) => setLoadError(errorMessage(err, 'Could not load Foods.'))), [foods])
+  useEffect(() => items.watch(setSavedItems, (err) => setLoadError(errorMessage(err, 'Could not load Catalogue Items.'))), [items])
   useEffect(() => {
     let current = true
     log
@@ -134,13 +143,16 @@ export function LogScreen({ log, foods, day, now, onDone, onSaved, estimate }: L
   const [query, setQuery] = useState('')
   const typed = query.trim()
   const found = typed === '' ? [] : savedFoods.filter((food) => matches(food, query))
+  // An Item with a Food is offered as that Food, so only Items no live Food links to are offered themselves.
+  const linkedItemIds = new Set(savedFoods.flatMap((food) => food.itemId ?? []))
+  const foundItems = typed === '' || !foodsLoaded ? [] : savedItems.filter((item) => !linkedItemIds.has(item.id) && matches(item, query))
   const foodsById = new Map(savedFoods.map((food) => [food.id, food]))
   const offered = recents(recentEntries, foodsById, guessMealType(now)).flatMap((recent) => recentRow(recent, foodsById) ?? [])
   const offeredFoodIds = new Set(offered.map((row) => row.key))
   // Foods not already offered as a Recent, by name, so a Food never logged can be found without typing.
   const remainingFoodRows = savedFoods
     .filter((food) => !offeredFoodIds.has(food.id))
-    .sort((a, b) => a.name.localeCompare(b.name))
+    .sort(byName)
     .map((food) => foodRow(food, false))
   // One list, so a Food keeps its row when logging it moves it from the rest of the Foods into Recents.
   const recentsSectionRows: readonly PickRow[] = [...offered, ...remainingFoodRows]
@@ -176,7 +188,7 @@ export function LogScreen({ log, foods, day, now, onDone, onSaved, estimate }: L
     return <ConfirmStep log={log} picked={mode.picked} day={day} now={now} onSaved={saved} onBack={backToChoosing} />
   }
   if (mode.kind === 'quick') {
-    return <QuickEntryForm log={log} foods={foods} day={day} now={now} estimate={estimate} onSaved={saved} onBack={backToChoosing} initialName={mode.name} />
+    return <QuickEntryForm log={log} foods={foods} day={day} now={now} estimate={estimate} onSaved={saved} onBack={backToChoosing} initialName={mode.name} itemId={mode.itemId} />
   }
   const searching = typed !== ''
   return (
@@ -186,27 +198,39 @@ export function LogScreen({ log, foods, day, now, onDone, onSaved, estimate }: L
       {loadError !== null && <p role="alert">{loadError}</p>}
       {actionError !== null && <p role="alert">{actionError}</p>}
       {searching ? (
-        <section aria-label="Foods">
-          <SectionHeading level={3}>Foods</SectionHeading>
-          {found.length === 0 ? (
-            <p>No Foods match.</p>
-          ) : (
-            <ul class="entry-list">
-              {found.map((food) => (
-                <ListRow
-                  key={food.id}
-                  headline={food.name}
-                  supporting={supportingLine(food)}
-                  onActivate={() => pickFood(food)}
-                  trailing={estimatedMark(food.estimated)}
-                />
-              ))}
-            </ul>
+        <>
+          <section aria-label="Foods">
+            <SectionHeading level={3}>Foods</SectionHeading>
+            {found.length === 0 ? (
+              <p>No Foods match.</p>
+            ) : (
+              <ul class="entry-list">
+                {found.map((food) => (
+                  <ListRow
+                    key={food.id}
+                    headline={food.name}
+                    supporting={supportingLine(food)}
+                    onActivate={() => pickFood(food)}
+                    trailing={estimatedMark(food.estimated)}
+                  />
+                ))}
+              </ul>
+            )}
+            <Button variant="tonal" onClick={() => enter({ kind: 'quick', name: typed })}>
+              Quick entry for “{typed}”
+            </Button>
+          </section>
+          {foundItems.length > 0 && (
+            <section aria-label="Catalogue items">
+              <SectionHeading level={3}>Catalogue items</SectionHeading>
+              <ul class="entry-list">
+                {foundItems.map((item) => (
+                  <ListRow key={item.id} headline={item.name} onActivate={() => enter({ kind: 'quick', name: item.name, itemId: item.id })} />
+                ))}
+              </ul>
+            </section>
           )}
-          <Button variant="tonal" onClick={() => enter({ kind: 'quick', name: typed })}>
-            Quick entry for “{typed}”
-          </Button>
-        </section>
+        </>
       ) : (
         <>
           {recentsSectionRows.length > 0 && (

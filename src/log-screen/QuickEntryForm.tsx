@@ -1,6 +1,6 @@
 import { useRef, useState } from 'preact/hooks'
 import type { JSX } from 'preact'
-import { nutrition } from 'data-platform'
+import { type core, nutrition } from 'data-platform'
 import { Button } from 'household-ui/ui/Button.tsx'
 import { Checkbox } from 'household-ui/ui/Checkbox.tsx'
 import { TextField } from 'household-ui/ui/TextField.tsx'
@@ -65,13 +65,15 @@ export type QuickEntryFormProps = LogStepProps & {
   estimate?: EstimateLink
   /** A name to start the form with when there is no estimate to take it from. */
   initialName?: string
+  /** The Catalogue Item the Food being made is linked to; the form then starts with "Save as Food" ticked. */
+  itemId?: core.ItemId
 }
 
 /**
  * A name and per-Serving Nutrition typed once, with the confirm fields, logged as a Quick Entry; or,
  * with "Save as Food", saved as a Food first and logged as an entry of that Food.
  */
-export function QuickEntryForm({ log, foods, day, now, estimate, initialName, onSaved, onBack }: QuickEntryFormProps) {
+export function QuickEntryForm({ log, foods, day, now, estimate, initialName, itemId, onSaved, onBack }: QuickEntryFormProps) {
   const { values, fields } = useConfirmFields(newEntryInitial(day, now, estimate?.servings))
   const [name, setName] = useState(estimate?.name ?? initialName ?? '')
   const [macroText, setMacroText] = useState<MacroText>({
@@ -80,7 +82,7 @@ export function QuickEntryForm({ log, foods, day, now, estimate, initialName, on
     carbsG: estimate?.carbsG ?? '',
     fatG: estimate?.fatG ?? '',
   })
-  const [saveAsFood, setSaveAsFood] = useState(estimate !== undefined)
+  const [saveAsFood, setSaveAsFood] = useState(estimate !== undefined || itemId !== undefined)
   const [place, setPlace] = useState(estimate?.place ?? '')
   const [servingLabel, setServingLabel] = useState('')
   const [estimated, setEstimated] = useState(estimate?.estimated ?? false)
@@ -125,6 +127,7 @@ export function QuickEntryForm({ log, foods, day, now, estimate, initialName, on
           ...(servingLabel.trim() !== '' && { servingLabel: servingLabel.trim() }),
           perServing,
           estimated,
+          ...(itemId !== undefined && { itemId }),
         }
         const created = createdFood.current
         const reusesExisting = estimate !== undefined
@@ -152,9 +155,10 @@ export function QuickEntryForm({ log, foods, day, now, estimate, initialName, on
           createdFood.current = { id: foodId, fields: foodFields }
         } else {
           foodId = created.id
+          const { itemId: _linked, ...editable } = foodFields
           if (JSON.stringify(created.fields) !== JSON.stringify(foodFields)) {
             await foods.edit(foodId, {
-              ...foodFields,
+              ...editable,
               place: foodFields.place ?? null,
               servingLabel: foodFields.servingLabel ?? null,
             })
@@ -204,7 +208,7 @@ export function QuickEntryForm({ log, foods, day, now, estimate, initialName, on
             error={shows(key) ? macroErrors[key] : undefined}
           />
         ))}
-        <Checkbox label="Save as Food" checked={saveAsFood} onChange={(event) => setSaveAsFood(event.currentTarget.checked)} />
+        <Checkbox label="Save as Food" checked={saveAsFood} disabled={itemId !== undefined} onChange={(event) => setSaveAsFood(event.currentTarget.checked)} />
         {saveAsFood && (
           <>
             <TextField label="Place (optional)" value={place} onInput={(event) => setPlace(event.currentTarget.value)} />

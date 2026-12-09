@@ -1,4 +1,4 @@
-import type { nutrition } from 'data-platform'
+import type { core, nutrition } from 'data-platform'
 import type { OnRefused, Unsubscribe } from '../refusals.ts'
 
 /** What a Food is made of when it is added: its name, where it is eaten or bought, the label of one Serving, and that Serving's Nutrition. */
@@ -9,6 +9,8 @@ export interface FoodFields {
   perServing: nutrition.Nutrition
   /** Whether the Nutrition is a guess rather than read off a label or source. */
   estimated: boolean
+  /** The Catalogue Item this Food is made from; at most one live Food links to a given Item. */
+  itemId?: core.ItemId
 }
 
 /** Changes to a Food: what is given replaces what was there, and `null` clears the place or serving label. */

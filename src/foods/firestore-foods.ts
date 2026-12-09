@@ -1,5 +1,5 @@
-import { collection, deleteField, doc, getDoc, getDocFromCache, onSnapshot, serverTimestamp, setDoc, updateDoc, type DocumentData, type DocumentReference, type DocumentSnapshot, type Firestore, type UpdateData } from 'firebase/firestore'
-import { nutrition } from 'data-platform'
+import { collection, deleteField, doc, getDoc, getDocFromCache, onSnapshot, serverTimestamp, setDoc, writeBatch, updateDoc, type DocumentData, type DocumentReference, type DocumentSnapshot, type Firestore, type UpdateData } from 'firebase/firestore'
+import { core, nutrition } from 'data-platform'
 import { settleInBackground } from '../settle-in-background.ts'
 import { refusalChannel } from '../refusals.ts'
 import { byName, type Foods, type SavedFood } from './foods.ts'
@@ -21,24 +21,30 @@ export function firestoreFoods(db: Firestore): Foods {
           if (data.deletedAt !== undefined) continue
           const parsed = nutrition.foodSchema.safeParse(data)
           if (!parsed.success) continue
-          const { name, place, servingLabel, perServing, estimated } = parsed.data
-          live.push({ id: nutrition.foodId(snap.id), name, place, servingLabel, perServing, estimated: estimated === true })
+          const { name, place, servingLabel, perServing, estimated, itemId } = parsed.data
+          live.push({ id: nutrition.foodId(snap.id), name, place, servingLabel, perServing, estimated: estimated === true, ...(itemId !== undefined && { itemId: core.itemId(itemId) }) })
         }
         listener(live.sort(byName))
       }, (error) => onError?.(error))
     },
-    async add({ name, place, servingLabel, perServing, estimated }) {
+    async add({ name, place, servingLabel, perServing, estimated, itemId }) {
       const ref = doc(foods)
-      settleInBackground('Food',
-        setDoc(ref, {
-          name,
-          ...(place === undefined ? {} : { place }),
-          ...(servingLabel === undefined ? {} : { servingLabel }),
-          perServing,
-          ...(estimated ? { estimated: true } : {}),
-        }),
-        refusals.report,
-      )
+      const data = {
+        name,
+        ...(place === undefined ? {} : { place }),
+        ...(servingLabel === undefined ? {} : { servingLabel }),
+        perServing,
+        ...(estimated ? { estimated: true } : {}),
+        ...(itemId === undefined ? {} : { itemId }),
+      }
+      if (itemId === undefined) settleInBackground('Food', setDoc(ref, data), refusals.report)
+      else {
+        // The rules link a Food to an Item only in a batch that also writes the Item's claim on it.
+        const batch = writeBatch(db)
+        batch.set(ref, data)
+        batch.set(doc(db, core.ITEM_FOODS_COLLECTION, itemId), { foodId: ref.id })
+        settleInBackground('Food', batch.commit(), refusals.report)
+      }
       return nutrition.foodId(ref.id)
     },
     async edit(id, { name, place, servingLabel, perServing, estimated }) {
