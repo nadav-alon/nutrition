@@ -390,3 +390,48 @@ describe('other failures', () => {
     expect(health.isConnected()).toBe(false)
   })
 })
+
+describe('hydration', () => {
+  afterEach(() => vi.unstubAllEnvs())
+
+  const HYDRATION_POINT = 'users/123/dataTypes/hydration-log/dataPoints/h1'
+
+  it('posts the water mapped onto a hydration-log data point and returns its name', async () => {
+    vi.stubEnv('TZ', 'Asia/Jerusalem')
+    const { health, fetchStub } = setup()
+    fetchStub.mockImplementation(afterIdentity(() => created(HYDRATION_POINT)))
+    await health.connect()
+    const name = await health.createHydration({ amountMl: nutrition.milliliters(946), drankAt: new Date('2026-11-27T12:30:00Z') })
+    expect(name).toBe(HYDRATION_POINT)
+    const [url, init] = fetchStub.mock.calls[1]!
+    expect(url).toBe('https://health.googleapis.com/v4/users/me/dataTypes/hydration-log/dataPoints')
+    expect(JSON.parse(init?.body as string)).toEqual({
+      hydrationLog: {
+        amountConsumed: { milliliters: 946 },
+        interval: {
+          startTime: '2026-11-27T12:30:00.000Z',
+          startUtcOffset: '7200s',
+          endTime: '2026-11-27T12:31:00.000Z',
+          endUtcOffset: '7200s',
+        },
+      },
+    })
+  })
+
+  it('deletes hydration data points through the hydration batchDelete, and sends nothing for no names', async () => {
+    const { health, fetchStub } = setup()
+    fetchStub.mockImplementation(async (url) => json(String(url).endsWith('/identity') ? IDENTITY : BATCH_DELETED))
+    await health.connect()
+    await health.removeHydration([])
+    expect(fetchStub).not.toHaveBeenCalled()
+    await health.removeHydration([dataPointName(HYDRATION_POINT)])
+    const [url, init] = fetchStub.mock.calls[1]!
+    expect(url).toBe('https://health.googleapis.com/v4/users/me/dataTypes/hydration-log/dataPoints:batchDelete')
+    expect(JSON.parse(init?.body as string)).toEqual({ names: [HYDRATION_POINT] })
+  })
+
+  it('rejects as not connected without a live token', async () => {
+    const { health } = setup()
+    await expect(health.createHydration({ amountMl: nutrition.milliliters(200), drankAt: new Date() })).rejects.toBeInstanceOf(NotConnectedError)
+  })
+})

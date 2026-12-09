@@ -1,9 +1,13 @@
+import type { nutrition } from 'data-platform'
 import type { LogEntry } from '../log/log-store.ts'
 
 declare const dataPointNameBrand: unique symbol
 
 /** The path, under the API root, of the Member's nutrition-log data points; a data point's name is this plus `/<id>`. */
 export const DATA_POINTS_PATH = 'users/me/dataTypes/nutrition-log/dataPoints'
+
+/** The path, under the API root, of the Member's hydration-log data points. */
+export const HYDRATION_DATA_POINTS_PATH = 'users/me/dataTypes/hydration-log/dataPoints'
 
 /** The resource name Google Health gives a data point it created: `${DATA_POINTS_PATH}/…`. */
 export type DataPointName = string & { readonly [dataPointNameBrand]: true }
@@ -21,6 +25,12 @@ export function dataPointName(value: string): DataPointName {
 
 /** What Google Health needs to know about a Log Entry; the name is as logged, Estimated is not marked. */
 export type HealthEntry = Pick<LogEntry, 'name' | 'mealType' | 'nutrition' | 'eatenAt'>
+
+/** What Google Health needs to know about water drunk: how much, and when. */
+export interface HydrationPoint {
+  readonly amountMl: nutrition.Milliliters
+  readonly drankAt: Date
+}
 
 /** The Member's Google account has no Google Health account linked to it. */
 export class NotLinkedError extends Error {
@@ -49,7 +59,7 @@ export class HealthRequestError extends Error {
 }
 
 /**
- * Write-only access to the Member's Google Health nutrition logs. Every method but `isConnected`
+ * Write-only access to the Member's Google Health nutrition and hydration logs. Every method but `isConnected`
  * rejects with a `NotLinkedError`, `NotConnectedError` or `HealthRequestError`.
  */
 export interface GoogleHealth {
@@ -63,6 +73,10 @@ export interface GoogleHealth {
   isConnected(): boolean
   /** Writes `entry` as a nutrition log and returns the data point's name. */
   create(entry: HealthEntry): Promise<DataPointName>
-  /** Deletes the named data points; an empty list sends nothing. */
+  /** Deletes the named nutrition data points; an empty list sends nothing. */
   remove(names: readonly DataPointName[]): Promise<void>
+  /** Writes `point` as a hydration log and returns the data point's name. */
+  createHydration(point: HydrationPoint): Promise<DataPointName>
+  /** Deletes the named hydration data points; an empty list sends nothing. */
+  removeHydration(names: readonly DataPointName[]): Promise<void>
 }

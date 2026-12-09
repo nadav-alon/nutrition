@@ -1,8 +1,8 @@
-import { Timestamp, collection, deleteField, doc, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where, type DocumentSnapshot, type Firestore } from 'firebase/firestore'
+import { Timestamp, collection, getDocs, deleteField, doc, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where, type DocumentSnapshot, type Firestore } from 'firebase/firestore'
 import { nutrition, type core } from 'data-platform'
 import { refusalChannel } from '../refusals.ts'
 import { settleInBackground } from '../settle-in-background.ts'
-import type { WaterEntry, WaterLog } from './water-log.ts'
+import { unsyncedWaterEntry, type WaterEntry, type WaterLog } from './water-log.ts'
 
 /** The Firestore adapter for `WaterLog`: `waterLogs/{uid}/entries`, one document per Water Entry. */
 export function firestoreWaterLog(db: Firestore, uid: core.Uid): WaterLog {
@@ -29,6 +29,21 @@ export function firestoreWaterLog(db: Firestore, uid: core.Uid): WaterLog {
     async restore(id) {
       settleInBackground('Water Entry', updateDoc(doc(entries, id), { deletedAt: deleteField() }), refusals.report)
     },
+    async recordPushed(id, googleHealthId) {
+      // Queued behind any write still pending for the entry, so it lands after a create that has not reached the server.
+      await updateDoc(doc(entries, id), { googleHealthId })
+    },
+    async recordRemoved(id) {
+      await updateDoc(doc(entries, id), { googleHealthId: deleteField() })
+    },
+    async unsynced() {
+      // Firestore cannot query for an absent field, so every entry is read and the outstanding ones kept.
+      const { docs } = await getDocs(query(entries, orderBy('drankAt')))
+      return docs.flatMap((snapshot) => {
+        const entry = toWaterEntry(snapshot)
+        return (entry && unsyncedWaterEntry(entry, snapshot.get('deletedAt') !== undefined)) ?? []
+      })
+    },
   }
 }
 
@@ -39,10 +54,11 @@ function toWaterEntry(snapshot: DocumentSnapshot): WaterEntry | undefined {
     console.warn(`Skipping malformed Water Entry ${snapshot.ref.path}`, parsed.error)
     return undefined
   }
-  const { drankAt, amountMl } = parsed.data
+  const { drankAt, amountMl, googleHealthId } = parsed.data
   return {
     id: snapshot.id,
     amountMl,
+    ...(googleHealthId === undefined ? {} : { googleHealthId }),
     drankAt: drankAt instanceof Date ? drankAt : new Timestamp(drankAt.seconds, drankAt.nanoseconds).toDate(),
   }
 }

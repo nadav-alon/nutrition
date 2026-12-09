@@ -48,6 +48,59 @@ export function waterLogContract(name: string, make: () => Promise<WaterLog>) {
       watcher.unsubscribe()
     })
 
+    describe('the Google Health queue', () => {
+      const pushed = nutrition.googleHealthId('users/me/dataTypes/hydration-log/dataPoints/1')
+      const queue = async (log: WaterLog) => (await log.unsynced()).map(({ work, entry }) => [work, entry.amountMl, entry.googleHealthId])
+
+      it('holds every entry never pushed, across Days, oldest first, tagged create', async () => {
+        const log = await make()
+        await log.create(at('2026-03-11T08:00:00Z', 300))
+        await log.create(at('2026-03-09T08:00:00Z', 200))
+        expect(await queue(log)).toEqual([
+          ['create', 200, undefined],
+          ['create', 300, undefined],
+        ])
+      })
+
+      it('leaves out an entry deleted before it was pushed, and one pushed', async () => {
+        const log = await make()
+        const gone = await log.create(at('2026-03-10T08:00:00Z', 200))
+        const done = await log.create(at('2026-03-10T09:00:00Z', 300))
+        await log.softDelete(gone)
+        await log.recordPushed(done, pushed)
+        expect(await queue(log)).toEqual([])
+      })
+
+      it('queues the removal of a pushed entry that is deleted, until the removal is recorded', async () => {
+        const log = await make()
+        const id = await log.create(at('2026-03-10T08:00:00Z', 200))
+        await log.recordPushed(id, pushed)
+        await log.softDelete(id)
+        expect(await queue(log)).toEqual([['remove', 200, pushed]])
+        await log.recordRemoved(id)
+        expect(await queue(log)).toEqual([])
+      })
+
+      it('queues a restored entry whose data point was removed to be created again', async () => {
+        const log = await make()
+        const id = await log.create(at('2026-03-10T08:00:00Z', 200))
+        await log.recordPushed(id, pushed)
+        await log.softDelete(id)
+        await log.recordRemoved(id)
+        await log.restore(id)
+        expect(await queue(log)).toEqual([['create', 200, undefined]])
+      })
+
+      it('leaves a restored entry still carrying its data point alone', async () => {
+        const log = await make()
+        const id = await log.create(at('2026-03-10T08:00:00Z', 200))
+        await log.recordPushed(id, pushed)
+        await log.softDelete(id)
+        await log.restore(id)
+        expect(await queue(log)).toEqual([])
+      })
+    })
+
     it('drops a soft-deleted entry and brings it back on restore', async () => {
       const log = await make()
       const id = await log.create(at('2026-03-10T08:00:00Z', 200))

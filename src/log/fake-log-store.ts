@@ -1,6 +1,6 @@
 import { nutrition } from 'data-platform'
 import { applyEdit } from './apply-edit.ts'
-import { unsyncedEntry } from './unsynced-entry.ts'
+import { unsyncedEntry, unsyncedHydrationEntry } from './unsynced-entry.ts'
 import { assertNewLogEntry, type LogEntry, type LogStore, type NewLogEntry } from './log-store.ts'
 import { fakeRefusals, type Unsubscribe } from '../refusals.ts'
 
@@ -82,6 +82,25 @@ export function fakeLogStore(): FakeLogStore {
       const { googleHealthId: _id, googleHealthStale: _stale, ...neverPushed } = entry
       entries.set(id, neverPushed)
       notify()
+    },
+    async recordHydrationPushed(id, googleHealthId) {
+      const entry = entries.get(id)
+      if (!entry) throw new Error(`No Log Entry ${id}`)
+      const { hydrationGoogleHealthStale: _stale, ...matching } = entry
+      entries.set(id, { ...matching, hydrationGoogleHealthId: googleHealthId })
+      notify()
+    },
+    async recordHydrationRemoved(id) {
+      const entry = entries.get(id)
+      if (!entry) throw new Error(`No Log Entry ${id}`)
+      const { hydrationGoogleHealthId: _id, hydrationGoogleHealthStale: _stale, ...neverPushed } = entry
+      entries.set(id, neverPushed)
+      notify()
+    },
+    async unsyncedHydration() {
+      return [...entries.values()]
+        .sort((a, b) => a.eatenAt.getTime() - b.eatenAt.getTime())
+        .flatMap((entry) => unsyncedHydrationEntry(entry, deleted.has(entry.id)) ?? [])
     },
     async unsynced() {
       return [...entries.values()]

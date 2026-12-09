@@ -1,5 +1,5 @@
-import { HealthRequestError, NotConnectedError, NotLinkedError, DATA_POINTS_PATH, isDataPointName } from './google-health.ts'
-import type { GoogleHealth, HealthEntry } from './google-health.ts'
+import { HealthRequestError, NotConnectedError, NotLinkedError, DATA_POINTS_PATH, HYDRATION_DATA_POINTS_PATH, isDataPointName } from './google-health.ts'
+import type { DataPointName, GoogleHealth, HealthEntry, HydrationPoint } from './google-health.ts'
 import type { GisOauth2 } from './gis.ts'
 
 /** The public OAuth web client for this app (Personal mode). */
@@ -8,6 +8,7 @@ export const SCOPE = 'https://www.googleapis.com/auth/googlehealth.nutrition.wri
 
 const API = 'https://health.googleapis.com/v4'
 const DATA_POINTS = `${API}/${DATA_POINTS_PATH}`
+const HYDRATION_DATA_POINTS = `${API}/${HYDRATION_DATA_POINTS_PATH}`
 const IDENTITY = `${API}/users/me/identity`
 const MINUTE_MS = 60_000
 /** Google tokens last about an hour; used when the grant does not say. */
@@ -30,9 +31,18 @@ function timeAt(instant: Date) {
   return { time: instant.toISOString(), utcOffset: `${-instant.getTimezoneOffset() * 60}s` }
 }
 
+/** A one-minute `interval` starting at `from`. */
+function minuteFrom(from: Date) {
+  const start = timeAt(from)
+  const end = timeAt(new Date(from.getTime() + MINUTE_MS))
+  return { startTime: start.time, startUtcOffset: start.utcOffset, endTime: end.time, endUtcOffset: end.utcOffset }
+}
+
+function toHydrationDataPoint(point: HydrationPoint) {
+  return { hydrationLog: { amountConsumed: { milliliters: point.amountMl }, interval: minuteFrom(point.drankAt) } }
+}
+
 function toDataPoint(entry: HealthEntry) {
-  const start = timeAt(entry.eatenAt)
-  const end = timeAt(new Date(entry.eatenAt.getTime() + MINUTE_MS))
   return {
     nutritionLog: {
       foodDisplayName: entry.name,
@@ -41,12 +51,7 @@ function toDataPoint(entry: HealthEntry) {
       totalCarbohydrate: { grams: entry.nutrition.carbsG },
       totalFat: { grams: entry.nutrition.fatG },
       nutrients: [{ nutrient: 'PROTEIN', quantity: { grams: entry.nutrition.proteinG } }],
-      interval: {
-        startTime: start.time,
-        startUtcOffset: start.utcOffset,
-        endTime: end.time,
-        endUtcOffset: end.utcOffset,
-      },
+      interval: minuteFrom(entry.eatenAt),
     },
   }
 }
@@ -150,23 +155,29 @@ export function googleHealth(deps: GoogleHealthDeps): GoogleHealth {
       })
     },
     isConnected: () => liveToken() !== undefined,
-    async create(entry) {
-      await ensureLinked()
-      // Create answers with a long-running operation whose `response` is the created data point.
-      const operation = parseBody(await send(DATA_POINTS, 'POST', toDataPoint(entry))) as
-        | { done?: unknown; response?: { name?: unknown } | null }
-        | undefined
-      if (operation?.done !== true) throw new HealthRequestError(undefined, 'Google Health did not complete the create operation')
-      const name = operation.response?.name
-      if (typeof name !== 'string') throw new HealthRequestError(undefined, 'Google Health returned no data point name')
-      if (!isDataPointName(name)) throw new HealthRequestError(undefined, `Google Health returned an invalid data point name: ${name}`)
-      return name
-    },
-    async remove(names) {
-      if (names.length === 0) return
-      // Plain DELETE on a data point returns 404; the API deletes through a batch call. Its reply body is ignored.
-      await ensureLinked()
-      await send(`${DATA_POINTS}:batchDelete`, 'POST', { names })
-    },
+    create: (entry) => createDataPoint(DATA_POINTS, toDataPoint(entry)),
+    remove: (names) => batchDelete(DATA_POINTS, names),
+    createHydration: (point) => createDataPoint(HYDRATION_DATA_POINTS, toHydrationDataPoint(point)),
+    removeHydration: (names) => batchDelete(HYDRATION_DATA_POINTS, names),
+  }
+
+  async function createDataPoint(url: string, body: unknown): Promise<DataPointName> {
+    await ensureLinked()
+    // Create answers with a long-running operation whose `response` is the created data point.
+    const operation = parseBody(await send(url, 'POST', body)) as
+      | { done?: unknown; response?: { name?: unknown } | null }
+      | undefined
+    if (operation?.done !== true) throw new HealthRequestError(undefined, 'Google Health did not complete the create operation')
+    const name = operation.response?.name
+    if (typeof name !== 'string') throw new HealthRequestError(undefined, 'Google Health returned no data point name')
+    if (!isDataPointName(name)) throw new HealthRequestError(undefined, `Google Health returned an invalid data point name: ${name}`)
+    return name
+  }
+
+  async function batchDelete(url: string, names: readonly DataPointName[]): Promise<void> {
+    if (names.length === 0) return
+    // Plain DELETE on a data point returns 404; the API deletes through a batch call. Its reply body is ignored.
+    await ensureLinked()
+    await send(`${url}:batchDelete`, 'POST', { names })
   }
 }

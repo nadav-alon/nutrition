@@ -23,7 +23,7 @@ import type { core } from 'data-platform'
 import { nutrition } from 'data-platform'
 import { applyEdit } from './apply-edit.ts'
 import { servings } from './servings.ts'
-import { unsyncedEntry } from './unsynced-entry.ts'
+import { unsyncedEntry, unsyncedHydrationEntry } from './unsynced-entry.ts'
 import { assertNewLogEntry, type LogEntry, type LogStore, type NewLogEntry } from './log-store.ts'
 import { refusalChannel } from '../refusals.ts'
 
@@ -77,6 +77,7 @@ export function firestoreLogStore(db: Firestore, uid: core.Uid): LogStore {
           eatenAt: Timestamp.fromDate(edited.eatenAt),
           nutrition: edited.nutrition,
           ...(edited.googleHealthStale && { googleHealthStale: true }),
+          ...(edited.hydrationGoogleHealthStale && { hydrationGoogleHealthStale: true }),
         }),
         refusals.report,
       )
@@ -94,16 +95,29 @@ export function firestoreLogStore(db: Firestore, uid: core.Uid): LogStore {
     async recordRemoved(id) {
       await updateDoc(doc(entries, id), { googleHealthId: deleteField(), googleHealthStale: deleteField() })
     },
-    async unsynced() {
-      // Firestore cannot query for an absent field, so every entry is read and the outstanding ones kept.
-      const { docs } = await getDocs(query(entries, orderBy('eatenAt')))
-      // A malformed document is skipped even when it is soft-deleted and carries a `googleHealthId`: its Google Health
-      // record stays until the document is repaired, and the console warning is the only sign.
-      return docs.flatMap((snapshot) => {
-        const entry = toLogEntry(snapshot)
-        return (entry && unsyncedEntry(entry, !isLive(snapshot))) ?? []
-      })
+    async recordHydrationPushed(id, hydrationGoogleHealthId) {
+      await updateDoc(doc(entries, id), { hydrationGoogleHealthId, hydrationGoogleHealthStale: deleteField() })
     },
+    async recordHydrationRemoved(id) {
+      await updateDoc(doc(entries, id), { hydrationGoogleHealthId: deleteField(), hydrationGoogleHealthStale: deleteField() })
+    },
+    async unsynced() {
+      return outstanding(unsyncedEntry)
+    },
+    async unsyncedHydration() {
+      return outstanding(unsyncedHydrationEntry)
+    },
+  }
+
+  async function outstanding(work: typeof unsyncedEntry) {
+    // Firestore cannot query for an absent field, so every entry is read and the outstanding ones kept.
+    const { docs } = await getDocs(query(entries, orderBy('eatenAt')))
+    // A malformed document is skipped even when it is soft-deleted and carries a `googleHealthId`: its Google Health
+    // record stays until the document is repaired, and the console warning is the only sign.
+    return docs.flatMap((snapshot) => {
+      const entry = toLogEntry(snapshot)
+      return (entry && work(entry, !isLive(snapshot))) ?? []
+    })
   }
 }
 
@@ -146,6 +160,8 @@ function toLogEntry(snapshot: DocumentSnapshot): LogEntry | undefined {
     ...(data.mlPerServing === undefined ? {} : { mlPerServing: data.mlPerServing }),
     ...(data.googleHealthId === undefined ? {} : { googleHealthId: data.googleHealthId }),
     ...(data.googleHealthStale === true ? { googleHealthStale: true as const } : {}),
+    ...(data.hydrationGoogleHealthId === undefined ? {} : { hydrationGoogleHealthId: data.hydrationGoogleHealthId }),
+    ...(data.hydrationGoogleHealthStale === true ? { hydrationGoogleHealthStale: true as const } : {}),
   }
 }
 
