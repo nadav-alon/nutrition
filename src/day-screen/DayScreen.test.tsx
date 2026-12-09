@@ -847,3 +847,20 @@ describe('DayScreen hydration', () => {
     expect(await screen.findByText('Hydration 0 L')).toBeInTheDocument()
   })
 })
+
+describe('DayScreen hydration, Other amount', () => {
+  it('asks for ml and logs that amount', async () => {
+    render(<Harness />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Other' }))
+    fireEvent.input(screen.getByLabelText('Amount (ml)'), { target: { value: '330' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add water' }))
+    expect(await screen.findByText('Hydration 0.33 L')).toBeInTheDocument()
+  })
+
+  it('does not log an amount that is not a positive number', async () => {
+    render(<Harness />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Other' }))
+    fireEvent.input(screen.getByLabelText('Amount (ml)'), { target: { value: '0' } })
+    expect(screen.getByRole('button', { name: 'Add water' })).toBeDisabled()
+  })
+})

@@ -2,6 +2,7 @@ import { nutrition } from 'data-platform'
 import { useEffect, useState } from 'preact/hooks'
 import { showSnackbar } from 'household-ui/ui/Snackbar.tsx'
 import { Button } from 'household-ui/ui/Button.tsx'
+import { TextField } from 'household-ui/ui/TextField.tsx'
 import { dayEnd, dayStart, defaultEatenTime, type Day } from '../day.ts'
 import { errorMessage } from '../error-message.ts'
 import type { SettingsPort, WaterSizes } from '../settings/settings-port.ts'
@@ -29,6 +30,9 @@ function litres(ml: number): string {
 export function HydrationSection({ water, settings, now, day, targetMl, drinksMl }: HydrationSectionProps) {
   const [entries, setEntries] = useState<readonly WaterEntry[]>([])
   const [sizes, setSizes] = useState<WaterSizes | null>(null)
+  const [asking, setAsking] = useState(false)
+  const [otherText, setOtherText] = useState('')
+  const otherMl = nutrition.isMilliliters(Number(otherText)) && otherText.trim() !== '' ? nutrition.milliliters(Number(otherText)) : undefined
   useEffect(() => water.watchDay(dayStart(day), dayEnd(day), setEntries), [water, day])
   useEffect(() => settings.watchWaterSizes(setSizes, () => {}), [settings])
 
@@ -53,8 +57,30 @@ export function HydrationSection({ water, settings, now, day, targetMl, drinksMl
         <div>
           <Button variant="tonal" onClick={() => void logWater(sizes.glassMl)}>{`Glass ${sizes.glassMl} ml`}</Button>
           <Button variant="tonal" onClick={() => void logWater(sizes.bottleMl)}>{`Bottle ${sizes.bottleMl} ml`}</Button>
+          <Button variant="tonal" onClick={() => setAsking(true)}>Other</Button>
         </div>
       )}
+      {asking ? (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (otherMl === undefined) return
+            void logWater(otherMl)
+            setAsking(false)
+            setOtherText('')
+          }}
+        >
+          <TextField
+            label="Amount (ml)"
+            type="number"
+            inputMode="decimal"
+            step="any"
+            value={otherText}
+            onInput={(event) => setOtherText(event.currentTarget.value)}
+          />
+          <Button type="submit" variant="tonal" disabled={otherMl === undefined}>Add water</Button>
+        </form>
+      ) : null}
     </section>
   )
 }
