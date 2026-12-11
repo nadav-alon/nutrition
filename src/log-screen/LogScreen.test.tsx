@@ -1306,7 +1306,7 @@ describe('LogScreen Food prefilled from a barcode', () => {
     perServing: { kcal: '120', proteinG: '25', carbsG: '3', fatG: '1.5' },
   })
 
-  async function openItem(lookUpProduct: ProductLookup | undefined, barcode: core.Barcode | null = BARCODE) {
+  async function openItem(lookUpProduct: ProductLookup | undefined, barcode: core.Barcode | readonly core.Barcode[] | null = BARCODE) {
     const view = await setup({ withRecents: false, lookUpProduct })
     view.items.seed('Protein drink', barcode ?? undefined)
     search('protein')
@@ -1325,6 +1325,13 @@ describe('LogScreen Food prefilled from a barcode', () => {
     expect(screen.getByLabelText('Carbs (g)')).toHaveValue(3)
     expect(screen.getByLabelText('Fat (g)')).toHaveValue(1.5)
     expect(screen.getByLabelText('Estimated')).toBeChecked()
+  })
+
+  it("looks up the first of an Item's barcodes when it is picked from search", async () => {
+    const lookUp = vi.fn(known)
+    await openItem(lookUp, [BARCODE, core.barcode('7290000000002')])
+    await waitFor(() => expect(lookUp).toHaveBeenCalledTimes(1))
+    expect(lookUp).toHaveBeenCalledWith(BARCODE)
   })
 
   it('saves the prefilled values as an Estimated Food, edited first when the Member changes them', async () => {
