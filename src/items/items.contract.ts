@@ -1,3 +1,4 @@
+import type { BarcodeSeed } from './barcode-seed.ts'
 import { describe, expect, it } from 'vitest'
 import { core } from 'data-platform'
 import type { ItemState, Items, SavedItem } from './items.ts'
@@ -14,7 +15,7 @@ export function listed(items: Items, ready: (list: readonly SavedItem[]) => bool
 }
 
 /** The behaviour every `Items` adapter keeps; `open` returns one over an empty Household, and `seed` adds a live Item to it. */
-export function itemsContract(name: string, open: () => Promise<{ items: Items; seed: (name: string, barcode?: core.Barcode | readonly core.Barcode[], state?: ItemState) => Promise<core.ItemId> }>) {
+export function itemsContract(name: string, open: () => Promise<{ items: Items; seed: (name: string, barcode?: BarcodeSeed, state?: ItemState) => Promise<core.ItemId> }>) {
   describe(`${name} as Items`, () => {
     it('lists nothing for a Household with no Items', async () => {
       const { items } = await open()
