@@ -76,13 +76,14 @@ export function App({ log: store, foods, items, targets, settings, water: waterL
       )}
       {route.name === 'log' && (
         <LogScreen
-          key={JSON.stringify(route.estimate ?? null)}
+          key={JSON.stringify([route.estimate ?? null, route.newItem ?? null])}
           log={log}
           foods={foods}
           items={items}
           day={route.day}
           now={now}
           estimate={route.estimate}
+          newItem={route.newItem}
           lookUpProduct={lookUpProduct}
           onDone={() => backToDay(route.day)}
           onSaved={armStrayTapGuard}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nutrition } from 'data-platform'
+import { core, nutrition } from 'data-platform'
 import { day } from './day.ts'
 import { hashFor, parseRoute, type Route } from './routes.ts'
 
@@ -7,6 +7,7 @@ const today = day('2026-03-10')
 const routes: Route[] = [
   { name: 'day', day: day('2026-03-09') },
   { name: 'log', day: day('2026-03-09') },
+  { name: 'log', day: day('2026-03-09'), newItem: core.itemId('item/1 a') },
   { name: 'entry', day: day('2026-03-09'), id: nutrition.logEntryId('a/b c') },
   { name: 'foods' },
   { name: 'foods', form: 'new' },

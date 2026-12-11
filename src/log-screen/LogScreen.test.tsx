@@ -48,7 +48,8 @@ async function setup({
   foodEstimated = false,
   now = NOW,
   lookUpProduct,
-}: { lookUpProduct?: ProductLookup; now?: Date; withRecents?: boolean; foodEstimated?: boolean; viewed?: Day; extraEntries?: readonly Parameters<LogStore['create']>[0][] } = {}) {
+  newItem,
+}: { newItem?: core.ItemId; lookUpProduct?: ProductLookup; now?: Date; withRecents?: boolean; foodEstimated?: boolean; viewed?: Day; extraEntries?: readonly Parameters<LogStore['create']>[0][] } = {}) {
   const foods: Foods = fakeFoods()
   const log: LogStore = fakeLogStore()
   const items = fakeItems()
@@ -61,7 +62,7 @@ async function setup({
   const onDone = vi.fn()
   const view = renderInAppBar(
     <>
-      <LogScreen log={log} foods={foods} items={items} day={viewed} now={now} onDone={onDone} lookUpProduct={lookUpProduct} />
+      <LogScreen log={log} foods={foods} items={items} day={viewed} now={now} onDone={onDone} lookUpProduct={lookUpProduct} newItem={newItem} />
       <SnackbarHost />
     </>,
   )
@@ -1419,6 +1420,20 @@ describe('LogScreen scanning a barcode', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(onDone).toHaveBeenCalled())
     expect(foodsIn(foods).find((food) => food.name === 'Yotvata PRO')).toMatchObject({ itemId: item })
+  })
+
+  it('starts a new Food linked to the Item added for the barcode once it has loaded', async () => {
+    const { foods, items, onDone } = await setup({ withRecents: false, newItem: core.itemId('item-1') })
+    const item = items.seed('Protein drink', BARCODE)
+    expect(await screen.findByLabelText('Name')).toHaveValue('Protein drink')
+    expect(screen.getByLabelText('Save as Food')).toBeChecked()
+    fireEvent.input(screen.getByLabelText('Calories (kcal)'), { target: { value: '120' } })
+    fireEvent.input(screen.getByLabelText('Protein (g)'), { target: { value: '25' } })
+    fireEvent.input(screen.getByLabelText('Carbs (g)'), { target: { value: '3' } })
+    fireEvent.input(screen.getByLabelText('Fat (g)'), { target: { value: '1.5' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(onDone).toHaveBeenCalled())
+    expect(foodsIn(foods).find((food) => food.name === 'Protein drink')).toMatchObject({ itemId: item })
   })
 
   describe('a barcode no Item has', () => {

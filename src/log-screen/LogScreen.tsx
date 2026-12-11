@@ -1,4 +1,4 @@
-import type { core, nutrition } from 'data-platform'
+import { core, type nutrition } from 'data-platform'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { Button } from 'household-ui/ui/Button.tsx'
 import { IconButton } from 'household-ui/ui/IconButton.tsx'
@@ -47,6 +47,8 @@ export interface LogScreenProps {
   estimate?: EstimateLink
   /** How a new Food started from an Item with a barcode is prefilled; without one the form starts empty. */
   lookUpProduct?: ProductLookup
+  /** A Catalogue Item just added for a scanned barcode: once it has loaded, the screen starts a Food linked to it. */
+  newItem?: core.ItemId
 }
 
 /** What a row on the choose step shows and what picking it confirms: a Recent, or a Food only listed. */
@@ -103,7 +105,7 @@ type Mode = { kind: 'choose' } | { kind: 'confirm'; picked: Picked } | { kind: '
   | { kind: 'unknown-barcode'; barcode: core.Barcode }
 
 /** Logging one thing on a Day: a Recent, a saved Food, or a Quick Entry. */
-export function LogScreen({ log, foods, items, day, now, onDone, onSaved, estimate, lookUpProduct }: LogScreenProps) {
+export function LogScreen({ log, foods, items, day, now, onDone, onSaved, estimate, lookUpProduct, newItem }: LogScreenProps) {
   const [mode, setMode] = useState<Mode>(estimate === undefined ? { kind: 'choose' } : { kind: 'quick' })
   const [savedFoods, setSavedFoods] = useState<readonly SavedFood[]>([])
   // Items are offered only once Foods have loaded, so an Item with a Food is never shown as its own row first.
@@ -148,6 +150,15 @@ export function LogScreen({ log, foods, items, day, now, onDone, onSaved, estima
     stepHistory.enter()
     setMode(next)
   }
+
+  const startedNewItem = useRef(false)
+  useEffect(() => {
+    if (newItem === undefined || startedNewItem.current) return
+    const item = savedItems.find((candidate) => candidate.id === newItem)
+    if (item === undefined) return
+    startedNewItem.current = true
+    enter({ kind: 'quick', name: item.name, itemId: item.id, barcode: item.barcode })
+  }, [newItem, savedItems])
 
   const [query, setQuery] = useState('')
   const typed = query.trim()
@@ -204,7 +215,10 @@ export function LogScreen({ log, foods, items, day, now, onDone, onSaved, estima
     }
   }
   /** A scanned barcode logs the Food of the Item that has it, or starts a Food for an Item with none. */
-  const onScan = (barcode: core.Barcode) => {
+  const onScan = (scanned: string) => {
+    // The scanner's Barcode and the platform's are the same shape under different brands; the platform's is the one stored on Items.
+    if (!core.isBarcode(scanned)) return
+    const barcode = scanned
     const item = savedItems.find((candidate) => candidate.barcode === barcode)
     if (item === undefined) return enter({ kind: 'unknown-barcode', barcode })
     const food = savedFoods.find((candidate) => candidate.itemId === item.id)
