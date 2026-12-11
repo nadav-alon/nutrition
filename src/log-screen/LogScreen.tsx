@@ -7,6 +7,7 @@ import { showSnackbar } from 'household-ui/ui/Snackbar.tsx'
 import { SectionHeading } from 'household-ui/ui/SectionHeading.tsx'
 import { ListRow } from 'household-ui/ui/ListRow.tsx'
 import { SearchBar } from 'household-ui/ui/SearchBar.tsx'
+import { ScanEntry } from 'household-ui/scan/ScanEntry.tsx'
 import { type Day } from '../day.ts'
 import type { EstimateLink } from '../estimate-link.ts'
 import type { Foods, SavedFood } from '../foods/foods.ts'
@@ -201,6 +202,14 @@ export function LogScreen({ log, foods, items, day, now, onDone, onSaved, estima
       setBusy(false)
     }
   }
+  /** A scanned barcode logs the Food of the Item that has it, or starts a Food for an Item with none. */
+  const onScan = (barcode: core.Barcode) => {
+    const item = savedItems.find((candidate) => candidate.barcode === barcode)
+    if (item === undefined) return
+    const food = savedFoods.find((candidate) => candidate.itemId === item.id)
+    if (food !== undefined) pickFood(food)
+    else enter({ kind: 'quick', name: item.name, itemId: item.id, barcode })
+  }
   const pickFood = (food: SavedFood) => enter({ kind: 'confirm', picked: pickedFood(food) })
   const backToChoosing = stepHistory.back
   const saved = stepHistory.finish
@@ -214,6 +223,7 @@ export function LogScreen({ log, foods, items, day, now, onDone, onSaved, estima
   return (
     <main class="screen log-screen">
       <BackArrow onClick={onDone} />
+      <ScanEntry onScan={onScan} />
       <SearchBar label="Search foods" value={query} onChange={setQuery} />
       {loadError !== null && <p role="alert">{loadError}</p>}
       {actionError !== null && <p role="alert">{actionError}</p>}

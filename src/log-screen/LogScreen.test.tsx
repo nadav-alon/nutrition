@@ -1378,3 +1378,31 @@ describe('LogScreen Food prefilled from a barcode', () => {
     expect(screen.queryByText(/Open Food Facts/)).toBeNull()
   })
 })
+
+/** The barcode the stand-in scanner reads when its button is tapped. */
+let scannedBarcode: string = ''
+vi.mock('household-ui/scan/ScanEntry.tsx', () => ({
+  ScanEntry: ({ onScan }: { onScan: (barcode: core.Barcode) => void }) => (
+    <button type="button" onClick={() => onScan(core.barcode(scannedBarcode))}>
+      Scan
+    </button>
+  ),
+}))
+
+describe('LogScreen scanning a barcode', () => {
+  const BARCODE = core.barcode('7290000000001')
+  const scan = (barcode: core.Barcode) => {
+    scannedBarcode = barcode
+    fireEvent.click(screen.getByRole('button', { name: 'Scan' }))
+  }
+
+  it('opens the confirm step of the Food of the Item that has the barcode', async () => {
+    const { foods, items } = await setup({ withRecents: false })
+    const item = items.seed('Protein drink', BARCODE)
+    await foods.add({ ...schnitzelFields, name: 'Yotvata PRO', itemId: item })
+    await screen.findByText('Yotvata PRO')
+    scan(BARCODE)
+    expect(await screen.findByRole('heading', { name: 'Yotvata PRO' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Servings')).toBeInTheDocument()
+  })
+})
