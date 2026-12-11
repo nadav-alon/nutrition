@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/preact'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/preact'
 import { SnackbarHost } from 'household-ui/ui/Snackbar.tsx'
 import { resetSnackbar } from 'household-ui/testing/snackbar.ts'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -50,10 +50,13 @@ async function setup({
   lookUpProduct,
   newItem,
   onAddToCatalogue,
-}: { onAddToCatalogue?: (barcode: core.Barcode) => void; newItem?: core.ItemId; lookUpProduct?: ProductLookup; now?: Date; withRecents?: boolean; foodEstimated?: boolean; viewed?: Day; extraEntries?: readonly Parameters<LogStore['create']>[0][] } = {}) {
+  holdItems = false,
+  onNewItemStarted,
+}: { holdItems?: boolean; onNewItemStarted?: () => void; onAddToCatalogue?: (barcode: core.Barcode) => void; newItem?: core.ItemId; lookUpProduct?: ProductLookup; now?: Date; withRecents?: boolean; foodEstimated?: boolean; viewed?: Day; extraEntries?: readonly Parameters<LogStore['create']>[0][] } = {}) {
   const foods: Foods = fakeFoods()
   const log: LogStore = fakeLogStore()
   const items = fakeItems()
+  if (holdItems) items.hold()
   const foodId = await foods.add({ ...schnitzelFields, estimated: foodEstimated })
   if (withRecents) {
     await log.create({ ...schnitzel, source: { kind: 'food', foodId } })
@@ -63,7 +66,7 @@ async function setup({
   const onDone = vi.fn()
   const view = renderInAppBar(
     <>
-      <LogScreen log={log} foods={foods} items={items} day={viewed} now={now} onDone={onDone} lookUpProduct={lookUpProduct} newItem={newItem} onAddToCatalogue={onAddToCatalogue} />
+      <LogScreen log={log} foods={foods} items={items} day={viewed} now={now} onDone={onDone} lookUpProduct={lookUpProduct} newItem={newItem} onNewItemStarted={onNewItemStarted} onAddToCatalogue={onAddToCatalogue} />
       <SnackbarHost />
     </>,
   )
@@ -1412,9 +1415,6 @@ describe('LogScreen scanning a barcode', () => {
     const lookUpProduct: ProductLookup = async () => ({ name: 'Yotvata PRO', perServing: { kcal: '120', proteinG: '25', carbsG: '3', fatG: '1.5' } })
     const { foods, items, onDone } = await setup({ withRecents: false, lookUpProduct })
     const item = items.seed('Protein drink', BARCODE)
-    // Searching for the Item shows it has reached the screen, which a scan needs.
-    fireEvent.input(screen.getByLabelText('Search foods'), { target: { value: 'protein' } })
-    await within(await screen.findByRole('region', { name: 'Catalogue items' })).findByText('Protein drink')
     scan(BARCODE)
     expect(await screen.findByText(/Prefilled from Open Food Facts/)).toBeInTheDocument()
     expect(screen.getByLabelText('Save as Food')).toBeChecked()
@@ -1435,6 +1435,25 @@ describe('LogScreen scanning a barcode', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(onDone).toHaveBeenCalled())
     expect(foodsIn(foods).find((food) => food.name === 'Protein drink')).toMatchObject({ itemId: item })
+  })
+
+  it('holds a scan made before the Items have loaded until they have', async () => {
+    const { foods, items } = await setup({ withRecents: false, holdItems: true })
+    const item = items.seed('Protein drink', BARCODE)
+    await foods.add({ ...schnitzelFields, name: 'Yotvata PRO', itemId: item })
+    scan(BARCODE)
+    expect(screen.queryByText('No Catalogue Item has this barcode.')).toBeNull()
+    act(() => items.release())
+    expect(await screen.findByRole('heading', { name: 'Yotvata PRO' })).toBeInTheDocument()
+  })
+
+  it('opens the existing Food, not a second one, for a returned Item that already has a Food', async () => {
+    const onNewItemStarted = vi.fn()
+    const { foods, items } = await setup({ withRecents: false, newItem: core.itemId('item-1'), onNewItemStarted })
+    const item = items.seed('Protein drink', BARCODE)
+    await foods.add({ ...schnitzelFields, name: 'Yotvata PRO', itemId: item })
+    expect(await screen.findByRole('heading', { name: 'Yotvata PRO' })).toBeInTheDocument()
+    expect(onNewItemStarted).toHaveBeenCalledTimes(1)
   })
 
   describe('a barcode no Item has', () => {

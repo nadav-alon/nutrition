@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/preact'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nutrition } from 'data-platform'
 import { HealthRequestError, NotLinkedError } from './google-health/google-health.ts'
 import type { NewLogEntry } from './log/log-store.ts'
@@ -21,6 +21,11 @@ const today = dayOf(new Date())
 function ports(): AppPorts {
   return { log: fakeLogStore(), foods: fakeFoods(), items: fakeItems(), targets: fakeTargetsPort(), settings: fakeSettingsPort(), water: fakeWaterLog(), googleHealth: fakeGoogleHealth(), lookUpProduct: async () => undefined }
 }
+
+afterEach(() => {
+  // A test that opened a Log URL with a returned Item must not leave it for the next.
+  history.replaceState(null, '', '/')
+})
 
 beforeEach(() => {
   location.hash = ''
@@ -444,7 +449,7 @@ describe('App routes', () => {
     expect(await screen.findByLabelText('Name')).toHaveValue('Protein drink')
     expect(screen.getByLabelText('Save as Food')).toBeChecked()
     expect(location.search).toBe('')
-    history.replaceState(null, '', '/')
+    expect(location.hash).toBe(`#/day/${today}/log`)
   })
 
   it('opens a Log Entry from the Day, and finds it again from its URL', async () => {

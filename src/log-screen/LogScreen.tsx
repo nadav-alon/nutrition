@@ -49,6 +49,8 @@ export interface LogScreenProps {
   lookUpProduct?: ProductLookup
   /** A Catalogue Item just added for a scanned barcode: once it has loaded, the screen starts a Food linked to it. */
   newItem?: core.ItemId
+  /** Called once the screen has started a Food for `newItem`, so the route can stop naming it. */
+  onNewItemStarted?: () => void
   /** Sends the Member to the Catalogue to add an Item with the barcode; without it a barcode no Item has can only be looked up. */
   onAddToCatalogue?: (barcode: core.Barcode) => void
 }
@@ -107,12 +109,13 @@ type Mode = { kind: 'choose' } | { kind: 'confirm'; picked: Picked } | { kind: '
   | { kind: 'unknown-barcode'; barcode: core.Barcode }
 
 /** Logging one thing on a Day: a Recent, a saved Food, or a Quick Entry. */
-export function LogScreen({ log, foods, items, day, now, onDone, onSaved, estimate, lookUpProduct, newItem, onAddToCatalogue }: LogScreenProps) {
+export function LogScreen({ log, foods, items, day, now, onDone, onSaved, estimate, lookUpProduct, newItem, onNewItemStarted, onAddToCatalogue }: LogScreenProps) {
   const [mode, setMode] = useState<Mode>(estimate === undefined ? { kind: 'choose' } : { kind: 'quick' })
   const [savedFoods, setSavedFoods] = useState<readonly SavedFood[]>([])
   // Items are offered only once Foods have loaded, so an Item with a Food is never shown as its own row first.
   const [foodsLoaded, setFoodsLoaded] = useState(false)
   const [savedItems, setSavedItems] = useState<readonly SavedItem[]>([])
+  const [itemsLoaded, setItemsLoaded] = useState(false)
   // The latest Items, for the snackbar action, which outlives the render that offered it.
   const liveItems = useRef<readonly SavedItem[]>([])
   liveItems.current = savedItems
@@ -126,7 +129,10 @@ export function LogScreen({ log, foods, items, day, now, onDone, onSaved, estima
     setSavedFoods(loaded)
     setFoodsLoaded(true)
   }, (err) => setLoadError(errorMessage(err, 'Could not load Foods.'))), [foods])
-  useEffect(() => items.watch(setSavedItems, (err) => setLoadError(errorMessage(err, 'Could not load Catalogue Items.'))), [items])
+  useEffect(() => items.watch((loaded) => {
+    setSavedItems(loaded)
+    setItemsLoaded(true)
+  }, (err) => setLoadError(errorMessage(err, 'Could not load Catalogue Items.'))), [items])
   useEffect(() => {
     let current = true
     log
@@ -155,12 +161,17 @@ export function LogScreen({ log, foods, items, day, now, onDone, onSaved, estima
 
   const startedNewItem = useRef(false)
   useEffect(() => {
-    if (newItem === undefined || startedNewItem.current) return
+    if (newItem === undefined || startedNewItem.current || !foodsLoaded) return
     const item = savedItems.find((candidate) => candidate.id === newItem)
     if (item === undefined) return
     startedNewItem.current = true
-    enter({ kind: 'quick', name: item.name, itemId: item.id, barcode: item.barcode })
-  }, [newItem, savedItems])
+    // The Item is consumed: drop it from the route, so a refresh or Back to this URL does not start a second Food for it.
+    onNewItemStarted?.()
+    // An Item that already has a live Food opens that Food, never a second one.
+    const food = savedFoods.find((candidate) => candidate.itemId === item.id)
+    if (food !== undefined) pickFood(food)
+    else enter({ kind: 'quick', name: item.name, itemId: item.id, barcode: item.barcode })
+  }, [newItem, savedItems, savedFoods, foodsLoaded])
 
   const [query, setQuery] = useState('')
   const typed = query.trim()
@@ -220,7 +231,16 @@ export function LogScreen({ log, foods, items, day, now, onDone, onSaved, estima
   const onScan = (scanned: string) => {
     // The scanner's Barcode and the platform's are the same shape under different brands; the platform's is the one stored on Items.
     if (!core.isBarcode(scanned)) return
-    const barcode = scanned
+    setScanned(scanned)
+  }
+  // A scan made before Items and Foods have loaded waits for them, so a known barcode is never taken for an unknown one.
+  const [scanned, setScanned] = useState<core.Barcode | undefined>()
+  useEffect(() => {
+    if (scanned === undefined || !itemsLoaded || !foodsLoaded) return
+    setScanned(undefined)
+    startFromBarcode(scanned)
+  }, [scanned, itemsLoaded, foodsLoaded])
+  const startFromBarcode = (barcode: core.Barcode) => {
     const item = savedItems.find((candidate) => candidate.barcode === barcode)
     if (item === undefined) return enter({ kind: 'unknown-barcode', barcode })
     const food = savedFoods.find((candidate) => candidate.itemId === item.id)
