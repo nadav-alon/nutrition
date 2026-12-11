@@ -3,7 +3,7 @@ import type { core } from 'data-platform'
 /** How much of an Item the Household has left. */
 export type ItemState = 'enough' | 'running low' | 'out'
 
-/** A live Catalogue Item as the Household sees it: what it is called and, when it has any, its barcodes in the Catalogue's order. The first is the one looked up on Open Food Facts when a Food is started from the Item; a scan matches any of them. */
+/** A live Catalogue Item as the Household sees it: what it is called and, when it has any, its barcodes in the Catalogue's order. A scan matches any of them. The first is the one looked up on Open Food Facts when a Food is started from the Item (from search, or a freshly added Item); when it is started from a scan, the scanned barcode is looked up instead. */
 export interface SavedItem {
   id: core.ItemId
   name: string
