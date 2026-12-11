@@ -16,7 +16,7 @@ itemsContract('firestoreItems', async () => {
     items: firestoreItems(db),
     async seed(name, barcode, state = 'enough') {
       const id = core.itemId(`item-${++counter}`)
-      await emulator.seed(`items/${id}`, { name, state, ...(barcode !== undefined && { barcodes: [barcode] }) })
+      await emulator.seed(`items/${id}`, { name, state, ...(barcode !== undefined && { barcodes: typeof barcode === 'string' ? [barcode] : barcode }) })
       return id
     },
   }

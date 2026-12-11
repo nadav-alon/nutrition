@@ -170,7 +170,7 @@ export function LogScreen({ log, foods, items, day, now, onDone, onSaved, estima
     // An Item that already has a live Food opens that Food, never a second one.
     const food = savedFoods.find((candidate) => candidate.itemId === item.id)
     if (food !== undefined) pickFood(food)
-    else enter({ kind: 'quick', name: item.name, itemId: item.id, barcode: item.barcode })
+    else enter({ kind: 'quick', name: item.name, itemId: item.id, barcode: item.barcodes?.[0] })
   }, [newItem, savedItems, savedFoods, foodsLoaded])
 
   const [query, setQuery] = useState('')
@@ -241,7 +241,7 @@ export function LogScreen({ log, foods, items, day, now, onDone, onSaved, estima
     startFromBarcode(scanned)
   }, [scanned, itemsLoaded, foodsLoaded])
   const startFromBarcode = (barcode: core.Barcode) => {
-    const item = savedItems.find((candidate) => candidate.barcode === barcode)
+    const item = savedItems.find((candidate) => candidate.barcodes?.includes(barcode))
     if (item === undefined) return enter({ kind: 'unknown-barcode', barcode })
     const food = savedFoods.find((candidate) => candidate.itemId === item.id)
     if (food !== undefined) pickFood(food)
@@ -310,7 +310,7 @@ export function LogScreen({ log, foods, items, day, now, onDone, onSaved, estima
               <SectionHeading level={3}>Catalogue items</SectionHeading>
               <ul class="entry-list">
                 {foundItems.map((item) => (
-                  <ListRow key={item.id} headline={item.name} onActivate={() => enter({ kind: 'quick', name: item.name, itemId: item.id, barcode: item.barcode })} />
+                  <ListRow key={item.id} headline={item.name} onActivate={() => enter({ kind: 'quick', name: item.name, itemId: item.id, barcode: item.barcodes?.[0] })} />
                 ))}
               </ul>
             </section>

@@ -1411,6 +1411,30 @@ describe('LogScreen scanning a barcode', () => {
     expect(screen.getByLabelText('Servings')).toBeInTheDocument()
   })
 
+  it('opens the Food of an Item whose second barcode was scanned', async () => {
+    const second = core.barcode('7290000000002')
+    const { foods, items } = await setup({ withRecents: false })
+    const item = items.seed('Protein drink', [BARCODE, second])
+    await foods.add({ ...schnitzelFields, name: 'Yotvata PRO', itemId: item })
+    await screen.findByText('Yotvata PRO')
+    scan(second)
+    expect(await screen.findByRole('heading', { name: 'Yotvata PRO' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Servings')).toBeInTheDocument()
+  })
+
+  it('starts a Food for an Item with no Food from its second barcode, looked up by the scanned one', async () => {
+    const second = core.barcode('7290000000002')
+    const lookUpProduct = vi.fn<ProductLookup>(async () => ({ name: 'Yotvata PRO', perServing: { kcal: '120', proteinG: '25', carbsG: '3', fatG: '1.5' } }))
+    const { foods, items, onDone } = await setup({ withRecents: false, lookUpProduct })
+    const item = items.seed('Protein drink', [BARCODE, second])
+    scan(second)
+    expect(await screen.findByText(/Prefilled from Open Food Facts/)).toBeInTheDocument()
+    expect(lookUpProduct).toHaveBeenCalledWith(second)
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(onDone).toHaveBeenCalled())
+    expect(foodsIn(foods).find((food) => food.name === 'Yotvata PRO')).toMatchObject({ itemId: item })
+  })
+
   it('opens a new Food form linked to an Item with no Food, prefilled as from search', async () => {
     const lookUpProduct: ProductLookup = async () => ({ name: 'Yotvata PRO', perServing: { kcal: '120', proteinG: '25', carbsG: '3', fatG: '1.5' } })
     const { foods, items, onDone } = await setup({ withRecents: false, lookUpProduct })

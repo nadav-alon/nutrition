@@ -3,12 +3,12 @@ import type { core } from 'data-platform'
 /** How much of an Item the Household has left. */
 export type ItemState = 'enough' | 'running low' | 'out'
 
-/** A live Catalogue Item as the Household sees it: what it is called and, when it has any, its first barcode. Only that one is kept, so an Item whose first barcode Open Food Facts does not know never tries its others. */
+/** A live Catalogue Item as the Household sees it: what it is called and, when it has any, its barcodes in the Catalogue's order. The first is the one looked up on Open Food Facts when a Food is started from the Item; a scan matches any of them. */
 export interface SavedItem {
   id: core.ItemId
   name: string
   state: ItemState
-  barcode?: core.Barcode
+  barcodes?: readonly core.Barcode[]
 }
 
 /** The Household's Catalogue Items, owned by the home catalogue app; read here, and their State is set when the Member reports stock. */
