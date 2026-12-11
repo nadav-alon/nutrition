@@ -49,7 +49,8 @@ async function setup({
   now = NOW,
   lookUpProduct,
   newItem,
-}: { newItem?: core.ItemId; lookUpProduct?: ProductLookup; now?: Date; withRecents?: boolean; foodEstimated?: boolean; viewed?: Day; extraEntries?: readonly Parameters<LogStore['create']>[0][] } = {}) {
+  onAddToCatalogue,
+}: { onAddToCatalogue?: (barcode: core.Barcode) => void; newItem?: core.ItemId; lookUpProduct?: ProductLookup; now?: Date; withRecents?: boolean; foodEstimated?: boolean; viewed?: Day; extraEntries?: readonly Parameters<LogStore['create']>[0][] } = {}) {
   const foods: Foods = fakeFoods()
   const log: LogStore = fakeLogStore()
   const items = fakeItems()
@@ -62,7 +63,7 @@ async function setup({
   const onDone = vi.fn()
   const view = renderInAppBar(
     <>
-      <LogScreen log={log} foods={foods} items={items} day={viewed} now={now} onDone={onDone} lookUpProduct={lookUpProduct} newItem={newItem} />
+      <LogScreen log={log} foods={foods} items={items} day={viewed} now={now} onDone={onDone} lookUpProduct={lookUpProduct} newItem={newItem} onAddToCatalogue={onAddToCatalogue} />
       <SnackbarHost />
     </>,
   )
@@ -1438,6 +1439,14 @@ describe('LogScreen scanning a barcode', () => {
 
   describe('a barcode no Item has', () => {
     const known: ProductLookup = async () => ({ name: 'Yotvata PRO', servingLabel: '250 ml', perServing: { kcal: '120', proteinG: '25', carbsG: '3', fatG: '1.5' } })
+
+    it('Add to Catalogue hands the barcode to the Catalogue', async () => {
+      const onAddToCatalogue = vi.fn()
+      await setup({ withRecents: false, onAddToCatalogue })
+      scan(BARCODE)
+      fireEvent.click(await screen.findByRole('button', { name: 'Add to Catalogue' }))
+      expect(onAddToCatalogue).toHaveBeenCalledWith(BARCODE)
+    })
 
     it('Just look it up opens a Quick Entry prefilled from Open Food Facts, saving nothing else', async () => {
       const { foods } = await setup({ withRecents: false, lookUpProduct: known })

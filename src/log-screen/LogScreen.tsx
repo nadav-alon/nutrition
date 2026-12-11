@@ -49,6 +49,8 @@ export interface LogScreenProps {
   lookUpProduct?: ProductLookup
   /** A Catalogue Item just added for a scanned barcode: once it has loaded, the screen starts a Food linked to it. */
   newItem?: core.ItemId
+  /** Sends the Member to the Catalogue to add an Item with the barcode; without it a barcode no Item has can only be looked up. */
+  onAddToCatalogue?: (barcode: core.Barcode) => void
 }
 
 /** What a row on the choose step shows and what picking it confirms: a Recent, or a Food only listed. */
@@ -105,7 +107,7 @@ type Mode = { kind: 'choose' } | { kind: 'confirm'; picked: Picked } | { kind: '
   | { kind: 'unknown-barcode'; barcode: core.Barcode }
 
 /** Logging one thing on a Day: a Recent, a saved Food, or a Quick Entry. */
-export function LogScreen({ log, foods, items, day, now, onDone, onSaved, estimate, lookUpProduct, newItem }: LogScreenProps) {
+export function LogScreen({ log, foods, items, day, now, onDone, onSaved, estimate, lookUpProduct, newItem, onAddToCatalogue }: LogScreenProps) {
   const [mode, setMode] = useState<Mode>(estimate === undefined ? { kind: 'choose' } : { kind: 'quick' })
   const [savedFoods, setSavedFoods] = useState<readonly SavedFood[]>([])
   // Items are offered only once Foods have loaded, so an Item with a Food is never shown as its own row first.
@@ -241,6 +243,11 @@ export function LogScreen({ log, foods, items, day, now, onDone, onSaved, estima
         <BackArrow onClick={backToChoosing} />
         <h2 class="screen-headline">Barcode {barcode}</h2>
         <p>No Catalogue Item has this barcode.</p>
+        {onAddToCatalogue !== undefined && (
+          <Button variant="filled" onClick={() => onAddToCatalogue(barcode)}>
+            Add to Catalogue
+          </Button>
+        )}
         <Button variant="tonal" onClick={() => enter({ kind: 'quick', barcode })}>
           Just look it up
         </Button>
