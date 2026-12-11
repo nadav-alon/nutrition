@@ -1,4 +1,4 @@
-import type { core, nutrition } from 'data-platform'
+import { core, type nutrition } from 'data-platform'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { Button } from 'household-ui/ui/Button.tsx'
 import { IconButton } from 'household-ui/ui/IconButton.tsx'
@@ -7,6 +7,7 @@ import { showSnackbar } from 'household-ui/ui/Snackbar.tsx'
 import { SectionHeading } from 'household-ui/ui/SectionHeading.tsx'
 import { ListRow } from 'household-ui/ui/ListRow.tsx'
 import { SearchBar } from 'household-ui/ui/SearchBar.tsx'
+import { ScanEntry } from 'household-ui/scan/ScanEntry.tsx'
 import { type Day } from '../day.ts'
 import type { EstimateLink } from '../estimate-link.ts'
 import type { Foods, SavedFood } from '../foods/foods.ts'
@@ -46,6 +47,12 @@ export interface LogScreenProps {
   estimate?: EstimateLink
   /** How a new Food started from an Item with a barcode is prefilled; without one the form starts empty. */
   lookUpProduct?: ProductLookup
+  /** A Catalogue Item just added for a scanned barcode: once it has loaded, the screen starts a Food linked to it. */
+  newItem?: core.ItemId
+  /** Called once the screen has started a Food for `newItem`, so the route can stop naming it. */
+  onNewItemStarted?: () => void
+  /** Sends the Member to the Catalogue to add an Item with the barcode; without it a barcode no Item has can only be looked up. */
+  onAddToCatalogue?: (barcode: core.Barcode) => void
 }
 
 /** What a row on the choose step shows and what picking it confirms: a Recent, or a Food only listed. */
@@ -99,14 +106,16 @@ function recentRow(recent: Recent, foodsById: ReadonlyMap<nutrition.FoodId, Save
 
 /** Which step of logging the screen is on: choosing what to log, confirming a pick, or typing a Quick Entry. */
 type Mode = { kind: 'choose' } | { kind: 'confirm'; picked: Picked } | { kind: 'quick'; name?: string; itemId?: core.ItemId; barcode?: core.Barcode }
+  | { kind: 'unknown-barcode'; barcode: core.Barcode }
 
 /** Logging one thing on a Day: a Recent, a saved Food, or a Quick Entry. */
-export function LogScreen({ log, foods, items, day, now, onDone, onSaved, estimate, lookUpProduct }: LogScreenProps) {
+export function LogScreen({ log, foods, items, day, now, onDone, onSaved, estimate, lookUpProduct, newItem, onNewItemStarted, onAddToCatalogue }: LogScreenProps) {
   const [mode, setMode] = useState<Mode>(estimate === undefined ? { kind: 'choose' } : { kind: 'quick' })
   const [savedFoods, setSavedFoods] = useState<readonly SavedFood[]>([])
   // Items are offered only once Foods have loaded, so an Item with a Food is never shown as its own row first.
   const [foodsLoaded, setFoodsLoaded] = useState(false)
   const [savedItems, setSavedItems] = useState<readonly SavedItem[]>([])
+  const [itemsLoaded, setItemsLoaded] = useState(false)
   // The latest Items, for the snackbar action, which outlives the render that offered it.
   const liveItems = useRef<readonly SavedItem[]>([])
   liveItems.current = savedItems
@@ -120,7 +129,10 @@ export function LogScreen({ log, foods, items, day, now, onDone, onSaved, estima
     setSavedFoods(loaded)
     setFoodsLoaded(true)
   }, (err) => setLoadError(errorMessage(err, 'Could not load Foods.'))), [foods])
-  useEffect(() => items.watch(setSavedItems, (err) => setLoadError(errorMessage(err, 'Could not load Catalogue Items.'))), [items])
+  useEffect(() => items.watch((loaded) => {
+    setSavedItems(loaded)
+    setItemsLoaded(true)
+  }, (err) => setLoadError(errorMessage(err, 'Could not load Catalogue Items.'))), [items])
   useEffect(() => {
     let current = true
     log
@@ -146,6 +158,20 @@ export function LogScreen({ log, foods, items, day, now, onDone, onSaved, estima
     stepHistory.enter()
     setMode(next)
   }
+
+  const startedNewItem = useRef(false)
+  useEffect(() => {
+    if (newItem === undefined || startedNewItem.current || !foodsLoaded) return
+    const item = savedItems.find((candidate) => candidate.id === newItem)
+    if (item === undefined) return
+    startedNewItem.current = true
+    // The Item is consumed: drop it from the route, so a refresh or Back to this URL does not start a second Food for it.
+    onNewItemStarted?.()
+    // An Item that already has a live Food opens that Food, never a second one.
+    const food = savedFoods.find((candidate) => candidate.itemId === item.id)
+    if (food !== undefined) pickFood(food)
+    else enter({ kind: 'quick', name: item.name, itemId: item.id, barcode: item.barcode })
+  }, [newItem, savedItems, savedFoods, foodsLoaded])
 
   const [query, setQuery] = useState('')
   const typed = query.trim()
@@ -201,6 +227,26 @@ export function LogScreen({ log, foods, items, day, now, onDone, onSaved, estima
       setBusy(false)
     }
   }
+  /** A scanned barcode logs the Food of the Item that has it, or starts a Food for an Item with none. */
+  const onScan = (scanned: string) => {
+    // The scanner's Barcode and the platform's are the same shape under different brands; the platform's is the one stored on Items.
+    if (!core.isBarcode(scanned)) return
+    setScanned(scanned)
+  }
+  // A scan made before Items and Foods have loaded waits for them, so a known barcode is never taken for an unknown one.
+  const [scanned, setScanned] = useState<core.Barcode | undefined>()
+  useEffect(() => {
+    if (scanned === undefined || !itemsLoaded || !foodsLoaded) return
+    setScanned(undefined)
+    startFromBarcode(scanned)
+  }, [scanned, itemsLoaded, foodsLoaded])
+  const startFromBarcode = (barcode: core.Barcode) => {
+    const item = savedItems.find((candidate) => candidate.barcode === barcode)
+    if (item === undefined) return enter({ kind: 'unknown-barcode', barcode })
+    const food = savedFoods.find((candidate) => candidate.itemId === item.id)
+    if (food !== undefined) pickFood(food)
+    else enter({ kind: 'quick', name: item.name, itemId: item.id, barcode })
+  }
   const pickFood = (food: SavedFood) => enter({ kind: 'confirm', picked: pickedFood(food) })
   const backToChoosing = stepHistory.back
   const saved = stepHistory.finish
@@ -210,10 +256,29 @@ export function LogScreen({ log, foods, items, day, now, onDone, onSaved, estima
   if (mode.kind === 'quick') {
     return <QuickEntryForm log={log} foods={foods} day={day} now={now} estimate={estimate} onSaved={saved} onBack={backToChoosing} initialName={mode.name} itemId={mode.itemId} barcode={mode.barcode} lookUpProduct={lookUpProduct} />
   }
+  if (mode.kind === 'unknown-barcode') {
+    const { barcode } = mode
+    return (
+      <main class="screen log-unknown-barcode">
+        <BackArrow onClick={backToChoosing} />
+        <h2 class="screen-headline">Barcode {barcode}</h2>
+        <p>No Catalogue Item has this barcode.</p>
+        {onAddToCatalogue !== undefined && (
+          <Button variant="filled" onClick={() => onAddToCatalogue(barcode)}>
+            Add to Catalogue
+          </Button>
+        )}
+        <Button variant="tonal" onClick={() => enter({ kind: 'quick', barcode })}>
+          Just look it up
+        </Button>
+      </main>
+    )
+  }
   const searching = typed !== ''
   return (
     <main class="screen log-screen">
       <BackArrow onClick={onDone} />
+      <ScanEntry onScan={onScan} />
       <SearchBar label="Search foods" value={query} onChange={setQuery} />
       {loadError !== null && <p role="alert">{loadError}</p>}
       {actionError !== null && <p role="alert">{actionError}</p>}

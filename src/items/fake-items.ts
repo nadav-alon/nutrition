@@ -5,6 +5,10 @@ import { byName } from '../foods/matches.ts'
 /** An in-memory `Items` the test fills with `seed`. */
 export interface FakeItems extends Items {
   /** Adds a live Item called `name`, with `barcode` when given and `state` (enough by default), and returns its id. */
+  /** Holds back what `watch` delivers, as a real store does before its first snapshot, until `release`. */
+  hold(): void
+  /** Delivers the Items to every watcher, and from now on straight away. */
+  release(): void
   seed(name: string, barcode?: core.Barcode, state?: ItemState): core.ItemId
 }
 
@@ -13,11 +17,22 @@ export function fakeItems(): FakeItems {
   const saved: SavedItem[] = []
   const listeners = new Set<(items: readonly SavedItem[]) => void>()
   const live = () => [...saved].sort(byName)
+  let held = false
+  const notify = () => {
+    if (!held) for (const listener of listeners) listener(live())
+  }
   return {
+    hold() {
+      held = true
+    },
+    release() {
+      held = false
+      notify()
+    },
     seed(name, barcode, state = 'enough') {
       const id = core.itemId(`item-${saved.length + 1}`)
       saved.push({ id, name, state, ...(barcode !== undefined && { barcode }) })
-      for (const listener of listeners) listener(live())
+      notify()
       return id
     },
     async setState(id, state) {
@@ -25,11 +40,11 @@ export function fakeItems(): FakeItems {
       if (index === -1) throw new Error(`No Item ${id}`)
       // Replaced, not mutated, so a list already handed to a listener keeps the State it had.
       saved[index] = { ...saved[index]!, state }
-      for (const listener of listeners) listener(live())
+      notify()
     },
     watch(listener) {
       listeners.add(listener)
-      listener(live())
+      if (!held) listener(live())
       return () => listeners.delete(listener)
     },
   }

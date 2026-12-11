@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/preact'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/preact'
 import { SnackbarHost } from 'household-ui/ui/Snackbar.tsx'
 import { resetSnackbar } from 'household-ui/testing/snackbar.ts'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -48,10 +48,15 @@ async function setup({
   foodEstimated = false,
   now = NOW,
   lookUpProduct,
-}: { lookUpProduct?: ProductLookup; now?: Date; withRecents?: boolean; foodEstimated?: boolean; viewed?: Day; extraEntries?: readonly Parameters<LogStore['create']>[0][] } = {}) {
+  newItem,
+  onAddToCatalogue,
+  holdItems = false,
+  onNewItemStarted,
+}: { holdItems?: boolean; onNewItemStarted?: () => void; onAddToCatalogue?: (barcode: core.Barcode) => void; newItem?: core.ItemId; lookUpProduct?: ProductLookup; now?: Date; withRecents?: boolean; foodEstimated?: boolean; viewed?: Day; extraEntries?: readonly Parameters<LogStore['create']>[0][] } = {}) {
   const foods: Foods = fakeFoods()
   const log: LogStore = fakeLogStore()
   const items = fakeItems()
+  if (holdItems) items.hold()
   const foodId = await foods.add({ ...schnitzelFields, estimated: foodEstimated })
   if (withRecents) {
     await log.create({ ...schnitzel, source: { kind: 'food', foodId } })
@@ -61,7 +66,7 @@ async function setup({
   const onDone = vi.fn()
   const view = renderInAppBar(
     <>
-      <LogScreen log={log} foods={foods} items={items} day={viewed} now={now} onDone={onDone} lookUpProduct={lookUpProduct} />
+      <LogScreen log={log} foods={foods} items={items} day={viewed} now={now} onDone={onDone} lookUpProduct={lookUpProduct} newItem={newItem} onNewItemStarted={onNewItemStarted} onAddToCatalogue={onAddToCatalogue} />
       <SnackbarHost />
     </>,
   )
@@ -1376,5 +1381,109 @@ describe('LogScreen Food prefilled from a barcode', () => {
     await openItem(lookUp, null)
     expect(lookUp).not.toHaveBeenCalled()
     expect(screen.queryByText(/Open Food Facts/)).toBeNull()
+  })
+})
+
+/** The barcode the stand-in scanner reads when its button is tapped. */
+let scannedBarcode: string = ''
+vi.mock('household-ui/scan/ScanEntry.tsx', () => ({
+  ScanEntry: ({ onScan }: { onScan: (barcode: core.Barcode) => void }) => (
+    <button type="button" onClick={() => onScan(core.barcode(scannedBarcode))}>
+      Scan
+    </button>
+  ),
+}))
+
+describe('LogScreen scanning a barcode', () => {
+  const BARCODE = core.barcode('7290000000001')
+  const scan = (barcode: core.Barcode) => {
+    scannedBarcode = barcode
+    fireEvent.click(screen.getByRole('button', { name: 'Scan' }))
+  }
+
+  it('opens the confirm step of the Food of the Item that has the barcode', async () => {
+    const { foods, items } = await setup({ withRecents: false })
+    const item = items.seed('Protein drink', BARCODE)
+    await foods.add({ ...schnitzelFields, name: 'Yotvata PRO', itemId: item })
+    await screen.findByText('Yotvata PRO')
+    scan(BARCODE)
+    expect(await screen.findByRole('heading', { name: 'Yotvata PRO' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Servings')).toBeInTheDocument()
+  })
+
+  it('opens a new Food form linked to an Item with no Food, prefilled as from search', async () => {
+    const lookUpProduct: ProductLookup = async () => ({ name: 'Yotvata PRO', perServing: { kcal: '120', proteinG: '25', carbsG: '3', fatG: '1.5' } })
+    const { foods, items, onDone } = await setup({ withRecents: false, lookUpProduct })
+    const item = items.seed('Protein drink', BARCODE)
+    scan(BARCODE)
+    expect(await screen.findByText(/Prefilled from Open Food Facts/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Save as Food')).toBeChecked()
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(onDone).toHaveBeenCalled())
+    expect(foodsIn(foods).find((food) => food.name === 'Yotvata PRO')).toMatchObject({ itemId: item })
+  })
+
+  it('starts a new Food linked to the Item added for the barcode once it has loaded', async () => {
+    const { foods, items, onDone } = await setup({ withRecents: false, newItem: core.itemId('item-1') })
+    const item = items.seed('Protein drink', BARCODE)
+    expect(await screen.findByLabelText('Name')).toHaveValue('Protein drink')
+    expect(screen.getByLabelText('Save as Food')).toBeChecked()
+    fireEvent.input(screen.getByLabelText('Calories (kcal)'), { target: { value: '120' } })
+    fireEvent.input(screen.getByLabelText('Protein (g)'), { target: { value: '25' } })
+    fireEvent.input(screen.getByLabelText('Carbs (g)'), { target: { value: '3' } })
+    fireEvent.input(screen.getByLabelText('Fat (g)'), { target: { value: '1.5' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(onDone).toHaveBeenCalled())
+    expect(foodsIn(foods).find((food) => food.name === 'Protein drink')).toMatchObject({ itemId: item })
+  })
+
+  it('holds a scan made before the Items have loaded until they have', async () => {
+    const { foods, items } = await setup({ withRecents: false, holdItems: true })
+    const item = items.seed('Protein drink', BARCODE)
+    await foods.add({ ...schnitzelFields, name: 'Yotvata PRO', itemId: item })
+    scan(BARCODE)
+    expect(screen.queryByText('No Catalogue Item has this barcode.')).toBeNull()
+    act(() => items.release())
+    expect(await screen.findByRole('heading', { name: 'Yotvata PRO' })).toBeInTheDocument()
+  })
+
+  it('opens the existing Food, not a second one, for a returned Item that already has a Food', async () => {
+    const onNewItemStarted = vi.fn()
+    const { foods, items } = await setup({ withRecents: false, newItem: core.itemId('item-1'), onNewItemStarted })
+    const item = items.seed('Protein drink', BARCODE)
+    await foods.add({ ...schnitzelFields, name: 'Yotvata PRO', itemId: item })
+    expect(await screen.findByRole('heading', { name: 'Yotvata PRO' })).toBeInTheDocument()
+    expect(onNewItemStarted).toHaveBeenCalledTimes(1)
+  })
+
+  describe('a barcode no Item has', () => {
+    const known: ProductLookup = async () => ({ name: 'Yotvata PRO', servingLabel: '250 ml', perServing: { kcal: '120', proteinG: '25', carbsG: '3', fatG: '1.5' } })
+
+    it('Add to Catalogue hands the barcode to the Catalogue', async () => {
+      const onAddToCatalogue = vi.fn()
+      await setup({ withRecents: false, onAddToCatalogue })
+      scan(BARCODE)
+      fireEvent.click(await screen.findByRole('button', { name: 'Add to Catalogue' }))
+      expect(onAddToCatalogue).toHaveBeenCalledWith(BARCODE)
+    })
+
+    it('Just look it up opens a Quick Entry prefilled from Open Food Facts, saving nothing else', async () => {
+      const { foods } = await setup({ withRecents: false, lookUpProduct: known })
+      scan(BARCODE)
+      fireEvent.click(await screen.findByRole('button', { name: 'Just look it up' }))
+      await waitFor(() => expect(screen.getByLabelText('Name')).toHaveValue('Yotvata PRO'))
+      expect(screen.getByLabelText('Calories (kcal)')).toHaveValue(120)
+      expect(screen.getByLabelText('Save as Food')).not.toBeChecked()
+      expect(foodsIn(foods)).toHaveLength(1)
+    })
+
+    it('opens an empty Quick Entry when Open Food Facts does not know the barcode', async () => {
+      await setup({ withRecents: false, lookUpProduct: async () => undefined })
+      scan(BARCODE)
+      fireEvent.click(await screen.findByRole('button', { name: 'Just look it up' }))
+      expect(await screen.findByText('Open Food Facts does not know this barcode.')).toBeInTheDocument()
+      expect(screen.getByLabelText('Name')).toHaveValue('')
+      expect(screen.getByLabelText('Calories (kcal)')).toHaveValue(null)
+    })
   })
 })

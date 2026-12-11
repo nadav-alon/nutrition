@@ -25,6 +25,8 @@ import { useStrayTapGuard } from './stray-tap-guard.ts'
 import { useNow } from './use-now.ts'
 import { useRefusalSnackbar } from './use-refusal-snackbar.ts'
 import { useRoute } from './use-route.ts'
+import { addItemLink } from './catalogue-add-item-link.ts'
+import { url } from './url.ts'
 import Restaurant from '~icons/material-symbols/restaurant'
 import Target from '~icons/material-symbols/target'
 import Today from '~icons/material-symbols/today'
@@ -83,6 +85,9 @@ export function App({ log: store, foods, items, targets, settings, water: waterL
           day={route.day}
           now={now}
           estimate={route.estimate}
+          newItem={route.newItem}
+          onNewItemStarted={() => replace({ name: 'log', day: route.day, ...(route.estimate !== undefined && { estimate: route.estimate }) })}
+          onAddToCatalogue={(barcode) => location.assign(addItemLink(barcode, url(`${location.origin}${location.pathname}${hashFor({ name: 'log', day: route.day })}`)))}
           lookUpProduct={lookUpProduct}
           onDone={() => backToDay(route.day)}
           onSaved={armStrayTapGuard}
