@@ -433,6 +433,20 @@ describe('App routes', () => {
     expect(screen.getByLabelText('Estimated')).toBeChecked()
   })
 
+  it.each([
+    ['the hash', (day: string) => history.replaceState(null, '', `/#/day/${day}/log?itemId=item-1`)],
+    ['the page query the Catalogue appends to', (day: string) => history.replaceState(null, '', `/?itemId=item-1#/day/${day}/log`)],
+  ])('starts a Food for the Item the Catalogue returns in %s', async (_where, open) => {
+    const p = ports()
+    ;(p.items as ReturnType<typeof fakeItems>).seed('Protein drink')
+    open(today)
+    render(<App {...p} />)
+    expect(await screen.findByLabelText('Name')).toHaveValue('Protein drink')
+    expect(screen.getByLabelText('Save as Food')).toBeChecked()
+    expect(location.search).toBe('')
+    history.replaceState(null, '', '/')
+  })
+
   it('opens a Log Entry from the Day, and finds it again from its URL', async () => {
     const p = ports()
     await p.log.create({
