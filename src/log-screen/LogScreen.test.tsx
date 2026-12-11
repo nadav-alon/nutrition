@@ -1410,15 +1410,37 @@ describe('LogScreen scanning a barcode', () => {
     const lookUpProduct: ProductLookup = async () => ({ name: 'Yotvata PRO', perServing: { kcal: '120', proteinG: '25', carbsG: '3', fatG: '1.5' } })
     const { foods, items, onDone } = await setup({ withRecents: false, lookUpProduct })
     const item = items.seed('Protein drink', BARCODE)
-    // The Item reaches the screen on a later render; a scan before then finds nothing and does nothing.
-    await waitFor(() => {
-      scan(BARCODE)
-      expect(screen.getByLabelText('Name')).toHaveValue('Protein drink')
-    })
+    // Searching for the Item shows it has reached the screen, which a scan needs.
+    fireEvent.input(screen.getByLabelText('Search foods'), { target: { value: 'protein' } })
+    await within(await screen.findByRole('region', { name: 'Catalogue items' })).findByText('Protein drink')
+    scan(BARCODE)
     expect(await screen.findByText(/Prefilled from Open Food Facts/)).toBeInTheDocument()
     expect(screen.getByLabelText('Save as Food')).toBeChecked()
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(onDone).toHaveBeenCalled())
     expect(foodsIn(foods).find((food) => food.name === 'Yotvata PRO')).toMatchObject({ itemId: item })
+  })
+
+  describe('a barcode no Item has', () => {
+    const known: ProductLookup = async () => ({ name: 'Yotvata PRO', servingLabel: '250 ml', perServing: { kcal: '120', proteinG: '25', carbsG: '3', fatG: '1.5' } })
+
+    it('Just look it up opens a Quick Entry prefilled from Open Food Facts, saving nothing else', async () => {
+      const { foods } = await setup({ withRecents: false, lookUpProduct: known })
+      scan(BARCODE)
+      fireEvent.click(await screen.findByRole('button', { name: 'Just look it up' }))
+      await waitFor(() => expect(screen.getByLabelText('Name')).toHaveValue('Yotvata PRO'))
+      expect(screen.getByLabelText('Calories (kcal)')).toHaveValue(120)
+      expect(screen.getByLabelText('Save as Food')).not.toBeChecked()
+      expect(foodsIn(foods)).toHaveLength(1)
+    })
+
+    it('opens an empty Quick Entry when Open Food Facts does not know the barcode', async () => {
+      await setup({ withRecents: false, lookUpProduct: async () => undefined })
+      scan(BARCODE)
+      fireEvent.click(await screen.findByRole('button', { name: 'Just look it up' }))
+      expect(await screen.findByText('Open Food Facts does not know this barcode.')).toBeInTheDocument()
+      expect(screen.getByLabelText('Name')).toHaveValue('')
+      expect(screen.getByLabelText('Calories (kcal)')).toHaveValue(null)
+    })
   })
 })

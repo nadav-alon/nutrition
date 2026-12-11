@@ -100,6 +100,7 @@ function recentRow(recent: Recent, foodsById: ReadonlyMap<nutrition.FoodId, Save
 
 /** Which step of logging the screen is on: choosing what to log, confirming a pick, or typing a Quick Entry. */
 type Mode = { kind: 'choose' } | { kind: 'confirm'; picked: Picked } | { kind: 'quick'; name?: string; itemId?: core.ItemId; barcode?: core.Barcode }
+  | { kind: 'unknown-barcode'; barcode: core.Barcode }
 
 /** Logging one thing on a Day: a Recent, a saved Food, or a Quick Entry. */
 export function LogScreen({ log, foods, items, day, now, onDone, onSaved, estimate, lookUpProduct }: LogScreenProps) {
@@ -205,7 +206,7 @@ export function LogScreen({ log, foods, items, day, now, onDone, onSaved, estima
   /** A scanned barcode logs the Food of the Item that has it, or starts a Food for an Item with none. */
   const onScan = (barcode: core.Barcode) => {
     const item = savedItems.find((candidate) => candidate.barcode === barcode)
-    if (item === undefined) return
+    if (item === undefined) return enter({ kind: 'unknown-barcode', barcode })
     const food = savedFoods.find((candidate) => candidate.itemId === item.id)
     if (food !== undefined) pickFood(food)
     else enter({ kind: 'quick', name: item.name, itemId: item.id, barcode })
@@ -218,6 +219,19 @@ export function LogScreen({ log, foods, items, day, now, onDone, onSaved, estima
   }
   if (mode.kind === 'quick') {
     return <QuickEntryForm log={log} foods={foods} day={day} now={now} estimate={estimate} onSaved={saved} onBack={backToChoosing} initialName={mode.name} itemId={mode.itemId} barcode={mode.barcode} lookUpProduct={lookUpProduct} />
+  }
+  if (mode.kind === 'unknown-barcode') {
+    const { barcode } = mode
+    return (
+      <main class="screen log-unknown-barcode">
+        <BackArrow onClick={backToChoosing} />
+        <h2 class="screen-headline">Barcode {barcode}</h2>
+        <p>No Catalogue Item has this barcode.</p>
+        <Button variant="tonal" onClick={() => enter({ kind: 'quick', barcode })}>
+          Just look it up
+        </Button>
+      </main>
+    )
   }
   const searching = typed !== ''
   return (
