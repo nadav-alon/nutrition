@@ -65,7 +65,7 @@ export function FoodForm({ foods, food, items, onDone }: FoodFormProps) {
   const [saveError, setSaveError] = useState<string | null>(null)
 
   const dirty = Object.keys(badInput).length > 0 || JSON.stringify(draft) !== JSON.stringify(initial)
-  const { leave, discardDialog } = useLeaveGuard(dirty)
+  const { leave, discardDialog } = useLeaveGuard(dirty, { guardsRouter: true })
 
   /** The message for each field that cannot be saved, or the Food the fields stand for when all can. */
   function parse(): { errors: Errors } | { fields: FoodFields } {

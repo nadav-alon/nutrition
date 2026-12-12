@@ -15,6 +15,7 @@ import { fakeSettingsPort } from './settings/fake-settings-port.ts'
 import { fakeWaterLog } from './water/fake-water-log.ts'
 import { fakeTargetsPort } from './targets/fake-targets-port.ts'
 import { expectOneBackInAppBar } from './test/render-in-app-bar.tsx'
+import { chooseInDiscardDialog, discardDialog, noDialogOpen } from './test/discard-dialog.ts'
 
 const today = dayOf(new Date())
 
@@ -617,5 +618,127 @@ describe('Sync chip', () => {
     expect(health.created).toHaveLength(1)
     await p.settings.setGoogleHealthSync(true)
     await waitFor(() => expect(health.created.map((point) => point.entry.name)).toEqual(['Before', 'While off', 'Also while off']))
+  })
+})
+
+describe('App unsaved-changes guard', () => {
+  async function openDirtyEntry() {
+    const p = ports()
+    await p.log.create({
+      name: 'Toast',
+      source: { kind: 'quick' },
+      nutrition: {
+        kcal: nutrition.kcal(100),
+        proteinG: nutrition.grams(3),
+        carbsG: nutrition.grams(20),
+        fatG: nutrition.grams(1),
+      },
+      servings: servings(1),
+      mealType: 'breakfast',
+      eatenAt: new Date(),
+    })
+    render(<App {...p} />)
+    fireEvent.click(await screen.findByRole('button', { name: /Toast/ }))
+    fireEvent.input(await screen.findByLabelText('Servings'), {
+      target: { value: '2' },
+    })
+  }
+
+  async function openDirtyNewFood() {
+    render(<App {...ports()} />)
+    fireEvent.click(screen.getByRole('link', { name: 'Foods' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add food' }))
+    fireEvent.input(await screen.findByLabelText('Name'), { target: { value: 'Falafel' } })
+  }
+
+  it('asks before a navigation destination leaves a dirty Log Entry, and stays when told to keep editing', async () => {
+    await openDirtyEntry()
+    const entryHash = location.hash
+    fireEvent.click(screen.getByRole('link', { name: 'Foods' }))
+    expect(discardDialog()).toBeInTheDocument()
+    expect(location.hash).toBe(entryHash)
+    chooseInDiscardDialog('Keep editing')
+    expect(screen.getByLabelText('Servings')).toHaveValue(2)
+    expect(location.hash).toBe(entryHash)
+  })
+
+  it('goes to the destination once the Member discards', async () => {
+    await openDirtyEntry()
+    fireEvent.click(screen.getByRole('link', { name: 'Targets' }))
+    chooseInDiscardDialog('Discard')
+    await waitFor(() => expect(location.hash).toBe('#/targets'))
+  })
+
+  it('does not ask when nothing is unsaved', async () => {
+    const p = ports()
+    render(<App {...p} />)
+    fireEvent.click(screen.getByRole('link', { name: 'Foods' }))
+    expect(location.hash).toBe('#/foods')
+  })
+
+  it('asks before a navigation destination leaves a dirty Food form, and goes once the Member discards', async () => {
+    await openDirtyNewFood()
+    const formHash = location.hash
+    fireEvent.click(screen.getByRole('link', { name: 'Targets' }))
+    expect(discardDialog()).toBeInTheDocument()
+    expect(location.hash).toBe(formHash)
+    chooseInDiscardDialog('Keep editing')
+    expect(screen.getByLabelText('Name')).toHaveValue('Falafel')
+    fireEvent.click(screen.getByRole('link', { name: 'Targets' }))
+    chooseInDiscardDialog('Discard')
+    await waitFor(() => expect(location.hash).toBe('#/targets'))
+  })
+
+  it('asks before system Back leaves a dirty Food form, and stays on it when told to keep editing', async () => {
+    await openDirtyNewFood()
+    const formHash = location.hash
+    history.back()
+    await screen.findByRole('dialog', { name: 'Discard changes?' })
+    expect(location.hash).toBe(formHash)
+    chooseInDiscardDialog('Keep editing')
+    await waitFor(() => expect(noDialogOpen()).toBe(true))
+    expect(screen.getByLabelText('Name')).toHaveValue('Falafel')
+    expect(location.hash).toBe(formHash)
+  })
+
+  it('asks before system Back leaves a dirty Log Entry, and stays on it when told to keep editing', async () => {
+    await openDirtyEntry()
+    const entryHash = location.hash
+    history.back()
+    await screen.findByRole('dialog', { name: 'Discard changes?' })
+    expect(location.hash).toBe(entryHash)
+    chooseInDiscardDialog('Keep editing')
+    await waitFor(() => expect(noDialogOpen()).toBe(true))
+    expect(screen.getByLabelText('Servings')).toHaveValue(2)
+    expect(location.hash).toBe(entryHash)
+  })
+
+  it('returns to the previous screen when the Member discards after system Back', async () => {
+    await openDirtyEntry()
+    history.back()
+    await screen.findByRole('dialog', { name: 'Discard changes?' })
+    chooseInDiscardDialog('Discard')
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Today' })).toBeInTheDocument())
+    expect(location.hash).toBe('')
+  })
+
+  it('keeps guarding Back after the Member discards a Forward traversal', async () => {
+    await openDirtyEntry()
+    const entryHash = location.hash
+    // History is [Today, entry, Targets]; the Member is back on the entry and edits it.
+    history.pushState({ from: entryHash }, '', '#/targets')
+    history.back()
+    await waitFor(() => expect(screen.getByLabelText('Servings')).toBeInTheDocument())
+    fireEvent.input(screen.getByLabelText('Servings'), { target: { value: '3' } })
+    history.forward()
+    await screen.findByRole('dialog', { name: 'Discard changes?' })
+    chooseInDiscardDialog('Discard')
+    await waitFor(() => expect(location.hash).toBe('#/targets'))
+    history.back()
+    await waitFor(() => expect(location.hash).toBe(entryHash))
+    fireEvent.input(await screen.findByLabelText('Servings'), { target: { value: '4' } })
+    history.back()
+    await screen.findByRole('dialog', { name: 'Discard changes?' })
+    expect(location.hash).toBe(entryHash)
   })
 })
