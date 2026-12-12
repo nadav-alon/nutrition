@@ -1,4 +1,7 @@
 import type { nutrition } from 'data-platform'
+import { showSnackbar } from 'household-ui/ui/Snackbar.tsx'
+import { undoAction } from '../undo-action.ts'
+import { mealTypeLabel } from '../log/meal-type-label.ts'
 import type { Day } from '../day.ts'
 import type { LogStore } from '../log/log-store.ts'
 import { rescaleNutrition } from '../log/rescale.ts'
@@ -37,5 +40,21 @@ export function logPicked(log: LogStore, picked: Picked, values: ConfirmValues):
     ...(picked.estimated && { estimated: true as const }),
     ...(picked.mlPerServing !== undefined && { mlPerServing: picked.mlPerServing }),
     ...values,
+  })
+}
+
+/** What the snackbar says after logging `name`, so every way of logging answers alike. */
+export function loggedText(name: string, mealType: ConfirmValues['mealType']): string {
+  return `Logged ${name} to ${mealTypeLabel(mealType)}`
+}
+
+/**
+ * Tells the user `picked` was logged under `values`' Meal Type, with an Undo that soft-deletes entry `id`. The
+ * snackbar outlives the step that logged, so an undo failure is reported on the snackbar, not in screen state.
+ */
+export function showLoggedWithUndo(log: LogStore, picked: Picked, values: ConfirmValues, id: nutrition.LogEntryId): void {
+  showSnackbar({
+    text: loggedText(picked.name, values.mealType),
+    action: undoAction(() => log.softDelete(id)),
   })
 }

@@ -17,13 +17,13 @@ import { estimatedMark } from '../foods/EstimatedMark.tsx'
 import { byName, matches } from '../foods/matches.ts'
 import { supportingLine } from '../foods/supporting-line.ts'
 import { errorMessage } from '../error-message.ts'
+import { undoAction } from '../undo-action.ts'
 import type { LogEntry, LogStore } from '../log/log-store.ts'
 import { guessMealType } from '../meal-type.ts'
-import { mealTypeLabel } from '../log/meal-type-label.ts'
 import { recents, type Recent } from '../log/recents.ts'
 import { ConfirmStep, type Picked } from './ConfirmStep.tsx'
 import { defaultConfirmValues } from './confirm-fields.tsx'
-import { logPicked } from './log-picked.ts'
+import { loggedText, logPicked } from './log-picked.ts'
 import type { ProductLookup } from '../open-food-facts/open-food-facts.ts'
 import { QuickEntryForm } from './QuickEntryForm.tsx'
 import { useStepHistory } from './use-step-history.ts'
@@ -199,7 +199,7 @@ export function LogScreen({ log, foods, items, day, now, onDone, onSaved, estima
     try {
       const values = defaultConfirmValues(day, now)
       const id = await logPicked(log, row.picked, values)
-      const text = `Logged ${row.name} to ${mealTypeLabel(values.mealType)}`
+      const text = loggedText(row.name, values.mealType)
       // The snackbar holds one action: the linked Item's next State when it has one, otherwise Undo.
       const itemId = row.picked.source.kind === 'food' ? foodsById.get(row.picked.source.foodId)?.itemId : undefined
       const item = itemId === undefined ? undefined : savedItems.find((candidate) => candidate.id === itemId)
@@ -218,7 +218,7 @@ export function LogScreen({ log, foods, items, day, now, onDone, onSaved, estima
                   void items.setState(item.id, next.state).catch(reportFailure('Could not update stock.'))
                 },
               }
-            : { label: 'Undo', onAction: () => void log.softDelete(id).catch(reportFailure('Could not undo.')) },
+            : undoAction(() => log.softDelete(id)),
       })
     } catch (err) {
       setActionError(errorMessage(err, 'Could not save.'))

@@ -12,7 +12,7 @@ import { MACROS, type MacroKey } from '../macros.ts'
 import { parseMlPerServing } from '../ml-per-serving.ts'
 import type { ProductLookup } from '../open-food-facts/open-food-facts.ts'
 import { newEntryInitial, useConfirmFields } from './confirm-fields.tsx'
-import { logPicked, type LogStepProps, type Picked } from './log-picked.ts'
+import { logPicked, showLoggedWithUndo, type LogStepProps, type Picked } from './log-picked.ts'
 
 type MacroText = Record<MacroKey, string>
 
@@ -214,7 +214,7 @@ export function QuickEntryForm({ log, foods, day, now, estimate, initialName, it
         await foods.softDelete(createdFood.current.id)
         createdFood.current = null
       }
-      await logPicked(log, picked, values)
+      showLoggedWithUndo(log, picked, values, await logPicked(log, picked, values))
       onSaved()
     } catch (err) {
       setError(errorMessage(err, 'Could not save.'))

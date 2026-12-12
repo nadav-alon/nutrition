@@ -425,6 +425,27 @@ describe('LogScreen confirm step', () => {
     expect(entriesOn(log, TODAY)[0]).toMatchObject({ estimated: true })
   })
 
+  it('acknowledges a confirm-step save with the relog snackbar, and Undo takes the entry back', async () => {
+    const { log, onDone } = await setup()
+    fireEvent.click(await screen.findByRole('button', { name: /^(?!Log ).*Schnitzel plate/ }))
+    pickMealType('Dinner')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(onDone).toHaveBeenCalled())
+    expect(await screen.findByText('Logged Schnitzel plate to Dinner')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(entriesOn(log, TODAY).filter((entry) => entry.eatenAt.getTime() === NOW.getTime())).toHaveLength(0))
+  })
+
+  it('reports a failed Undo of a confirm-step save on the snackbar', async () => {
+    const { log, onDone } = await setup()
+    vi.spyOn(log, 'softDelete').mockRejectedValue(new Error('offline'))
+    fireEvent.click(await screen.findByRole('button', { name: /^(?!Log ).*Schnitzel plate/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(onDone).toHaveBeenCalled())
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+    expect(await screen.findByText('offline')).toBeInTheDocument()
+  })
+
   it('logs a Food found by search', async () => {
     const { log, onDone } = await setup({ withRecents: false })
     fireEvent.input(screen.getByLabelText('Search foods'), { target: { value: 'canteen' } })
@@ -566,6 +587,17 @@ describe('LogScreen Quick Entry', () => {
         nutrition: { kcal: 190, proteinG: 1, carbsG: 50, fatG: 0.6 },
       }),
     ])
+  })
+
+  it('acknowledges a Quick Entry save with the relog snackbar, and Undo takes the entry back', async () => {
+    const { log, onDone } = await setup({ withRecents: false })
+    fillQuick('  Apple ', apple)
+    pickMealType('Dinner')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(onDone).toHaveBeenCalled())
+    expect(await screen.findByText('Logged Apple to Dinner')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(entriesOn(log, TODAY)).toHaveLength(0))
   })
 
   it('logs a Quick Entry drink with its ml per Serving, and leaves it off one that is not', async () => {
