@@ -19,6 +19,8 @@ import { expectKitCheckbox } from '../test/kit-checkbox.ts'
 import { expectMealType, expectMealTypeFills, pickMealType } from '../test/meal-type-field.ts'
 import { clearKitSearchBar, expectKitSearchBar } from '../test/kit-search-bar.ts'
 import type { ProductLookup } from '../open-food-facts/open-food-facts.ts'
+import { chooseInDiscardDialog, discardDialog } from '../test/discard-dialog.ts'
+import { closingTheTabIsWarned } from '../test/unload-warning.ts'
 import { LogScreen } from './LogScreen.tsx'
 
 const { grams, kcal } = nutrition
@@ -500,6 +502,27 @@ describe('LogScreen confirm step', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(onDone).toHaveBeenCalled())
     expect(entriesOn(log, day('2026-03-08'))).toHaveLength(1)
+  })
+
+  it('asks before Back discards typed input, and keeps it on Keep editing', async () => {
+    const { onDone } = await setup({ withRecents: false })
+    fillQuick('Apple', { kcal: '95', protein: '', carbs: '', fat: '' })
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(discardDialog()).toBeInTheDocument()
+    chooseInDiscardDialog('Keep editing')
+    expect(screen.getByLabelText('Name')).toHaveValue('Apple')
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    chooseInDiscardDialog('Discard')
+    expect(await screen.findByLabelText('Search foods')).toBeInTheDocument()
+    expect(onDone).not.toHaveBeenCalled()
+  })
+
+  it('warns on page unload only once something is typed', async () => {
+    await setup({ withRecents: false })
+    fireEvent.click(screen.getByRole('button', { name: 'Quick entry' }))
+    expect(closingTheTabIsWarned()).toBe(false)
+    fireEvent.input(screen.getByLabelText('Name'), { target: { value: 'Apple' } })
+    await waitFor(() => expect(closingTheTabIsWarned()).toBe(true))
   })
 
   it('goes back to choosing without logging', async () => {

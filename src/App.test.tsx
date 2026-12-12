@@ -326,6 +326,31 @@ describe('App routes', () => {
     expect(screen.queryByRole('heading', { name: 'Today' })).toBeNull()
   })
 
+  describe('leaving Quick Entry by the navigation with typed input', () => {
+    async function typeName() {
+      render(<App {...ports()} />)
+      fireEvent.click(await screen.findByRole('button', { name: 'Log' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Quick entry' }))
+      fireEvent.input(screen.getByLabelText('Name'), { target: { value: 'Apple' } })
+    }
+
+    it('asks before leaving, and keeps the entry on Keep editing', async () => {
+      await typeName()
+      fireEvent.click(screen.getByRole('link', { name: 'Foods' }))
+      expect(discardDialog()).toBeInTheDocument()
+      chooseInDiscardDialog('Keep editing')
+      expect(screen.getByLabelText('Name')).toHaveValue('Apple')
+      expect(location.hash).not.toBe('#/foods')
+    })
+
+    it('leaves on Discard', async () => {
+      await typeName()
+      fireEvent.click(screen.getByRole('link', { name: 'Foods' }))
+      chooseInDiscardDialog('Discard')
+      await waitFor(() => expect(location.hash).toBe('#/foods'))
+    })
+  })
+
   describe('leaving Targets by the navigation with unsaved input', () => {
     async function editProtein() {
       render(<App {...ports()} />)

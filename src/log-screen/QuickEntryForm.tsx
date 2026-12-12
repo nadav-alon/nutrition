@@ -11,6 +11,7 @@ import { findSameFood, type FoodFields, type Foods, type SavedFood } from '../fo
 import { MACROS, type MacroKey } from '../macros.ts'
 import { parseMlPerServing } from '../ml-per-serving.ts'
 import type { ProductLookup } from '../open-food-facts/open-food-facts.ts'
+import { useLeaveGuard } from '../use-leave-guard.tsx'
 import { newEntryInitial, useConfirmFields } from './confirm-fields.tsx'
 import { logPicked, type LogStepProps, type Picked } from './log-picked.ts'
 
@@ -79,7 +80,7 @@ export type QuickEntryFormProps = LogStepProps & {
  * with "Save as Food", saved as a Food first and logged as an entry of that Food.
  */
 export function QuickEntryForm({ log, foods, day, now, estimate, initialName, itemId, barcode, lookUpProduct, onSaved, onBack }: QuickEntryFormProps) {
-  const { values, fields } = useConfirmFields(newEntryInitial(day, now, estimate?.servings))
+  const { values, dirty: confirmDirty, fields } = useConfirmFields(newEntryInitial(day, now, estimate?.servings))
   const [name, setName] = useState(estimate?.name ?? initialName ?? '')
   const [macroText, setMacroText] = useState<MacroText>({
     kcal: estimate?.kcal ?? '',
@@ -132,6 +133,10 @@ export function QuickEntryForm({ log, foods, day, now, estimate, initialName, it
       current = false
     }
   }, [barcode, lookUpProduct])
+
+  const typed = JSON.stringify([name, macroText, saveAsFood, place, servingLabel, mlText, estimated])
+  const [start] = useState(typed)
+  const { leave, discardDialog } = useLeaveGuard(confirmDirty || typed !== start)
 
   const trimmedName = name.trim()
   const nameError = trimmedName === '' ? 'Enter a name.' : undefined
@@ -224,7 +229,7 @@ export function QuickEntryForm({ log, foods, day, now, estimate, initialName, it
 
   return (
     <main class="screen log-quick">
-      <BackArrow onClick={onBack} />
+      <BackArrow onClick={() => leave(onBack)} />
       <h2 class="screen-headline">Quick entry</h2>
       <form class="stack" onSubmit={handleSubmit}>
         <TextField
@@ -288,6 +293,7 @@ export function QuickEntryForm({ log, foods, day, now, estimate, initialName, it
           Save
         </Button>
       </form>
+      {discardDialog}
     </main>
   )
 }
