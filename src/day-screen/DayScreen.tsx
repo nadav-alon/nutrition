@@ -86,14 +86,8 @@ function MacroBar({ macro: { label, unit }, eaten: rawEaten, target, headlined =
       aria-valuemax={target}
       aria-valuetext={figures}
     >
-      {headlined ? (
-        <span>{`${label} ${eatenFigure}`}</span>
-      ) : (
-        <>
-          <span class="macro-name">{label}</span>
-          <span class="macro-figure">{shortFigure}</span>
-        </>
-      )}
+      <span class="macro-name">{label}</span>
+      <span class="macro-figure">{headlined ? eatenFigure : shortFigure}</span>
       {target === undefined || target <= 0 ? null : (
         <div aria-hidden="true">
           <ProgressIndicator variant="linear" label={label} value={eaten} max={target} exceeded={state === 'over'} />

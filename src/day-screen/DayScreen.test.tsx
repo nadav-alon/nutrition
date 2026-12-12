@@ -293,7 +293,8 @@ describe('DayScreen targets', () => {
   const bar = (name: string) => screen.getByRole('meter', { name })
   // Calories' visible text keeps to what was eaten: the headline carries what is left or over.
   const expectCaloriesReads = (figures: string) => {
-    expect(within(bar('Calories')).getByText(`Calories ${figures.split(' · ')[0]}`)).toBeInTheDocument()
+    expect(within(bar('Calories')).getByText('Calories')).toHaveClass('macro-name')
+    expect(within(bar('Calories')).getByText(figures.split(' · ')[0]!)).toHaveClass('macro-figure')
     expect(bar('Calories')).toHaveAttribute('aria-valuetext', figures)
   }
   const expectMacroReads = (name: string, figures: string, shortFigure: string) => {
@@ -406,7 +407,8 @@ describe('DayScreen robustness', () => {
     const targets = fakeTargetsPort()
     await targets.write({ kcal: kcal(0) })
     renderScreen({ targets })
-    expect(within(bar('Calories')).getByText('Calories 0 kcal eaten')).toBeInTheDocument()
+    expect(within(bar('Calories')).getByText('Calories')).toHaveClass('macro-name')
+    expect(within(bar('Calories')).getByText('0 kcal eaten')).toHaveClass('macro-figure')
     expect(bar('Calories').querySelector('[role="progressbar"]')).toBeNull()
   })
 
