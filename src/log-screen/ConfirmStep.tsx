@@ -7,7 +7,7 @@ import { errorMessage } from '../error-message.ts'
 import { rescaleNutrition } from '../log/rescale.ts'
 import { servings as toServings } from '../log/servings.ts'
 import { newEntryInitial, useConfirmFields } from './confirm-fields.tsx'
-import { logPicked, type LogStepProps, type Picked } from './log-picked.ts'
+import { logPicked, showLoggedWithUndo, type LogStepProps, type Picked } from './log-picked.ts'
 
 export type { Picked }
 
@@ -28,7 +28,7 @@ export function ConfirmStep({ log, picked, day, now, onSaved, onBack }: ConfirmS
     setSaving(true)
     setError(null)
     try {
-      await logPicked(log, picked, values)
+      showLoggedWithUndo(log, picked, values, await logPicked(log, picked, values))
       onSaved()
     } catch (err) {
       setError(errorMessage(err, 'Could not save.'))
