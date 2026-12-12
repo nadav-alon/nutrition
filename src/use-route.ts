@@ -41,19 +41,33 @@ export function useRoute(today: Day): {
   const shown = useRef({ hash: location.hash, state: history.state as unknown })
   // Set while a traversal the Member has agreed to is in flight, so the guard lets it land.
   const agreed = useRef(false)
+  // Where a guarded traversal was headed, to be taken once the Member discards.
+  const target = useRef<{ hash: string; state: unknown } | null>(null)
   useEffect(() => {
     const onChange = () => {
       const guard = exitGuard.current
       if (guard && !agreed.current && location.hash !== shown.current.hash) {
         // History moved under a screen with unsaved changes: put its entry back, then ask.
+        const headed = { hash: location.hash, state: history.state as unknown }
         history.pushState(shown.current.state, '', shown.current.hash)
         guard.ask(() => {
           agreed.current = true
+          target.current = headed
           history.back()
         })
         return
       }
-      if (location.hash !== shown.current.hash) agreed.current = false
+      if (location.hash !== shown.current.hash) {
+        // The agreed traversal has landed.
+        agreed.current = false
+        target.current = null
+      } else if (agreed.current && target.current) {
+        // A Forward traversal's entry was dropped when the screen's was put back, so going back landed on the
+        // screen again: re-create the entry the Member was headed to, and stop agreeing.
+        history.pushState(target.current.state, '', target.current.hash)
+        agreed.current = false
+        target.current = null
+      }
       shown.current = { hash: location.hash, state: history.state }
       setHash(location.hash)
     }
@@ -86,6 +100,7 @@ export function useRoute(today: Day): {
     if (from !== undefined && accepts(parseRoute(from))) {
       // The screen chose to finish, so the traversal is not one for its guard to turn back.
       agreed.current = true
+      target.current = null
       history.back()
     } else go(fallback)
   }
