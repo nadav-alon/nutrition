@@ -44,7 +44,7 @@ export function LogEntryScreen({ store, entry, onDone, onSaved }: LogEntryScreen
 
   const edit: LogEntryEdit = values ? editOf(values, entry) : {}
   const canSave = values !== undefined && Object.keys(edit).length > 0
-  const { leave, discardDialog } = useLeaveGuard(dirty)
+  const { leave, discardDialog } = useLeaveGuard(dirty, { guardsRouter: true })
 
   /** Runs one action at a time: owns both in-flight flags, and re-opens the screen if the action fails. */
   async function runExclusive(action: () => Promise<void>, fallbackMessage: string) {

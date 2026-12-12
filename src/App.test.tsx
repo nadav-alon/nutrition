@@ -15,6 +15,7 @@ import { fakeSettingsPort } from './settings/fake-settings-port.ts'
 import { fakeWaterLog } from './water/fake-water-log.ts'
 import { fakeTargetsPort } from './targets/fake-targets-port.ts'
 import { expectOneBackInAppBar } from './test/render-in-app-bar.tsx'
+import { chooseInDiscardDialog, discardDialog } from './test/discard-dialog.ts'
 
 const today = dayOf(new Date())
 
@@ -619,3 +620,52 @@ describe('Sync chip', () => {
     await waitFor(() => expect(health.created.map((point) => point.entry.name)).toEqual(['Before', 'While off', 'Also while off']))
   })
 })
+
+describe("App unsaved-changes guard", () => {
+  async function openDirtyEntry() {
+    const p = ports();
+    await p.log.create({
+      name: "Toast",
+      source: { kind: "quick" },
+      nutrition: {
+        kcal: nutrition.kcal(100),
+        proteinG: nutrition.grams(3),
+        carbsG: nutrition.grams(20),
+        fatG: nutrition.grams(1),
+      },
+      servings: servings(1),
+      mealType: "breakfast",
+      eatenAt: new Date(),
+    });
+    render(<App {...p} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Toast/ }));
+    fireEvent.input(await screen.findByLabelText("Servings"), {
+      target: { value: "2" },
+    });
+  }
+
+  it("asks before a navigation destination leaves a dirty Log Entry, and stays when told to keep editing", async () => {
+    await openDirtyEntry();
+    const entryHash = location.hash;
+    fireEvent.click(screen.getByRole("link", { name: "Foods" }));
+    expect(discardDialog()).toBeInTheDocument();
+    expect(location.hash).toBe(entryHash);
+    chooseInDiscardDialog("Keep editing");
+    expect(screen.getByLabelText("Servings")).toHaveValue(2);
+    expect(location.hash).toBe(entryHash);
+  });
+
+  it("goes to the destination once the Member discards", async () => {
+    await openDirtyEntry();
+    fireEvent.click(screen.getByRole("link", { name: "Targets" }));
+    chooseInDiscardDialog("Discard");
+    await waitFor(() => expect(location.hash).toBe("#/targets"));
+  });
+
+  it("does not ask when nothing is unsaved", async () => {
+    const p = ports();
+    render(<App {...p} />);
+    fireEvent.click(screen.getByRole("link", { name: "Foods" }));
+    expect(location.hash).toBe("#/foods");
+  });
+});

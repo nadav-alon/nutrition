@@ -26,6 +26,7 @@ import { useNow } from './use-now.ts'
 import { useRefusalSnackbar } from './use-refusal-snackbar.ts'
 import { useRoute } from './use-route.ts'
 import { addItemLink } from './catalogue-add-item-link.ts'
+import { guardedExit } from './exit-guard.ts'
 import { url } from './url.ts'
 import Restaurant from '~icons/material-symbols/restaurant'
 import Target from '~icons/material-symbols/target'
@@ -60,7 +61,7 @@ export function App({ log: store, foods, items, targets, settings, water: waterL
   return (
     <TopAppBar title={titleOf(route, now)}>
       <AccountAction />
-      <Navigation destinations={destinations} active={activeDestination(route)} onSelect={(key) => go(routeFor(key, today))} />
+      <Navigation destinations={destinations} active={activeDestination(route)} onSelect={(key) => guardedExit(() => go(routeFor(key, today)))} />
       {route.name === 'day' && (
         <DayScreen
           log={log}
