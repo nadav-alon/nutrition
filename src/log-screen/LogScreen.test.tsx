@@ -578,6 +578,16 @@ describe('LogScreen Quick Entry', () => {
     ])
   })
 
+  it('acknowledges a Quick Entry save with the relog snackbar, and Undo takes the entry back', async () => {
+    const { log, onDone } = await setup({ withRecents: false })
+    fillQuick('  Apple ', apple)
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(onDone).toHaveBeenCalled())
+    expect(await screen.findByText('Logged Apple to Lunch')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(entriesOn(log, TODAY)).toHaveLength(0))
+  })
+
   it('logs a Quick Entry drink with its ml per Serving, and leaves it off one that is not', async () => {
     const { log, onDone } = await setup({ withRecents: false })
     fillQuick('Juice', apple)
