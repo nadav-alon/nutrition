@@ -257,6 +257,25 @@ main.screen.sign-in p {
   cursor: pointer;
 }
 
+/* The Hydration section's heading, preset buttons and list sit 8dp apart. */
+.day-screen .hydration {
+  display: flex;
+  flex-direction: column;
+  gap: var(--md-sys-spacing-2);
+}
+
+/* The preset buttons wrap, 8dp apart, so their 48dp targets never touch. */
+.day-screen .hydration-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--md-sys-spacing-2);
+}
+
+/* The Other form's floating label overhangs the field's top edge by about 8dp, so the presets above end 8dp from the label on the section's gap alone. This extra 8dp puts 16dp of clear space before the label. */
+.day-screen .hydration form {
+  margin-block-start: var(--md-sys-spacing-2);
+}
+
 .day-screen .hydration-title {
   flex: 1;
 }

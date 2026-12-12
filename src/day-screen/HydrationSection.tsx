@@ -83,7 +83,7 @@ export function HydrationSection({ water, settings, now, day, targetMl, drinksMl
   }
 
   return (
-    <section aria-label="Hydration">
+    <section aria-label="Hydration" class="hydration">
       <h3 class="ui-section-heading">
         <button
           type="button"
@@ -111,7 +111,7 @@ export function HydrationSection({ water, settings, now, day, targetMl, drinksMl
         </ul>
       ) : null}
       {sizes === null ? null : (
-        <div>
+        <div class="hydration-presets">
           <Button variant="tonal" onClick={() => void tryLogWater(sizes.glassMl)}>{`Glass ${sizes.glassMl} ml`}</Button>
           <Button variant="tonal" onClick={() => void tryLogWater(sizes.bottleMl)}>{`Bottle ${sizes.bottleMl} ml`}</Button>
           <Button variant="tonal" onClick={() => setAsking(true)}>Other</Button>
@@ -119,6 +119,7 @@ export function HydrationSection({ water, settings, now, day, targetMl, drinksMl
       )}
       {asking ? (
         <form
+          class="stack"
           onSubmit={(event) => {
             event.preventDefault()
             if (otherMl === undefined) return
