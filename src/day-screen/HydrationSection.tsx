@@ -84,17 +84,18 @@ export function HydrationSection({ water, settings, now, day, targetMl, drinksMl
 
   return (
     <section aria-label="Hydration">
-      <button
-        type="button"
-        class="hydration-toggle ui-state-layer"
-        aria-expanded={listing}
-        aria-label={`Hydration ${line}`}
-        onClick={() => setListing(!listing)}
-      >
-        <span class="ui-section-heading">Hydration</span>
-        <span class="hydration-total">{line}</span>
-        <Icon symbol={listing ? ExpandLess : ExpandMore} />
-      </button>
+      <h3 class="ui-section-heading">
+        <button
+          type="button"
+          class="hydration-toggle ui-state-layer"
+          aria-expanded={listing}
+          onClick={() => setListing(!listing)}
+        >
+          <span class="hydration-title">Hydration</span>{' '}
+          <span class="hydration-total">{line}</span>
+          <Icon symbol={listing ? ExpandLess : ExpandMore} />
+        </button>
+      </h3>
       {loadError === null ? null : <p>{loadError}</p>}
       {sizesError === null ? null : <p>{sizesError}</p>}
       {listing ? (

@@ -230,8 +230,9 @@ main.screen.sign-in p {
   align-items: baseline;
 }
 
-/* A Meal Type's subtotal: supporting text, quieter than its name. */
-.day-screen .meal-subtotal {
+/* A Meal Type's subtotal and the Hydration total: supporting text, quieter than its name. */
+.day-screen .meal-subtotal,
+.day-screen .hydration-total {
   color: var(--md-sys-color-on-surface-variant);
   font-size: var(--md-sys-typescale-body-medium-size);
   line-height: var(--md-sys-typescale-body-medium-line-height);
@@ -256,16 +257,8 @@ main.screen.sign-in p {
   cursor: pointer;
 }
 
-.day-screen .hydration-toggle .ui-section-heading {
+.day-screen .hydration-title {
   flex: 1;
-}
-
-.day-screen .hydration-total {
-  color: var(--md-sys-color-on-surface-variant);
-  font-size: var(--md-sys-typescale-body-medium-size);
-  line-height: var(--md-sys-typescale-body-medium-line-height);
-  font-weight: var(--md-sys-typescale-body-medium-weight);
-  letter-spacing: var(--md-sys-typescale-body-medium-tracking);
 }
 
 /* The four nutrition facts as a grid, four across: labels quiet above, values in on-surface. */

@@ -141,7 +141,7 @@ describe('DayScreen entries', () => {
     const name = (await screen.findByRole('heading', { name: /Breakfast/ })).firstElementChild!
     expect(name).toHaveTextContent('Breakfast')
     expect(name).not.toHaveAttribute('class')
-    const subtotal = cssRule('.day-screen .meal-subtotal')
+    const subtotal = cssRule('.day-screen .meal-subtotal,\n.day-screen .hydration-total')
     expect(subtotal).toContain('color: var(--md-sys-color-on-surface-variant)')
     for (const property of ['size', 'line-height', 'weight', 'tracking']) {
       expect(subtotal).toContain(`var(--md-sys-typescale-body-medium-${property})`)
@@ -839,12 +839,11 @@ describe('DayScreen hydration', () => {
     expect(await screen.findByRole('button', { name: 'Hydration 1.2 / 2.5 L' })).toBeInTheDocument()
   })
 
-  it('shows the Hydration heading as a section heading with the total beside it', async () => {
+  it('shows Hydration as a heading containing the toggle button, with the total beside it', async () => {
     renderHydration()
     const toggle = await screen.findByRole('button', { name: 'Hydration 0 L' })
-    expect(within(toggle).getByText('Hydration')).toHaveClass('ui-section-heading')
-    expect(within(toggle).getByText('0 L')).toHaveClass('hydration-total')
-    expect(toggle).toHaveClass('hydration-toggle', 'ui-state-layer')
+    expect(screen.getByRole('heading', { name: /Hydration/ })).toContainElement(toggle)
+    expect(within(toggle).getByText('0 L')).toBeInTheDocument()
   })
 
   it('logs a glass in one tap, and Undo removes it', async () => {
