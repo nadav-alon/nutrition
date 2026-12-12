@@ -55,7 +55,7 @@ main.screen.sign-in p {
   letter-spacing: var(--md-sys-typescale-body-large-tracking);
 }
 
-/* The Day summary: a filled card with calories left as its headline. */
+/* The Day summary: a filled card, with calories left as its headline when there is a Calories Target. */
 .day-summary {
   display: flex;
   flex-direction: column;
@@ -87,7 +87,7 @@ main.screen.sign-in p {
   letter-spacing: var(--md-sys-typescale-label-medium-tracking);
 }
 
-/* Protein, Carbs and Fat side by side under the headline. */
+/* Protein, Carbs and Fat side by side under the Calories row. */
 .macro-row {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
