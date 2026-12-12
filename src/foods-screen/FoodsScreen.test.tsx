@@ -187,6 +187,17 @@ describe('FoodsScreen add', () => {
     expect(await listed(foods)).toEqual([expect.objectContaining({ name: 'Cola', mlPerServing: 330 })])
   })
 
+  it('shows every message when Save is tapped on an empty form', async () => {
+    const foods = fakeFoods()
+    const add = vi.spyOn(foods, 'add')
+    renderInAppBar(<Foods foods={foods} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Add food' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(screen.getByText('Enter a name.')).toBeInTheDocument()
+    expect(screen.getAllByText('Enter a number, zero or more.')).toHaveLength(4)
+    expect(add).not.toHaveBeenCalled()
+  })
+
   it('blocks saving an ml per Serving that is not above zero', async () => {
     const foods = fakeFoods()
     const add = vi.spyOn(foods, 'add')
@@ -326,7 +337,7 @@ describe('FoodsScreen edit', () => {
     fill('Name', '')
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(screen.getByLabelText('Name')).toBeInvalid()
-    expect(screen.getByRole('alert')).toHaveTextContent('Name is required.')
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a name.')
     expect(edit).not.toHaveBeenCalled()
   })
 })

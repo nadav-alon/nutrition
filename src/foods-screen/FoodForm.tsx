@@ -9,6 +9,7 @@ import { BackArrow } from '../BackArrow.tsx'
 import { errorMessage } from '../error-message.ts'
 import { showDeletedWithUndo } from '../show-deleted-with-undo.ts'
 import { useLeaveGuard } from '../use-leave-guard.tsx'
+import { MACRO_ERROR, NAME_ERROR } from '../food-field-errors.ts'
 import { MACROS, type MacroKey } from '../macros.ts'
 import { parseMlPerServing } from '../ml-per-serving.ts'
 import type { FoodChanges, FoodFields, FoodItem, Foods, SavedFood } from '../foods/foods.ts'
@@ -70,11 +71,11 @@ export function FoodForm({ foods, food, items, onDone }: FoodFormProps) {
   /** The message for each field that cannot be saved, or the Food the fields stand for when all can. */
   function parse(): { errors: Errors } | { fields: FoodFields } {
     const found: Errors = {}
-    if (draft.name.trim() === '') found.name = 'Name is required.'
+    if (draft.name.trim() === '') found.name = NAME_ERROR
     for (const { key } of MACROS) {
       const text = draft.macros[key].trim()
       const value = Number(text)
-      if (badInput[key] === true || text === '' || !Number.isFinite(value) || value < 0) found[key] = 'Enter a number, zero or more.'
+      if (badInput[key] === true || text === '' || !Number.isFinite(value) || value < 0) found[key] = MACRO_ERROR
     }
     const ml = parseMlPerServing(draft.mlPerServing, badInput.mlPerServing === true)
     if ('error' in ml) found.mlPerServing = ml.error
