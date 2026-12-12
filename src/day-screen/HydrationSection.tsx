@@ -4,7 +4,10 @@ import { showSnackbar } from 'household-ui/ui/Snackbar.tsx'
 import { Button } from 'household-ui/ui/Button.tsx'
 import { TextField } from 'household-ui/ui/TextField.tsx'
 import { IconButton } from 'household-ui/ui/IconButton.tsx'
+import { Icon } from 'household-ui/ui/Icon.tsx'
 import { ListRow } from 'household-ui/ui/ListRow.tsx'
+import ExpandLess from '~icons/material-symbols/expand-less'
+import ExpandMore from '~icons/material-symbols/expand-more'
 import Delete from '~icons/material-symbols/delete'
 import { dayEnd, dayStart, defaultEatenTime, type Day } from '../day.ts'
 import { errorMessage } from '../error-message.ts'
@@ -81,7 +84,18 @@ export function HydrationSection({ water, settings, now, day, targetMl, drinksMl
 
   return (
     <section aria-label="Hydration">
-      <button type="button" aria-expanded={listing} onClick={() => setListing(!listing)}>{`Hydration ${line}`}</button>
+      <h3 class="ui-section-heading">
+        <button
+          type="button"
+          class="hydration-toggle ui-state-layer"
+          aria-expanded={listing}
+          onClick={() => setListing(!listing)}
+        >
+          <span class="hydration-title">Hydration</span>{' '}
+          <span class="hydration-total">{line}</span>
+          <Icon symbol={listing ? ExpandLess : ExpandMore} />
+        </button>
+      </h3>
       {loadError === null ? null : <p>{loadError}</p>}
       {sizesError === null ? null : <p>{sizesError}</p>}
       {listing ? (

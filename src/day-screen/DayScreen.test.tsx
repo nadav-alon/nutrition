@@ -141,7 +141,7 @@ describe('DayScreen entries', () => {
     const name = (await screen.findByRole('heading', { name: /Breakfast/ })).firstElementChild!
     expect(name).toHaveTextContent('Breakfast')
     expect(name).not.toHaveAttribute('class')
-    const subtotal = cssRule('.day-screen .meal-subtotal')
+    const subtotal = cssRule('.day-screen .meal-subtotal,\n.day-screen .hydration-total')
     expect(subtotal).toContain('color: var(--md-sys-color-on-surface-variant)')
     for (const property of ['size', 'line-height', 'weight', 'tracking']) {
       expect(subtotal).toContain(`var(--md-sys-typescale-body-medium-${property})`)
@@ -836,15 +836,22 @@ describe('DayScreen hydration', () => {
     const water = fakeWaterLog()
     await water.create({ amountMl: nutrition.milliliters(1200), drankAt: NOW })
     renderHydration({ targets, water })
-    expect(await screen.findByText('Hydration 1.2 / 2.5 L')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Hydration 1.2 / 2.5 L' })).toBeInTheDocument()
+  })
+
+  it('shows Hydration as a heading containing the toggle button, with the total beside it', async () => {
+    renderHydration()
+    const toggle = await screen.findByRole('button', { name: 'Hydration 0 L' })
+    expect(screen.getByRole('heading', { name: /Hydration/ })).toContainElement(toggle)
+    expect(within(toggle).getByText('0 L')).toBeInTheDocument()
   })
 
   it('logs a glass in one tap, and Undo removes it', async () => {
     renderHydration()
     fireEvent.click(await screen.findByRole('button', { name: 'Glass 200 ml' }))
-    expect(await screen.findByText('Hydration 0.2 L')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Hydration 0.2 L' })).toBeInTheDocument()
     fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
-    expect(await screen.findByText('Hydration 0 L')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Hydration 0 L' })).toBeInTheDocument()
   })
 })
 
@@ -854,7 +861,7 @@ describe('DayScreen hydration, Other amount', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Other' }))
     fireEvent.input(screen.getByLabelText('Amount (ml)'), { target: { value: '330' } })
     fireEvent.click(screen.getByRole('button', { name: 'Add water' }))
-    expect(await screen.findByText('Hydration 0.33 L')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Hydration 0.33 L' })).toBeInTheDocument()
   })
 
   it('does not log an amount that is not a positive number', async () => {
@@ -873,7 +880,7 @@ describe('DayScreen hydration, the day\'s water entries', () => {
     render(<Harness water={water} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Hydration 1.15 L' }))
     fireEvent.click(screen.getByRole('button', { name: 'Delete 946 ml' }))
-    expect(await screen.findByText('Hydration 0.2 L')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Hydration 0.2 L' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Delete 946 ml' })).not.toBeInTheDocument()
   })
 
@@ -881,7 +888,7 @@ describe('DayScreen hydration, the day\'s water entries', () => {
     const water = fakeWaterLog()
     await water.create({ amountMl: nutrition.milliliters(200), drankAt: NOW })
     render(<Harness water={water} />)
-    expect(await screen.findByText('Hydration 0.2 L')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Hydration 0.2 L' })).toBeInTheDocument()
     expect(screen.getByText('Nothing logged this day.')).toBeInTheDocument()
   })
 })
@@ -893,16 +900,16 @@ describe('DayScreen hydration, drinks', () => {
     const water = fakeWaterLog()
     await water.create({ amountMl: nutrition.milliliters(200), drankAt: NOW })
     render(<Harness log={log} water={water} />)
-    expect(await screen.findByText('Hydration 0.86 L')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Hydration 0.86 L' })).toBeInTheDocument()
   })
 
   it('follows an edit of a drink entry\'s Servings', async () => {
     const log = fakeLogStore()
     await log.create({ ...entry('Cola', 'snack', 15), servings: servings(2), mlPerServing: nutrition.milliliters(330) })
     render(<Harness log={log} />)
-    expect(await screen.findByText('Hydration 0.66 L')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Hydration 0.66 L' })).toBeInTheDocument()
     const [cola] = await log.recent(1)
     await log.update(cola!, { servings: servings(3) })
-    expect(await screen.findByText('Hydration 0.99 L')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Hydration 0.99 L' })).toBeInTheDocument()
   })
 })
