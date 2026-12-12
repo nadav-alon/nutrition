@@ -482,15 +482,15 @@ describe('TargetsScreen', () => {
       }
     })
 
-    it("points to the Day's Sync chip once the switch is on, and not while it is off", async () => {
+    it("points to the Day's Sync button once the switch is on, and not while it is off", async () => {
       const settings = fakeSettingsPort()
       renderScreen({ settings })
       await screen.findByRole('switch', { name: 'Push to Google Health' })
-      expect(screen.queryByText(/under a Sync chip on the Day/)).not.toBeInTheDocument()
+      expect(screen.queryByText(/under a Sync button/)).not.toBeInTheDocument()
       fireEvent.click(screen.getByRole('switch'))
-      expect(await screen.findByText(/Log Entries push after each save; any that can't wait under a Sync chip on the Day/)).toBeInTheDocument()
+      expect(await screen.findByText(/Log Entries are pushed after each save\. Any that could not be pushed wait on the Day, under a Sync button/)).toBeInTheDocument()
       fireEvent.click(screen.getByRole('switch'))
-      await waitFor(() => expect(screen.queryByText(/under a Sync chip on the Day/)).not.toBeInTheDocument())
+      await waitFor(() => expect(screen.queryByText(/under a Sync button/)).not.toBeInTheDocument())
     })
 
     it('is drawn as the kit switch, with a track around its input', async () => {
