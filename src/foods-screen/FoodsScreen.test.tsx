@@ -344,11 +344,12 @@ describe('FoodsScreen delete', () => {
     return foods
   }
 
-  it('places Delete by the shared rule that keeps it more than 16px from Save, hugging its label', async () => {
+  it('places Delete by the shared rule that keeps it more than 16px from Save, at the end edge on wide windows', async () => {
     await opened()
     const wrapper = screen.getByRole('button', { name: 'Delete' }).parentElement
     expect(wrapper).toHaveClass('destructive-action')
     expect(wrapper?.parentElement).toHaveClass('food-form')
+    expect(matchesWideRule(wrapper as Element)).toBe(true)
     expect(cssRule('.destructive-action')).toMatch(/margin-block-start:\s*(?:1[7-9]|[2-9]\d|\d{3,})px/)
   })
 

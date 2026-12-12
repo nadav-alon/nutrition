@@ -296,7 +296,7 @@ main.screen.sign-in p {
   letter-spacing: var(--md-sys-typescale-label-small-tracking);
 }
 
-/* Delete, on the Log Entry and the Food form alike, hugs its label and sits well clear of Save, so a tap meant for Save cannot land on it. */
+/* A destructive action sits well clear of Save, so a tap meant for Save cannot land on it. */
 .destructive-action {
   margin-block-start: 48px;
 }
@@ -308,6 +308,11 @@ main.screen.sign-in p {
   .log-screen > .ui-button,
   .food-form > .ui-button,
   .log-entry > .ui-button {
+    align-self: flex-end;
+  }
+
+  /* A destructive action's wrapper sits at the end of the column, level with Save, as its Button did before it was wrapped. */
+  .destructive-action {
     align-self: flex-end;
   }
 
