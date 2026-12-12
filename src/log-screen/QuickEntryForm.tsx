@@ -8,7 +8,7 @@ import type { EstimateLink } from '../estimate-link.ts'
 import { BackArrow } from '../BackArrow.tsx'
 import { errorMessage } from '../error-message.ts'
 import { findSameFood, type FoodFields, type Foods, type SavedFood } from '../foods/foods.ts'
-import { NAME_ERROR } from '../food-field-errors.ts'
+import { MACRO_ERROR, NAME_ERROR } from '../food-field-errors.ts'
 import { MACROS, type MacroKey } from '../macros.ts'
 import { parseMlPerServing } from '../ml-per-serving.ts'
 import type { ProductLookup } from '../open-food-facts/open-food-facts.ts'
@@ -19,10 +19,10 @@ type MacroText = Record<MacroKey, string>
 
 /** The message for a macro's text, or undefined when it is a number of zero or more. */
 function macroError(text: string): string | undefined {
-  if (text.trim() === '') return 'Enter a number.'
+  if (text.trim() === '') return MACRO_ERROR
   const value = Number(text)
-  if (!Number.isFinite(value)) return 'Enter a number.'
-  if (value < 0) return 'Must not be negative.'
+  if (!Number.isFinite(value)) return MACRO_ERROR
+  if (value < 0) return MACRO_ERROR
   return undefined
 }
 
