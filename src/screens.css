@@ -296,8 +296,8 @@ main.screen.sign-in p {
   letter-spacing: var(--md-sys-typescale-label-small-tracking);
 }
 
-/* Delete sits well clear of Save, so a tap meant for Save cannot land on it. */
-.log-entry-delete {
+/* Delete, on the Log Entry and the Food form alike, hugs its label and sits well clear of Save, so a tap meant for Save cannot land on it. */
+.destructive-action {
   margin-block-start: 48px;
 }
 

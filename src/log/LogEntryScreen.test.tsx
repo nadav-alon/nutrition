@@ -247,7 +247,7 @@ describe('LogEntryScreen delete', () => {
   })
 
   it('sits more than 16px from Save', () => {
-    expect(cssRule('.log-entry-delete')).toMatch(/margin-block-start:\s*(?:1[7-9]|[2-9]\d|\d{3,})px/)
+    expect(cssRule('.destructive-action')).toMatch(/margin-block-start:\s*(?:1[7-9]|[2-9]\d|\d{3,})px/)
   })
 })
 

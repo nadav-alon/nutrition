@@ -90,7 +90,7 @@ export function LogEntryScreen({ store, entry, onDone, onSaved }: LogEntryScreen
           Save
         </Button>
       </form>
-      <div class="log-entry-delete">
+      <div class="destructive-action">
         <Button variant="text" destructive disabled={busy} onClick={handleDelete}>
           Delete
         </Button>
