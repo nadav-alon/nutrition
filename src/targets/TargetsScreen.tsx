@@ -29,7 +29,7 @@ interface TargetField {
   readonly fieldLabel: string
 }
 
-/** The form's fields, in order: the macros, then the daily hydration Target in ml. Every Target may be left empty, and its label says so. */
+/** The Target fields, in order: the macros, then the daily hydration Target in ml. Every Target may be left empty, and its label says so. */
 const FIELDS: readonly TargetField[] = [...MACROS, { key: 'hydrationMl', fieldLabel: 'Hydration (ml)' }].map(({ key, fieldLabel }) => ({
   key,
   fieldLabel: `${fieldLabel} (optional)`,
@@ -117,7 +117,7 @@ export type TargetsScreenProps = {
 
 /**
  * Sets the Member's daily Targets; a field left empty means no Target for that macro. Also edits the
- * glass and bottle sizes, and hosts the Push to Google Health switch.
+ * Glass and Bottle sizes in their own Water buttons section of the same form, and hosts the Push to Google Health switch.
  */
 export function TargetsScreen({ targets: port, settings }: TargetsScreenProps) {
   const waterHeadingId = useId()
