@@ -1,0 +1,2 @@
+/** The wording both Food-fields forms (Food form, Quick Entry) use for the same mistakes. */
+export const NAME_ERROR = 'Enter a name.'

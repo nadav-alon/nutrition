@@ -8,6 +8,7 @@ import type { EstimateLink } from '../estimate-link.ts'
 import { BackArrow } from '../BackArrow.tsx'
 import { errorMessage } from '../error-message.ts'
 import { findSameFood, type FoodFields, type Foods, type SavedFood } from '../foods/foods.ts'
+import { NAME_ERROR } from '../food-field-errors.ts'
 import { MACROS, type MacroKey } from '../macros.ts'
 import { parseMlPerServing } from '../ml-per-serving.ts'
 import type { ProductLookup } from '../open-food-facts/open-food-facts.ts'
@@ -134,7 +135,7 @@ export function QuickEntryForm({ log, foods, day, now, estimate, initialName, it
   }, [barcode, lookUpProduct])
 
   const trimmedName = name.trim()
-  const nameError = trimmedName === '' ? 'Enter a name.' : undefined
+  const nameError = trimmedName === '' ? NAME_ERROR : undefined
   const macroErrors: Record<MacroKey, string | undefined> = {
     kcal: macroError(macroText.kcal),
     proteinG: macroError(macroText.proteinG),
