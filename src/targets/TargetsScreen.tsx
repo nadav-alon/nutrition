@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useId, useRef, useState } from 'preact/hooks'
 import type { JSX } from 'preact'
 import type { SettingsPort, WaterSizes } from '../settings/settings-port.ts'
 import type { Targets, TargetsPort } from './targets-port.ts'
@@ -8,6 +8,7 @@ import { showSnackbar } from 'household-ui/ui/Snackbar.tsx'
 import { useLeaveGuard } from '../use-leave-guard.tsx'
 import { StatusScreen } from '../StatusScreen.tsx'
 import { MACROS } from '../macros.ts'
+import { SectionHeading } from 'household-ui/ui/SectionHeading.tsx'
 import { TextField } from 'household-ui/ui/TextField.tsx'
 import { nutrition } from 'data-platform'
 
@@ -28,8 +29,11 @@ interface TargetField {
   readonly fieldLabel: string
 }
 
-/** The form's fields, in order: the macros, then the daily hydration Target in ml. */
-const FIELDS: readonly TargetField[] = [...MACROS, { key: 'hydrationMl', fieldLabel: 'Hydration (ml)' }]
+/** The Target fields, in order: the macros, then the daily hydration Target in ml. Every Target may be left empty, and its label says so. */
+const FIELDS: readonly TargetField[] = [...MACROS, { key: 'hydrationMl', fieldLabel: 'Hydration (ml)' }].map(({ key, fieldLabel }) => ({
+  key,
+  fieldLabel: `${fieldLabel} (optional)`,
+}))
 
 /** A glass or bottle size the form edits, kept in Nutrition Settings rather than with the Targets. */
 type SizeKey = keyof WaterSizes
@@ -113,9 +117,10 @@ export type TargetsScreenProps = {
 
 /**
  * Sets the Member's daily Targets; a field left empty means no Target for that macro. Also edits the
- * glass and bottle sizes, and hosts the Push to Google Health switch.
+ * Glass and Bottle sizes in their own Water buttons section of the same form, and hosts the Push to Google Health switch.
  */
 export function TargetsScreen({ targets: port, settings }: TargetsScreenProps) {
+  const waterHeadingId = useId()
   const [draft, setDraft] = useState<Draft>(blankDraft)
   /** The fields as last loaded or saved, which unsaved changes are measured against. */
   const [saved, setSaved] = useState<Draft>(blankDraft)
@@ -219,29 +224,41 @@ export function TargetsScreen({ targets: port, settings }: TargetsScreenProps) {
     }
   }
 
+  function renderField({ key, fieldLabel }: { readonly key: FieldKey; readonly fieldLabel: string }) {
+    return (
+      <TextField
+        key={key}
+        label={fieldLabel}
+        type="number"
+        inputMode="decimal"
+        value={draft[key]}
+        error={errors[key]}
+        onInput={(event) => {
+          const { value, validity } = event.currentTarget
+          setBadInput((previous) => {
+            const next = { ...previous }
+            if (value === '' && validity.badInput) next[key] = true
+            else delete next[key]
+            return next
+          })
+          setDraft({ ...current, [key]: value })
+        }}
+      />
+    )
+  }
+
   return (
     <main class="screen targets">
       <form class="stack" noValidate onSubmit={handleSubmit}>
-        {ALL_FIELDS.map(({ key, fieldLabel }) => (
-          <TextField
-            key={key}
-            label={fieldLabel}
-            type="number"
-            inputMode="decimal"
-            value={draft[key]}
-            error={errors[key]}
-            onInput={(event) => {
-              const { value, validity } = event.currentTarget
-              setBadInput((previous) => {
-                const next = { ...previous }
-                if (value === '' && validity.badInput) next[key] = true
-                else delete next[key]
-                return next
-              })
-              setDraft({ ...current, [key]: value })
-            }}
-          />
-        ))}
+        {FIELDS.map(renderField)}
+        <section class="stack" aria-labelledby={waterHeadingId}>
+          <hr class="section-divider" />
+          <SectionHeading level={2} id={waterHeadingId}>
+            Water buttons
+          </SectionHeading>
+          <p>Sets how much the Glass and Bottle buttons on the Day add. These are sizes, not Targets.</p>
+          {SIZE_FIELDS.map(renderField)}
+        </section>
         {saveError !== null && <p role="alert">{saveError}</p>}
         {portError !== null && <p role="alert">{portError}</p>}
         <Button type="submit" variant="filled" disabled={saving || !dirty}>

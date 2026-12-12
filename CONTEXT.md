@@ -79,3 +79,6 @@ _Avoid_: beverage
 **Hydration Target**:
 The Member's optional daily goal for water, in ml, set with the other Targets. The Day's hydration, Water Entries plus Drinks, is shown against it.
 _Avoid_: water goal
+
+**Water buttons**:
+The Glass and Bottle buttons on the Day, each adding a Water Entry of a size in ml. The Member sets the sizes on the Targets screen under a Water buttons heading; they are sizes, not Targets.
