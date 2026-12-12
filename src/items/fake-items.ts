@@ -1,15 +1,16 @@
+import { toBarcodes, type BarcodeSeed } from './barcode-seed.ts'
 import { core } from 'data-platform'
 import type { ItemState, Items, SavedItem } from './items.ts'
 import { byName } from '../foods/matches.ts'
 
 /** An in-memory `Items` the test fills with `seed`. */
 export interface FakeItems extends Items {
-  /** Adds a live Item called `name`, with `barcode` when given and `state` (enough by default), and returns its id. */
   /** Holds back what `watch` delivers, as a real store does before its first snapshot, until `release`. */
   hold(): void
   /** Delivers the Items to every watcher, and from now on straight away. */
   release(): void
-  seed(name: string, barcode?: core.Barcode, state?: ItemState): core.ItemId
+  /** Adds a live Item called `name`, with `barcode` (one or several) when given and `state` (enough by default), and returns its id. */
+  seed(name: string, barcode?: BarcodeSeed, state?: ItemState): core.ItemId
 }
 
 /** An in-memory `Items`, for tests of everything that reads the Household's Catalogue Items. */
@@ -31,7 +32,8 @@ export function fakeItems(): FakeItems {
     },
     seed(name, barcode, state = 'enough') {
       const id = core.itemId(`item-${saved.length + 1}`)
-      saved.push({ id, name, state, ...(barcode !== undefined && { barcode }) })
+      const barcodes = toBarcodes(barcode)
+      saved.push({ id, name, state, ...(barcodes.length > 0 && { barcodes }) })
       notify()
       return id
     },

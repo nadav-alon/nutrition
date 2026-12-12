@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { toBarcodes } from './barcode-seed.ts'
 import { afterAll } from 'vitest'
 import { core } from 'data-platform'
 import { memberEmulator } from '../test/emulator.ts'
@@ -16,7 +17,7 @@ itemsContract('firestoreItems', async () => {
     items: firestoreItems(db),
     async seed(name, barcode, state = 'enough') {
       const id = core.itemId(`item-${++counter}`)
-      await emulator.seed(`items/${id}`, { name, state, ...(barcode !== undefined && { barcodes: [barcode] }) })
+      await emulator.seed(`items/${id}`, { name, state, ...(barcode !== undefined && { barcodes: toBarcodes(barcode) }) })
       return id
     },
   }

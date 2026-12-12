@@ -1,3 +1,4 @@
+import type { BarcodeSeed } from './barcode-seed.ts'
 import { describe, expect, it } from 'vitest'
 import { core } from 'data-platform'
 import type { ItemState, Items, SavedItem } from './items.ts'
@@ -14,7 +15,7 @@ export function listed(items: Items, ready: (list: readonly SavedItem[]) => bool
 }
 
 /** The behaviour every `Items` adapter keeps; `open` returns one over an empty Household, and `seed` adds a live Item to it. */
-export function itemsContract(name: string, open: () => Promise<{ items: Items; seed: (name: string, barcode?: core.Barcode, state?: ItemState) => Promise<core.ItemId> }>) {
+export function itemsContract(name: string, open: () => Promise<{ items: Items; seed: (name: string, barcode?: BarcodeSeed, state?: ItemState) => Promise<core.ItemId> }>) {
   describe(`${name} as Items`, () => {
     it('lists nothing for a Household with no Items', async () => {
       const { items } = await open()
@@ -31,13 +32,13 @@ export function itemsContract(name: string, open: () => Promise<{ items: Items; 
       ])
     })
 
-    it("lists an Item's first barcode, and none for an Item without one", async () => {
+    it("lists all of an Item's barcodes in order, and none for an Item without one", async () => {
       const { items, seed } = await open()
       const bare = await seed('Apples')
-      const coded = await seed('Protein drink', core.barcode('7290000000001'))
+      const coded = await seed('Protein drink', [core.barcode('7290000000001'), core.barcode('7290000000002')])
       expect(await listed(items, (list) => list.length === 2)).toEqual([
         { id: bare, name: 'Apples', state: 'enough' },
-        { id: coded, name: 'Protein drink', state: 'enough', barcode: '7290000000001' },
+        { id: coded, name: 'Protein drink', state: 'enough', barcodes: ['7290000000001', '7290000000002'] },
       ])
     })
 

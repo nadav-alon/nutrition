@@ -19,6 +19,6 @@ export function firestoreItems(db: Firestore): Items {
 }
 
 function savedItem(id: SavedItem['id'], item: { name: string; state: SavedItem['state']; barcodes?: readonly core.Barcode[] }): SavedItem {
-  const [barcode] = item.barcodes ?? []
-  return { id, name: item.name, state: item.state, ...(barcode !== undefined && { barcode }) }
+  const barcodes = item.barcodes ?? []
+  return { id, name: item.name, state: item.state, ...(barcodes.length > 0 && { barcodes }) }
 }
