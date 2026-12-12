@@ -456,7 +456,7 @@ describe('TargetsScreen', () => {
       await screen.findByRole('switch', { name: 'Push to Google Health' })
       expect(screen.queryByText(/under a Sync button/)).not.toBeInTheDocument()
       fireEvent.click(screen.getByRole('switch'))
-      expect(await screen.findByText(/Log Entries are pushed after each save. Any that could not be pushed wait on the Day, under a Sync button/)).toBeInTheDocument()
+      expect(await screen.findByText(/Log Entries are pushed after each save\. Any that could not be pushed wait on the Day, under a Sync button/)).toBeInTheDocument()
       fireEvent.click(screen.getByRole('switch'))
       await waitFor(() => expect(screen.queryByText(/under a Sync button/)).not.toBeInTheDocument())
     })
