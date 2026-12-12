@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useId, useRef, useState } from 'preact/hooks'
 import type { JSX } from 'preact'
 import type { SettingsPort, WaterSizes } from '../settings/settings-port.ts'
 import type { Targets, TargetsPort } from './targets-port.ts'
@@ -8,6 +8,7 @@ import { showSnackbar } from 'household-ui/ui/Snackbar.tsx'
 import { useLeaveGuard } from '../use-leave-guard.tsx'
 import { StatusScreen } from '../StatusScreen.tsx'
 import { MACROS } from '../macros.ts'
+import { SectionHeading } from 'household-ui/ui/SectionHeading.tsx'
 import { TextField } from 'household-ui/ui/TextField.tsx'
 import { nutrition } from 'data-platform'
 
@@ -116,6 +117,7 @@ export type TargetsScreenProps = {
  * glass and bottle sizes, and hosts the Push to Google Health switch.
  */
 export function TargetsScreen({ targets: port, settings }: TargetsScreenProps) {
+  const waterHeadingId = useId()
   const [draft, setDraft] = useState<Draft>(blankDraft)
   /** The fields as last loaded or saved, which unsaved changes are measured against. */
   const [saved, setSaved] = useState<Draft>(blankDraft)
@@ -219,29 +221,41 @@ export function TargetsScreen({ targets: port, settings }: TargetsScreenProps) {
     }
   }
 
+  function renderField({ key, fieldLabel }: { readonly key: FieldKey; readonly fieldLabel: string }) {
+    return (
+      <TextField
+        key={key}
+        label={fieldLabel}
+        type="number"
+        inputMode="decimal"
+        value={draft[key]}
+        error={errors[key]}
+        onInput={(event) => {
+          const { value, validity } = event.currentTarget
+          setBadInput((previous) => {
+            const next = { ...previous }
+            if (value === '' && validity.badInput) next[key] = true
+            else delete next[key]
+            return next
+          })
+          setDraft({ ...current, [key]: value })
+        }}
+      />
+    )
+  }
+
   return (
     <main class="screen targets">
       <form class="stack" noValidate onSubmit={handleSubmit}>
-        {ALL_FIELDS.map(({ key, fieldLabel }) => (
-          <TextField
-            key={key}
-            label={fieldLabel}
-            type="number"
-            inputMode="decimal"
-            value={draft[key]}
-            error={errors[key]}
-            onInput={(event) => {
-              const { value, validity } = event.currentTarget
-              setBadInput((previous) => {
-                const next = { ...previous }
-                if (value === '' && validity.badInput) next[key] = true
-                else delete next[key]
-                return next
-              })
-              setDraft({ ...current, [key]: value })
-            }}
-          />
-        ))}
+        {FIELDS.map(renderField)}
+        <section class="stack" aria-labelledby={waterHeadingId}>
+          <hr class="section-divider" />
+          <SectionHeading level={2} id={waterHeadingId}>
+            Water buttons
+          </SectionHeading>
+          <p>Sets how much the Glass and Bottle buttons on the Day add. These are sizes, not Targets.</p>
+          {SIZE_FIELDS.map(renderField)}
+        </section>
         {saveError !== null && <p role="alert">{saveError}</p>}
         {portError !== null && <p role="alert">{portError}</p>}
         <Button type="submit" variant="filled" disabled={saving || !dirty}>

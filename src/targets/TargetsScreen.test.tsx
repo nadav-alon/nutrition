@@ -85,6 +85,17 @@ describe('TargetsScreen', () => {
   })
 
   describe('glass and bottle sizes', () => {
+    it('sit under their own Water buttons heading, apart from the Targets, with a line saying what they set', async () => {
+      renderScreen()
+      const section = await screen.findByRole('region', { name: 'Water buttons' })
+      expect(within(section).getByRole('heading', { name: 'Water buttons', level: 2 })).toBeInTheDocument()
+      expect(within(section).getByLabelText('Glass (ml)')).toBeInTheDocument()
+      expect(within(section).getByLabelText('Bottle (ml)')).toBeInTheDocument()
+      expect(within(section).getByText(/Glass and Bottle buttons on the Day/)).toBeInTheDocument()
+      expect(within(section).queryByLabelText('Hydration (ml)')).not.toBeInTheDocument()
+      expect(section.closest('form')).not.toBeNull()
+    })
+
     it('are prefilled in ml, defaulting when the Member has set none', async () => {
       const settings = fakeSettingsPort()
       await settings.setWaterSizes({ glassMl: nutrition.milliliters(250), bottleMl: nutrition.milliliters(750) })
