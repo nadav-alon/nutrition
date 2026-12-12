@@ -56,11 +56,18 @@ describe('LogEntryScreen', () => {
 
   it('rescales the Nutrition grid live as Servings change, and restores it while Servings are invalid', async () => {
     await setup()
+    const expectGrid = (kcal: string, protein: string, carbs: string, fat: string) => {
+      expect(screen.getByText(kcal)).toBeInTheDocument()
+      for (const grams of [protein, carbs, fat]) expect(screen.getByText(grams, { selector: 'dd' })).toBeInTheDocument()
+    }
     fireEvent.input(screen.getByLabelText('Servings'), { target: { value: '3' } })
-    expect(screen.getByText('1300 kcal')).toBeInTheDocument()
-    expect(screen.getByText('60 g', { selector: 'dd' })).toBeInTheDocument()
-    fireEvent.input(screen.getByLabelText('Servings'), { target: { value: '0' } })
-    expect(screen.getByText('650 kcal')).toBeInTheDocument()
+    expectGrid('1300 kcal', '60 g', '140 g', '50 g')
+    for (const invalid of ['0', '']) {
+      fireEvent.input(screen.getByLabelText('Servings'), { target: { value: invalid } })
+      expectGrid('650 kcal', '30 g', '70 g', '25 g')
+      fireEvent.input(screen.getByLabelText('Servings'), { target: { value: '3' } })
+      expectGrid('1300 kcal', '60 g', '140 g', '50 g')
+    }
   })
 
   it('marks an estimated entry Estimated beside its headline, and a measured one not', async () => {

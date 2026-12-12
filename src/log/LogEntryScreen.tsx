@@ -35,7 +35,7 @@ function editOf(values: ConfirmValues, entry: LogEntry): LogEntryEdit {
   }
 }
 
-/** One logged entry: its snapshot name and totals read-only, with servings, Meal Type and eaten time editable. */
+/** One logged entry: its snapshot name and Nutrition (rescaled live to the Servings being edited), with servings, Meal Type and eaten time editable. */
 export function LogEntryScreen({ store, entry, onDone, onSaved }: LogEntryScreenProps) {
   const { values, servings, dirty, fields } = useConfirmFields(confirmInitialOf(entry))
   const [error, setError] = useState<string | null>(null)
