@@ -326,6 +326,46 @@ describe('App routes', () => {
     expect(screen.queryByRole('heading', { name: 'Today' })).toBeNull()
   })
 
+  describe('leaving a Food form or a Log Entry by the navigation with unsaved input', () => {
+    it('asks before leaving an edited Food, and leaves on Discard', async () => {
+      const p = ports()
+      const id = await p.foods.add({
+        name: 'Apple',
+        estimated: false,
+        perServing: { kcal: nutrition.kcal(95), proteinG: nutrition.grams(0), carbsG: nutrition.grams(25), fatG: nutrition.grams(0) },
+      })
+      location.hash = `#/foods/${id}`
+      render(<App {...p} />)
+      fireEvent.input(await screen.findByDisplayValue('Apple'), { target: { value: 'Pear' } })
+      fireEvent.click(screen.getByRole('link', { name: 'Targets' }))
+      expect(discardDialog()).toBeInTheDocument()
+      expect(location.hash).toBe(`#/foods/${id}`)
+      chooseInDiscardDialog('Discard')
+      await waitFor(() => expect(location.hash).toBe('#/targets'))
+    })
+
+    it('asks before leaving an edited Log Entry, and stays on Keep editing', async () => {
+      const p = ports()
+      const entry = await p.log.create({
+        name: 'Toast',
+        source: { kind: 'quick' },
+        nutrition: { kcal: nutrition.kcal(100), proteinG: nutrition.grams(1), carbsG: nutrition.grams(2), fatG: nutrition.grams(3) },
+        servings: servings(1),
+        mealType: 'breakfast',
+        eatenAt: new Date(),
+      })
+      render(<App {...p} />)
+      fireEvent.click(await screen.findByText('Toast'))
+      fireEvent.input(await screen.findByLabelText(/Servings/), { target: { value: '2' } })
+      fireEvent.click(screen.getByRole('link', { name: 'Targets' }))
+      expect(discardDialog()).toBeInTheDocument()
+      chooseInDiscardDialog('Keep editing')
+      expect(screen.getByLabelText(/Servings/)).toHaveValue(2)
+      expect(location.hash).not.toBe('#/targets')
+      void entry
+    })
+  })
+
   describe('leaving Quick Entry by the navigation with typed input', () => {
     async function typeName() {
       render(<App {...ports()} />)
