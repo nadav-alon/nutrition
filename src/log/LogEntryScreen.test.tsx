@@ -54,6 +54,15 @@ describe('LogEntryScreen', () => {
     expect(screen.getAllByRole('spinbutton')).toEqual([screen.getByLabelText('Servings')])
   })
 
+  it('rescales the Nutrition grid live as Servings change, and restores it while Servings are invalid', async () => {
+    await setup()
+    fireEvent.input(screen.getByLabelText('Servings'), { target: { value: '3' } })
+    expect(screen.getByText('1300 kcal')).toBeInTheDocument()
+    expect(screen.getByText('60 g', { selector: 'dd' })).toBeInTheDocument()
+    fireEvent.input(screen.getByLabelText('Servings'), { target: { value: '0' } })
+    expect(screen.getByText('650 kcal')).toBeInTheDocument()
+  })
+
   it('marks an estimated entry Estimated beside its headline, and a measured one not', async () => {
     const view = await setup({ ...schnitzel, estimated: true })
     expect(screen.getByText('Estimated')).toHaveClass('estimated-mark')
