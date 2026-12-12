@@ -178,7 +178,7 @@ export function TargetsScreen({ targets: port, settings }: TargetsScreenProps) {
     )
   }, [settings])
 
-  useLeaveGuard(dirty)
+  const { discardDialog } = useLeaveGuard(dirty, { guardsRouter: true })
 
   if (!targetsLoaded || !sizesLoaded) {
     return portError !== null ? (
@@ -249,6 +249,7 @@ export function TargetsScreen({ targets: port, settings }: TargetsScreenProps) {
         </Button>
       </form>
       <GoogleHealthSwitch settings={settings} />
+      {discardDialog}
     </main>
   )
 }

@@ -14,6 +14,7 @@ import { servings } from './log/servings.ts'
 import { fakeSettingsPort } from './settings/fake-settings-port.ts'
 import { fakeWaterLog } from './water/fake-water-log.ts'
 import { fakeTargetsPort } from './targets/fake-targets-port.ts'
+import { chooseInDiscardDialog, discardDialog } from './test/discard-dialog.ts'
 import { expectOneBackInAppBar } from './test/render-in-app-bar.tsx'
 import { chooseInDiscardDialog, discardDialog, noDialogOpen } from './test/discard-dialog.ts'
 
@@ -323,6 +324,39 @@ describe('App routes', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Targets' }))
     expect(location.hash).toBe('#/targets')
     expect(screen.queryByRole('heading', { name: 'Today' })).toBeNull()
+  })
+
+  describe('leaving Targets by the navigation with unsaved input', () => {
+    async function editProtein() {
+      render(<App {...ports()} />)
+      fireEvent.click(screen.getByRole('link', { name: 'Targets' }))
+      fireEvent.input(await screen.findByLabelText(/Protein/), { target: { value: '150' } })
+    }
+
+    it('asks before leaving, and stays with the input on Keep editing', async () => {
+      await editProtein()
+      fireEvent.click(screen.getByRole('link', { name: 'Foods' }))
+      expect(discardDialog()).toBeInTheDocument()
+      expect(location.hash).toBe('#/targets')
+      chooseInDiscardDialog('Keep editing')
+      expect(screen.getByLabelText(/Protein/)).toHaveValue(150)
+      expect(location.hash).toBe('#/targets')
+    })
+
+    it('leaves on Discard', async () => {
+      await editProtein()
+      fireEvent.click(screen.getByRole('link', { name: 'Foods' }))
+      chooseInDiscardDialog('Discard')
+      await waitFor(() => expect(location.hash).toBe('#/foods'))
+    })
+
+    it('leaves without asking when nothing is unsaved', async () => {
+      render(<App {...ports()} />)
+      fireEvent.click(screen.getByRole('link', { name: 'Targets' }))
+      await screen.findByLabelText(/Protein/)
+      fireEvent.click(screen.getByRole('link', { name: 'Foods' }))
+      expect(location.hash).toBe('#/foods')
+    })
   })
 
   it.each(['Foods', 'Targets'])('goes back from %s to the Day that was being viewed, by the system back', async (name) => {
