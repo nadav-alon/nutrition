@@ -9,6 +9,7 @@ import { showDeletedWithUndo } from '../show-deleted-with-undo.ts'
 import { useConfirmFields, type ConfirmInitial, type ConfirmValues } from '../log-screen/confirm-fields.tsx'
 import type { LogEntry, LogEntryEdit, LogStore } from './log-store.ts'
 import { toLocalInput } from './local-datetime.ts'
+import { rescaleNutrition } from './rescale.ts'
 import { useLeaveGuard } from '../use-leave-guard.tsx'
 
 export interface LogEntryScreenProps {
@@ -34,14 +35,16 @@ function editOf(values: ConfirmValues, entry: LogEntry): LogEntryEdit {
   }
 }
 
-/** One logged entry: its snapshot name and totals read-only, with servings, Meal Type and eaten time editable. */
+/** One logged entry: its snapshot name and Nutrition (rescaled live to the Servings being edited), with servings, Meal Type and eaten time editable. */
 export function LogEntryScreen({ store, entry, onDone, onSaved }: LogEntryScreenProps) {
-  const { values, dirty, fields } = useConfirmFields(confirmInitialOf(entry))
+  const { values, servings, dirty, fields } = useConfirmFields(confirmInitialOf(entry))
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   // Set synchronously, so a second submit in the same tick sees it before `busy` has rendered.
   const inFlight = useRef(false)
 
+  // The grid follows the Servings being typed; while that field is invalid it keeps the saved totals.
+  const shown = servings ? rescaleNutrition(entry.nutrition, entry.servings, servings) : entry.nutrition
   const edit: LogEntryEdit = values ? editOf(values, entry) : {}
   const canSave = values !== undefined && Object.keys(edit).length > 0
   const { leave, discardDialog } = useLeaveGuard(dirty, { guardsRouter: true })
@@ -82,7 +85,7 @@ export function LogEntryScreen({ store, entry, onDone, onSaved }: LogEntryScreen
         <h2 class="screen-headline">{entry.name}</h2>
         {estimatedMark(entry.estimated)}
       </div>
-      <NutritionGrid nutrition={entry.nutrition} />
+      <NutritionGrid nutrition={shown} />
       <form class="stack" onSubmit={handleSubmit}>
         {fields}
         {error !== null && <p role="alert">{error}</p>}
