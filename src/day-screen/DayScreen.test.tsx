@@ -897,6 +897,7 @@ describe('DayScreen hydration, spacing', () => {
     render(<Harness />)
     fireEvent.click(await screen.findByRole('button', { name: 'Other' }))
     expect(screen.getByLabelText('Amount (ml)').closest('form')).toHaveClass('stack')
+    expect(cssRule('.day-screen .hydration form')).toContain('margin-block-start: var(--md-sys-spacing-2)')
   })
 })
 

@@ -271,6 +271,11 @@ main.screen.sign-in p {
   gap: var(--md-sys-spacing-2);
 }
 
+/* The Other form's floating label overhangs the field's top edge by about 8dp, so the presets above end 8dp from the label on the section's gap alone. This extra 8dp puts 16dp of clear space before the label. */
+.day-screen .hydration form {
+  margin-block-start: var(--md-sys-spacing-2);
+}
+
 .day-screen .hydration-title {
   flex: 1;
 }
