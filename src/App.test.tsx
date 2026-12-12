@@ -325,6 +325,104 @@ describe('App routes', () => {
     expect(screen.queryByRole('heading', { name: 'Today' })).toBeNull()
   })
 
+  describe('leaving a Food form or a Log Entry by the navigation with unsaved input', () => {
+    it('asks before leaving an edited Food, and leaves on Discard', async () => {
+      const p = ports()
+      const id = await p.foods.add({
+        name: 'Apple',
+        estimated: false,
+        perServing: { kcal: nutrition.kcal(95), proteinG: nutrition.grams(0), carbsG: nutrition.grams(25), fatG: nutrition.grams(0) },
+      })
+      location.hash = `#/foods/${id}`
+      render(<App {...p} />)
+      fireEvent.input(await screen.findByDisplayValue('Apple'), { target: { value: 'Pear' } })
+      fireEvent.click(screen.getByRole('link', { name: 'Targets' }))
+      expect(discardDialog()).toBeInTheDocument()
+      expect(location.hash).toBe(`#/foods/${id}`)
+      chooseInDiscardDialog('Discard')
+      await waitFor(() => expect(location.hash).toBe('#/targets'))
+    })
+
+    it('asks before leaving an edited Log Entry, and stays on Keep editing', async () => {
+      const p = ports()
+      const entry = await p.log.create({
+        name: 'Toast',
+        source: { kind: 'quick' },
+        nutrition: { kcal: nutrition.kcal(100), proteinG: nutrition.grams(1), carbsG: nutrition.grams(2), fatG: nutrition.grams(3) },
+        servings: servings(1),
+        mealType: 'breakfast',
+        eatenAt: new Date(),
+      })
+      render(<App {...p} />)
+      fireEvent.click(await screen.findByText('Toast'))
+      fireEvent.input(await screen.findByLabelText(/Servings/), { target: { value: '2' } })
+      fireEvent.click(screen.getByRole('link', { name: 'Targets' }))
+      expect(discardDialog()).toBeInTheDocument()
+      chooseInDiscardDialog('Keep editing')
+      expect(screen.getByLabelText(/Servings/)).toHaveValue(2)
+      expect(location.hash).not.toBe('#/targets')
+      void entry
+    })
+  })
+
+  describe('leaving Quick Entry by the navigation with typed input', () => {
+    async function typeName() {
+      render(<App {...ports()} />)
+      fireEvent.click(await screen.findByRole('button', { name: 'Log' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Quick entry' }))
+      fireEvent.input(screen.getByLabelText('Name'), { target: { value: 'Apple' } })
+    }
+
+    it('asks before leaving, and keeps the entry on Keep editing', async () => {
+      await typeName()
+      fireEvent.click(screen.getByRole('link', { name: 'Foods' }))
+      expect(discardDialog()).toBeInTheDocument()
+      chooseInDiscardDialog('Keep editing')
+      expect(screen.getByLabelText('Name')).toHaveValue('Apple')
+      expect(location.hash).not.toBe('#/foods')
+    })
+
+    it('leaves on Discard', async () => {
+      await typeName()
+      fireEvent.click(screen.getByRole('link', { name: 'Foods' }))
+      chooseInDiscardDialog('Discard')
+      await waitFor(() => expect(location.hash).toBe('#/foods'))
+    })
+  })
+
+  describe('leaving Targets by the navigation with unsaved input', () => {
+    async function editProtein() {
+      render(<App {...ports()} />)
+      fireEvent.click(screen.getByRole('link', { name: 'Targets' }))
+      fireEvent.input(await screen.findByLabelText(/Protein/), { target: { value: '150' } })
+    }
+
+    it('asks before leaving, and stays with the input on Keep editing', async () => {
+      await editProtein()
+      fireEvent.click(screen.getByRole('link', { name: 'Foods' }))
+      expect(discardDialog()).toBeInTheDocument()
+      expect(location.hash).toBe('#/targets')
+      chooseInDiscardDialog('Keep editing')
+      expect(screen.getByLabelText(/Protein/)).toHaveValue(150)
+      expect(location.hash).toBe('#/targets')
+    })
+
+    it('leaves on Discard', async () => {
+      await editProtein()
+      fireEvent.click(screen.getByRole('link', { name: 'Foods' }))
+      chooseInDiscardDialog('Discard')
+      await waitFor(() => expect(location.hash).toBe('#/foods'))
+    })
+
+    it('leaves without asking when nothing is unsaved', async () => {
+      render(<App {...ports()} />)
+      fireEvent.click(screen.getByRole('link', { name: 'Targets' }))
+      await screen.findByLabelText(/Protein/)
+      fireEvent.click(screen.getByRole('link', { name: 'Foods' }))
+      expect(location.hash).toBe('#/foods')
+    })
+  })
+
   it.each(['Foods', 'Targets'])('goes back from %s to the Day that was being viewed, by the system back', async (name) => {
     location.hash = `#/day/${previousDay(today)}`
     render(<App {...ports()} />)

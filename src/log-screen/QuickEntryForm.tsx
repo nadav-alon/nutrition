@@ -12,6 +12,7 @@ import { MACRO_ERROR, NAME_ERROR } from '../food-field-errors.ts'
 import { MACROS, type MacroKey } from '../macros.ts'
 import { parseMlPerServing } from '../ml-per-serving.ts'
 import type { ProductLookup } from '../open-food-facts/open-food-facts.ts'
+import { useLeaveGuard } from '../use-leave-guard.tsx'
 import { newEntryInitial, useConfirmFields } from './confirm-fields.tsx'
 import { logPicked, showLoggedWithUndo, type LogStepProps, type Picked } from './log-picked.ts'
 
@@ -79,7 +80,7 @@ export type QuickEntryFormProps = LogStepProps & {
  * with "Save as Food", saved as a Food first and logged as an entry of that Food.
  */
 export function QuickEntryForm({ log, foods, day, now, estimate, initialName, itemId, barcode, lookUpProduct, onSaved, onBack }: QuickEntryFormProps) {
-  const { values, fields } = useConfirmFields(newEntryInitial(day, now, estimate?.servings))
+  const { values, dirty: confirmDirty, fields } = useConfirmFields(newEntryInitial(day, now, estimate?.servings))
   const [name, setName] = useState(estimate?.name ?? initialName ?? '')
   const [macroText, setMacroText] = useState<MacroText>({
     kcal: estimate?.kcal ?? '',
@@ -119,6 +120,8 @@ export function QuickEntryForm({ log, foods, day, now, estimate, initialName, it
       (product) => {
         if (!current) return
         if (product === undefined) return setLookup('unknown')
+        // A prefill the Member did not type is not unsaved input: the form it makes is the new starting point.
+        rebaseOnPrefill.current = latestSnapshot.current === initialSnapshot.current
         // The Member's own typing wins over what arrives late: only a field still as it started is filled.
         setName((typed) => (typed === startName.current ? product.name : typed))
         setMacroText((typed) => Object.fromEntries(MACROS.map(({ key }) => [key, typed[key] === '' ? product.perServing[key] : typed[key]])) as MacroText)
@@ -132,6 +135,20 @@ export function QuickEntryForm({ log, foods, day, now, estimate, initialName, it
       current = false
     }
   }, [barcode, lookUpProduct])
+
+  const formSnapshot = JSON.stringify([name, macroText, saveAsFood, place, servingLabel, mlText, mlBadInput, estimated])
+  const latestSnapshot = useRef(formSnapshot)
+  latestSnapshot.current = formSnapshot
+  /** The form as it started, or as an untouched form was left by a late prefill; unsaved input is whatever differs from it. */
+  const initialSnapshot = useRef(formSnapshot)
+  /** Set when a late prefill landed on a form the Member had not touched. */
+  const rebaseOnPrefill = useRef(false)
+  // Taken in the render the prefill lands in, so the guard never sees the prefilled form against the old start.
+  if (lookup === 'found' && rebaseOnPrefill.current) {
+    rebaseOnPrefill.current = false
+    initialSnapshot.current = formSnapshot
+  }
+  const { leave, discardDialog } = useLeaveGuard(confirmDirty || formSnapshot !== initialSnapshot.current, { guardsRouter: true })
 
   const trimmedName = name.trim()
   const nameError = trimmedName === '' ? NAME_ERROR : undefined
@@ -224,7 +241,7 @@ export function QuickEntryForm({ log, foods, day, now, estimate, initialName, it
 
   return (
     <main class="screen log-quick">
-      <BackArrow onClick={onBack} />
+      <BackArrow onClick={() => leave(onBack)} />
       <h2 class="screen-headline">Quick entry</h2>
       <form class="stack" onSubmit={handleSubmit}>
         <TextField
@@ -288,6 +305,7 @@ export function QuickEntryForm({ log, foods, day, now, estimate, initialName, it
           Save
         </Button>
       </form>
+      {discardDialog}
     </main>
   )
 }

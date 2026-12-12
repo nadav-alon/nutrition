@@ -19,6 +19,8 @@ import { expectKitCheckbox } from '../test/kit-checkbox.ts'
 import { expectMealType, expectMealTypeFills, pickMealType } from '../test/meal-type-field.ts'
 import { clearKitSearchBar, expectKitSearchBar } from '../test/kit-search-bar.ts'
 import type { ProductLookup } from '../open-food-facts/open-food-facts.ts'
+import { chooseInDiscardDialog, discardDialog, noDialogOpen } from '../test/discard-dialog.ts'
+import { closingTheTabIsWarned } from '../test/unload-warning.ts'
 import { LogScreen } from './LogScreen.tsx'
 
 const { grams, kcal } = nutrition
@@ -523,6 +525,27 @@ describe('LogScreen confirm step', () => {
     expect(entriesOn(log, day('2026-03-08'))).toHaveLength(1)
   })
 
+  it('asks before Back discards typed input, and keeps it on Keep editing', async () => {
+    const { onDone } = await setup({ withRecents: false })
+    fillQuick('Apple', { kcal: '95', protein: '', carbs: '', fat: '' })
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(discardDialog()).toBeInTheDocument()
+    chooseInDiscardDialog('Keep editing')
+    expect(screen.getByLabelText('Name')).toHaveValue('Apple')
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    chooseInDiscardDialog('Discard')
+    expect(await screen.findByLabelText('Search foods')).toBeInTheDocument()
+    expect(onDone).not.toHaveBeenCalled()
+  })
+
+  it('warns on page unload only once something is typed', async () => {
+    await setup({ withRecents: false })
+    fireEvent.click(screen.getByRole('button', { name: 'Quick entry' }))
+    expect(closingTheTabIsWarned()).toBe(false)
+    fireEvent.input(screen.getByLabelText('Name'), { target: { value: 'Apple' } })
+    await waitFor(() => expect(closingTheTabIsWarned()).toBe(true))
+  })
+
   it('goes back to choosing without logging', async () => {
     const { log, onDone } = await setup()
     fireEvent.click(await screen.findByRole('button', { name: /^(?!Log ).*Toast/ }))
@@ -630,6 +653,16 @@ describe('LogScreen Quick Entry', () => {
     expect(screen.getByText('Enter a number above zero, or leave empty.')).toBeInTheDocument()
     expect(onDone).not.toHaveBeenCalled()
     expect(entriesOn(log, TODAY)).toEqual([])
+  })
+
+  it('asks before Back discards ml text the number input could not parse, with nothing else typed', async () => {
+    await setup({ withRecents: false })
+    fireEvent.click(screen.getByRole('button', { name: 'Quick entry' }))
+    const input = screen.getByLabelText('ml per Serving (optional)')
+    Object.defineProperty(input, 'validity', { value: { badInput: true }, configurable: true })
+    fireEvent.input(input, { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(discardDialog()).toBeInTheDocument()
   })
 
   it('blocks saving an empty name with a message', async () => {
@@ -1413,6 +1446,21 @@ describe('LogScreen Food prefilled from a barcode', () => {
     await openItem(async () => Promise.reject(new TypeError('offline')))
     expect(await screen.findByText('Could not reach Open Food Facts.')).toBeInTheDocument()
     expect(screen.getByLabelText('Calories (kcal)')).toHaveValue(null)
+  })
+
+  it('lets Back leave without asking when only the late prefill filled the form', async () => {
+    await openItem(known)
+    await waitFor(() => expect(screen.getByLabelText('Name')).toHaveValue('Yotvata PRO'))
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(noDialogOpen()).toBe(true)
+  })
+
+  it('still asks before Back once the Member types after the prefill', async () => {
+    await openItem(known)
+    await waitFor(() => expect(screen.getByLabelText('Name')).toHaveValue('Yotvata PRO'))
+    fireEvent.input(screen.getByLabelText('Name'), { target: { value: 'Mine' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(discardDialog()).toBeInTheDocument()
   })
 
   it('does not look anything up for an Item without a barcode', async () => {
