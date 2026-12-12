@@ -73,6 +73,18 @@ describe('TargetsScreen', () => {
     await waitFor(() => expect(stored(port)).toEqual({ proteinG: 150 }))
   })
 
+  it('saves with every Target empty, which stores no Targets', async () => {
+    const port = fakeTargetsPort()
+    renderScreen({ port })
+    await screen.findByLabelText('Calories (kcal) (optional)')
+    type('Calories (kcal) (optional)', '2000')
+    save()
+    await waitFor(() => expect(stored(port)).toEqual({ kcal: 2000 }))
+    type('Calories (kcal) (optional)', '')
+    save()
+    await waitFor(() => expect(stored(port)).toEqual({}))
+  })
+
   it('blocks saving a hydration Target of zero', async () => {
     const port = fakeTargetsPort()
     const write = vi.spyOn(port, 'write')
@@ -84,7 +96,7 @@ describe('TargetsScreen', () => {
     expect(write).not.toHaveBeenCalled()
   })
 
-  it('marks every Target optional and leaves the water button sizes unmarked', async () => {
+  it('marks every Target optional and leaves the Water buttons sizes unmarked', async () => {
     renderScreen()
     for (const label of ['Calories (kcal)', 'Protein (g)', 'Carbs (g)', 'Fat (g)', 'Hydration (ml)']) {
       expect(await screen.findByLabelText(`${label} (optional)`)).toBeInTheDocument()
@@ -93,7 +105,7 @@ describe('TargetsScreen', () => {
     expect(screen.getByLabelText('Bottle (ml)')).toBeInTheDocument()
   })
 
-  describe('glass and bottle sizes', () => {
+  describe('Glass and Bottle sizes', () => {
     it('sit under their own Water buttons heading, apart from the Targets, with a line saying what they set', async () => {
       renderScreen()
       const section = await screen.findByRole('region', { name: 'Water buttons' })
