@@ -289,18 +289,19 @@ describe('DayScreen without Targets', () => {
   })
 })
 
+const bar = (name: string) => screen.getByRole('meter', { name })
+// A meter's visible text keeps to what was eaten: for Calories the headline carries what is left or over.
+const expectMeterReads = (name: string, shortFigure: string, figures?: string) => {
+  expect(within(bar(name)).getByText(name)).toHaveClass('macro-name')
+  expect(within(bar(name)).getByText(shortFigure)).toHaveClass('macro-figure')
+  if (figures !== undefined) expect(bar(name)).toHaveAttribute('aria-valuetext', figures)
+}
+
 describe('DayScreen targets', () => {
-  const bar = (name: string) => screen.getByRole('meter', { name })
-  // Calories' visible text keeps to what was eaten: the headline carries what is left or over.
-  const expectCaloriesReads = (figures: string) => {
-    expect(within(bar('Calories')).getByText(`Calories ${figures.split(' · ')[0]}`)).toBeInTheDocument()
-    expect(bar('Calories')).toHaveAttribute('aria-valuetext', figures)
-  }
-  const expectMacroReads = (name: string, figures: string, shortFigure: string) => {
-    expect(within(bar(name)).getByText(name)).toHaveClass('macro-name')
-    expect(within(bar(name)).getByText(shortFigure)).toHaveClass('macro-figure')
-    expect(bar(name)).toHaveAttribute('aria-valuetext', figures)
-  }
+  const expectCaloriesReads = (shortFigure: string, figures: string) =>
+    expectMeterReads('Calories', shortFigure, figures)
+  const expectMacroReads = (name: string, figures: string, shortFigure: string) =>
+    expectMeterReads(name, shortFigure, figures)
 
   it('shows eaten and remaining against each Target', async () => {
     const log = fakeLogStore()
@@ -311,7 +312,7 @@ describe('DayScreen targets', () => {
     renderScreen({ log, targets })
     expect(bar('Calories')).toHaveAttribute('aria-valuenow', '1000')
     expect(bar('Calories')).toHaveAttribute('aria-valuemax', '2000')
-    expectCaloriesReads('1000 kcal eaten · 1000 kcal left')
+    expectCaloriesReads('1000 kcal eaten', '1000 kcal eaten · 1000 kcal left')
     expectMacroReads('Protein', '20 g eaten · 30 g left', '20 / 50 g')
     expectMacroReads('Carbs', '40 g eaten · 60 g left', '40 / 100 g')
     expectMacroReads('Fat', '10 g eaten · 10 g left', '10 / 20 g')
@@ -331,7 +332,7 @@ describe('DayScreen targets', () => {
     const log = fakeLogStore()
     await log.create(entry('Toast', 'breakfast', 8, 400))
     renderScreen({ log })
-    expectCaloriesReads('400 kcal eaten')
+    expectCaloriesReads('400 kcal eaten', '400 kcal eaten')
     expectMacroReads('Protein', '10 g eaten', '10 g')
     expectMacroReads('Carbs', '20 g eaten', '20 g')
     expectMacroReads('Fat', '5 g eaten', '5 g')
@@ -343,7 +344,7 @@ describe('DayScreen targets', () => {
     const targets = fakeTargetsPort()
     await targets.write({ kcal: kcal(2000) })
     renderScreen({ log, targets })
-    expectCaloriesReads('2500 kcal eaten · 500 kcal over')
+    expectCaloriesReads('2500 kcal eaten', '2500 kcal eaten · 500 kcal over')
     expect(bar('Calories')).toHaveClass('over')
     expect(bar('Protein')).not.toHaveClass('over')
   })
@@ -379,7 +380,6 @@ describe('DayScreen targets', () => {
 })
 
 describe('DayScreen robustness', () => {
-  const bar = (name: string) => screen.getByRole('meter', { name })
 
   it('rounds totals and differences for display', async () => {
     const log = fakeLogStore()
@@ -406,7 +406,7 @@ describe('DayScreen robustness', () => {
     const targets = fakeTargetsPort()
     await targets.write({ kcal: kcal(0) })
     renderScreen({ targets })
-    expect(within(bar('Calories')).getByText('Calories 0 kcal eaten')).toBeInTheDocument()
+    expectMeterReads('Calories', '0 kcal eaten')
     expect(bar('Calories').querySelector('[role="progressbar"]')).toBeNull()
   })
 
