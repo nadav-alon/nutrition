@@ -120,6 +120,8 @@ export function QuickEntryForm({ log, foods, day, now, estimate, initialName, it
       (product) => {
         if (!current) return
         if (product === undefined) return setLookup('unknown')
+        // A prefill the Member did not type is not unsaved input: the form it makes is the new starting point.
+        rebaseOnPrefill.current = latestSnapshot.current === initialSnapshot.current
         // The Member's own typing wins over what arrives late: only a field still as it started is filled.
         setName((typed) => (typed === startName.current ? product.name : typed))
         setMacroText((typed) => Object.fromEntries(MACROS.map(({ key }) => [key, typed[key] === '' ? product.perServing[key] : typed[key]])) as MacroText)
@@ -134,9 +136,19 @@ export function QuickEntryForm({ log, foods, day, now, estimate, initialName, it
     }
   }, [barcode, lookUpProduct])
 
-  const typed = JSON.stringify([name, macroText, saveAsFood, place, servingLabel, mlText, estimated])
-  const [start] = useState(typed)
-  const { leave, discardDialog } = useLeaveGuard(confirmDirty || typed !== start)
+  const formSnapshot = JSON.stringify([name, macroText, saveAsFood, place, servingLabel, mlText, mlBadInput, estimated])
+  const latestSnapshot = useRef(formSnapshot)
+  latestSnapshot.current = formSnapshot
+  /** The form as it started, or as an untouched form was left by a late prefill; unsaved input is whatever differs from it. */
+  const initialSnapshot = useRef(formSnapshot)
+  /** Set when a late prefill landed on a form the Member had not touched. */
+  const rebaseOnPrefill = useRef(false)
+  // Taken in the render the prefill lands in, so the guard never sees the prefilled form against the old start.
+  if (lookup === 'found' && rebaseOnPrefill.current) {
+    rebaseOnPrefill.current = false
+    initialSnapshot.current = formSnapshot
+  }
+  const { leave, discardDialog } = useLeaveGuard(confirmDirty || formSnapshot !== initialSnapshot.current)
 
   const trimmedName = name.trim()
   const nameError = trimmedName === '' ? 'Enter a name.' : undefined
