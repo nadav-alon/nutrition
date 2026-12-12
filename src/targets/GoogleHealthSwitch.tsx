@@ -53,7 +53,7 @@ export function GoogleHealthSwitch({ settings }: { settings: SettingsPort }) {
             }}
           />
           <p id={noteId} class="switch-note">Pushing needs a Google account linked in the Google Health app.</p>
-          {pushOn && <p class="switch-note">Log Entries push after each save; any that can't wait under a Sync chip on the Day.</p>}
+          {pushOn && <p class="switch-note">Log Entries are pushed after each save. Any that could not be pushed wait on the Day, under a Sync button.</p>}
         </div>
       )}
       {pushError !== null && <p role="alert">{pushError}</p>}
