@@ -193,9 +193,11 @@ export function FoodForm({ foods, food, items, onDone }: FoodFormProps) {
         </Button>
       </form>
       {food !== undefined && (
-        <Button variant="text" destructive disabled={saving} onClick={handleDelete}>
-          Delete
-        </Button>
+        <div class="destructive-action">
+          <Button variant="text" destructive disabled={saving} onClick={handleDelete}>
+            Delete
+          </Button>
+        </div>
       )}
       {discardDialog}
     </main>
