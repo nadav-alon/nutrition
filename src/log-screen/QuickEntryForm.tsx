@@ -21,8 +21,7 @@ type MacroText = Record<MacroKey, string>
 function macroError(text: string): string | undefined {
   if (text.trim() === '') return MACRO_ERROR
   const value = Number(text)
-  if (!Number.isFinite(value)) return MACRO_ERROR
-  if (value < 0) return MACRO_ERROR
+  if (!Number.isFinite(value) || value < 0) return MACRO_ERROR
   return undefined
 }
 
