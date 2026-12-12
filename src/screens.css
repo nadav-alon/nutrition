@@ -378,7 +378,7 @@ body:has(.ui-snackbar:not(:empty)) .log-screen {
   }
 }
 
-/* The divider setting a self-saving section off from the form above it. */
+/* The divider setting a section off from the fields above it in the same form. */
 .screen .section-divider {
   width: 100%;
   margin: 0;
