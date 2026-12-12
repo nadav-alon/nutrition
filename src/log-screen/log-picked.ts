@@ -1,6 +1,6 @@
 import type { nutrition } from 'data-platform'
 import { showSnackbar } from 'household-ui/ui/Snackbar.tsx'
-import { errorMessage } from '../error-message.ts'
+import { undoAction } from '../undo-action.ts'
 import { mealTypeLabel } from '../log/meal-type-label.ts'
 import type { Day } from '../day.ts'
 import type { LogStore } from '../log/log-store.ts'
@@ -55,6 +55,6 @@ export function loggedText(name: string, mealType: ConfirmValues['mealType']): s
 export function showLoggedWithUndo(log: LogStore, picked: Picked, values: ConfirmValues, id: nutrition.LogEntryId): void {
   showSnackbar({
     text: loggedText(picked.name, values.mealType),
-    action: { label: 'Undo', onAction: () => void log.softDelete(id).catch((err: unknown) => showSnackbar({ text: errorMessage(err, 'Could not undo.') })) },
+    action: undoAction(() => log.softDelete(id)),
   })
 }

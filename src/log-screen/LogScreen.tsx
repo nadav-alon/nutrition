@@ -17,6 +17,7 @@ import { estimatedMark } from '../foods/EstimatedMark.tsx'
 import { byName, matches } from '../foods/matches.ts'
 import { supportingLine } from '../foods/supporting-line.ts'
 import { errorMessage } from '../error-message.ts'
+import { undoAction } from '../undo-action.ts'
 import type { LogEntry, LogStore } from '../log/log-store.ts'
 import { guessMealType } from '../meal-type.ts'
 import { recents, type Recent } from '../log/recents.ts'
@@ -217,7 +218,7 @@ export function LogScreen({ log, foods, items, day, now, onDone, onSaved, estima
                   void items.setState(item.id, next.state).catch(reportFailure('Could not update stock.'))
                 },
               }
-            : { label: 'Undo', onAction: () => void log.softDelete(id).catch(reportFailure('Could not undo.')) },
+            : undoAction(() => log.softDelete(id)),
       })
     } catch (err) {
       setActionError(errorMessage(err, 'Could not save.'))

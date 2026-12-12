@@ -1,5 +1,5 @@
 import { showSnackbar } from 'household-ui/ui/Snackbar.tsx'
-import { errorMessage } from './error-message.ts'
+import { undoAction } from './undo-action.ts'
 
 /**
  * Tells the user `name` was deleted, with an Undo that calls `restore`. The snackbar outlives the screen
@@ -8,9 +8,6 @@ import { errorMessage } from './error-message.ts'
 export function showDeletedWithUndo(name: string, restore: () => Promise<void>): void {
   showSnackbar({
     text: `Deleted ${name}`,
-    action: {
-      label: 'Undo',
-      onAction: () => void restore().catch((err: unknown) => showSnackbar({ text: errorMessage(err, 'Could not undo.') })),
-    },
+    action: undoAction(restore),
   })
 }

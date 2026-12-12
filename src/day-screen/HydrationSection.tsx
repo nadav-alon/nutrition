@@ -11,6 +11,7 @@ import ExpandMore from '~icons/material-symbols/expand-more'
 import Delete from '~icons/material-symbols/delete'
 import { dayEnd, dayStart, defaultEatenTime, type Day } from '../day.ts'
 import { errorMessage } from '../error-message.ts'
+import { undoAction } from '../undo-action.ts'
 import { showDeletedWithUndo } from '../show-deleted-with-undo.ts'
 import type { SettingsPort, WaterSizes } from '../settings/settings-port.ts'
 import type { WaterEntry, WaterLog } from '../water/water-log.ts'
@@ -59,10 +60,7 @@ export function HydrationSection({ water, settings, now, day, targetMl, drinksMl
     const id = await water.create({ amountMl, drankAt: defaultEatenTime(day, now) })
     showSnackbar({
       text: `Added ${amountMl} ml of water`,
-      action: {
-        label: 'Undo',
-        onAction: () => void water.softDelete(id).catch((err: unknown) => showSnackbar({ text: errorMessage(err, 'Could not undo.') })),
-      },
+      action: undoAction(() => water.softDelete(id)),
     })
   }
 
