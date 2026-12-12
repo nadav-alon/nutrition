@@ -15,7 +15,7 @@ import { fakeSettingsPort } from './settings/fake-settings-port.ts'
 import { fakeWaterLog } from './water/fake-water-log.ts'
 import { fakeTargetsPort } from './targets/fake-targets-port.ts'
 import { expectOneBackInAppBar } from './test/render-in-app-bar.tsx'
-import { chooseInDiscardDialog, discardDialog } from './test/discard-dialog.ts'
+import { chooseInDiscardDialog, discardDialog, noDialogOpen } from './test/discard-dialog.ts'
 
 const today = dayOf(new Date())
 
@@ -668,4 +668,25 @@ describe("App unsaved-changes guard", () => {
     fireEvent.click(screen.getByRole("link", { name: "Foods" }));
     expect(location.hash).toBe("#/foods");
   });
-});
+
+  it('asks before system Back leaves a dirty Log Entry, and stays on it when told to keep editing', async () => {
+    await openDirtyEntry()
+    const entryHash = location.hash
+    history.back()
+    await screen.findByRole('dialog', { name: 'Discard changes?' })
+    expect(location.hash).toBe(entryHash)
+    chooseInDiscardDialog('Keep editing')
+    await waitFor(() => expect(noDialogOpen()).toBe(true))
+    expect(screen.getByLabelText('Servings')).toHaveValue(2)
+    expect(location.hash).toBe(entryHash)
+  })
+
+  it('returns to the previous screen when the Member discards after system Back', async () => {
+    await openDirtyEntry()
+    history.back()
+    await screen.findByRole('dialog', { name: 'Discard changes?' })
+    chooseInDiscardDialog('Discard')
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Today' })).toBeInTheDocument())
+    expect(location.hash).toBe('')
+  })
+})

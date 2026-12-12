@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
+import { exitGuard } from './exit-guard.ts'
 import type { Day } from './day.ts'
 import { routesFor, type Route } from './routes.ts'
 
@@ -24,7 +25,8 @@ function moveReturnedItemIdIntoHash(): string {
  * back button returns to the previous screen and a refresh stays on this one), and how to finish
  * with a screen (`back` goes back to `route` when that is the entry just before, otherwise on to
  * it), and how to swap the current entry for another route instead of adding one
- * (`replace`), for moves within a screen that back should not retrace.
+ * (`replace`), for moves within a screen that back should not retrace. A traversal the browser makes
+ * (Back, Forward) away from a screen holding unsaved changes is turned back, and the screen's guard asked.
  */
 export function useRoute(today: Day): {
   route: Route
@@ -35,8 +37,26 @@ export function useRoute(today: Day): {
 } {
   const { hashFor, parseRoute } = routesFor(today)
   const [hash, setHash] = useState(moveReturnedItemIdIntoHash)
+  // The entry the Member is on, which a guarded traversal away from it is turned back to.
+  const shown = useRef({ hash: location.hash, state: history.state as unknown })
+  // Set while a traversal the Member has agreed to is in flight, so the guard lets it land.
+  const agreed = useRef(false)
   useEffect(() => {
-    const onChange = () => setHash(location.hash)
+    const onChange = () => {
+      const guard = exitGuard.current
+      if (guard && !agreed.current && location.hash !== shown.current.hash) {
+        // History moved under a screen with unsaved changes: put its entry back, then ask.
+        history.pushState(shown.current.state, '', shown.current.hash)
+        guard.ask(() => {
+          agreed.current = true
+          history.back()
+        })
+        return
+      }
+      if (location.hash !== shown.current.hash) agreed.current = false
+      shown.current = { hash: location.hash, state: history.state }
+      setHash(location.hash)
+    }
     addEventListener('hashchange', onChange)
     addEventListener('popstate', onChange)
     return () => {
@@ -50,23 +70,30 @@ export function useRoute(today: Day): {
     const route = parseRoute(hash)
     if (route.name === 'day' && route.day === today && hash !== '' && hash !== hashFor(route)) {
       history.replaceState(history.state, '', hashFor(route))
+      shown.current = { hash: location.hash, state: history.state }
       setHash(location.hash)
     }
   }, [hash, today])
   const go = (route: Route) => {
+    agreed.current = false
     // The entry remembers the hash it was reached from, which is what `back` looks at.
     history.pushState({ from: location.hash }, '', hashFor(route))
+    shown.current = { hash: location.hash, state: history.state }
     setHash(location.hash)
   }
   const backToAny = (fallback: Route, accepts: (from: Route) => boolean) => {
     const from = (history.state as { from?: string } | null)?.from
-    if (from !== undefined && accepts(parseRoute(from))) history.back()
-    else go(fallback)
+    if (from !== undefined && accepts(parseRoute(from))) {
+      // The screen chose to finish, so the traversal is not one for its guard to turn back.
+      agreed.current = true
+      history.back()
+    } else go(fallback)
   }
   // An empty hash reads as today's Day, so compare routes, not hash text.
   const back = (route: Route) => backToAny(route, (from) => hashFor(from) === hashFor(route))
   const replace = (route: Route) => {
     history.replaceState(history.state, '', hashFor(route))
+    shown.current = { hash: location.hash, state: history.state }
     setHash(location.hash)
   }
   return { route: parseRoute(hash), hashFor, go, back, replace }
