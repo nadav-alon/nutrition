@@ -67,7 +67,7 @@ interface MacroBarProps {
   macro: (typeof MACROS)[number]
   eaten: number
   target: number | undefined
-  /** The headline above already says what is left or over, so the visible text keeps to what was eaten. */
+  /** The row keeps to what was eaten, whether the headline above carries what is left or over, or, with no Calories Target, is absent. */
   headlined?: boolean
 }
 

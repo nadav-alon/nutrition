@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/preact'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/preact'
 import { SnackbarHost } from 'household-ui/ui/Snackbar.tsx'
 import { resetSnackbar } from 'household-ui/testing/snackbar.ts'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -734,6 +734,17 @@ describe('DayScreen summary card', () => {
     const none = renderScreen({ log })
     expect(none.container.querySelector('.summary-headline')).toBeNull()
     expect(none.container.textContent?.match(/2500 kcal eaten/g)).toHaveLength(1)
+  })
+
+  it('shows no headline once Targets have loaded with Calories cleared and the macros set', async () => {
+    const log = fakeLogStore()
+    await log.create(entry('Feast', 'dinner', 19, 2500))
+    const targets = fakeTargetsPort()
+    await targets.write({ proteinG: grams(50) })
+    const { container } = renderScreen({ log, targets })
+    await waitFor(() => expect(screen.getByRole('meter', { name: 'Protein' })).toHaveAttribute('aria-valuemax', '50'))
+    expect(container.querySelector('.summary-headline')).toBeNull()
+    expect(container.textContent?.match(/2500 kcal eaten/g)).toHaveLength(1)
   })
 })
 
