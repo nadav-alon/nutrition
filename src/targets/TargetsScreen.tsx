@@ -29,8 +29,11 @@ interface TargetField {
   readonly fieldLabel: string
 }
 
-/** The form's fields, in order: the macros, then the daily hydration Target in ml. */
-const FIELDS: readonly TargetField[] = [...MACROS, { key: 'hydrationMl', fieldLabel: 'Hydration (ml)' }]
+/** The form's fields, in order: the macros, then the daily hydration Target in ml. Every Target may be left empty, and its label says so. */
+const FIELDS: readonly TargetField[] = [...MACROS, { key: 'hydrationMl', fieldLabel: 'Hydration (ml)' }].map(({ key, fieldLabel }) => ({
+  key,
+  fieldLabel: `${fieldLabel} (optional)`,
+}))
 
 /** A glass or bottle size the form edits, kept in Nutrition Settings rather than with the Targets. */
 type SizeKey = keyof WaterSizes
