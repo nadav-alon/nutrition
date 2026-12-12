@@ -148,7 +148,7 @@ export function QuickEntryForm({ log, foods, day, now, estimate, initialName, it
     rebaseOnPrefill.current = false
     initialSnapshot.current = formSnapshot
   }
-  const { leave, discardDialog } = useLeaveGuard(confirmDirty || formSnapshot !== initialSnapshot.current)
+  const { leave, discardDialog } = useLeaveGuard(confirmDirty || formSnapshot !== initialSnapshot.current, { guardsRouter: true })
 
   const trimmedName = name.trim()
   const nameError = trimmedName === '' ? 'Enter a name.' : undefined

@@ -14,7 +14,6 @@ import { servings } from './log/servings.ts'
 import { fakeSettingsPort } from './settings/fake-settings-port.ts'
 import { fakeWaterLog } from './water/fake-water-log.ts'
 import { fakeTargetsPort } from './targets/fake-targets-port.ts'
-import { chooseInDiscardDialog, discardDialog } from './test/discard-dialog.ts'
 import { expectOneBackInAppBar } from './test/render-in-app-bar.tsx'
 import { chooseInDiscardDialog, discardDialog, noDialogOpen } from './test/discard-dialog.ts'
 
