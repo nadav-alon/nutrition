@@ -872,6 +872,34 @@ describe('DayScreen hydration, Other amount', () => {
   })
 })
 
+describe('DayScreen hydration, spacing', () => {
+  it('lays the preset buttons out as a wrapping row with an 8dp gap', async () => {
+    render(<Harness />)
+    const other = await screen.findByRole('button', { name: 'Other' })
+    expect(other.parentElement).toHaveClass('hydration-presets')
+    const rule = cssRule('.day-screen .hydration-presets')
+    expect(rule).toMatch(/display:\s*flex/)
+    expect(rule).toMatch(/flex-wrap:\s*wrap/)
+    expect(rule).toContain('gap: var(--md-sys-spacing-2)')
+  })
+
+  it('spaces the heading, the preset buttons and the list 8dp apart', async () => {
+    render(<Harness />)
+    const section = (await screen.findByRole('button', { name: 'Other' })).closest('section')!
+    expect(section).toHaveClass('hydration')
+    const rule = cssRule('.day-screen .hydration')
+    expect(rule).toMatch(/display:\s*flex/)
+    expect(rule).toMatch(/flex-direction:\s*column/)
+    expect(rule).toContain('gap: var(--md-sys-spacing-2)')
+  })
+
+  it('puts the Other form on the 16dp stack', async () => {
+    render(<Harness />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Other' }))
+    expect(screen.getByLabelText('Amount (ml)').closest('form')).toHaveClass('stack')
+  })
+})
+
 describe('DayScreen hydration, the day\'s water entries', () => {
   it('lists the water entries from the Hydration line, and deleting one lowers the total', async () => {
     const water = fakeWaterLog()
