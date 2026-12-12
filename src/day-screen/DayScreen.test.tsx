@@ -722,7 +722,7 @@ describe('DayScreen summary card', () => {
     expect(cssRule('.summary-caption')).toContain('var(--md-sys-typescale-label-medium-size)')
   })
 
-  it('names calories over target and eaten without one', async () => {
+  it('names calories over target, and leaves eaten to the Calories row without one', async () => {
     const log = fakeLogStore()
     await log.create(entry('Feast', 'dinner', 19, 2500))
     const targets = fakeTargetsPort()
@@ -732,8 +732,8 @@ describe('DayScreen summary card', () => {
     expect(over.container.querySelector('.summary-caption')).toHaveTextContent('kcal over')
     over.unmount()
     const none = renderScreen({ log })
-    expect(none.container.querySelector('.summary-figure')).toHaveTextContent('2500')
-    expect(none.container.querySelector('.summary-caption')).toHaveTextContent('kcal eaten')
+    expect(none.container.querySelector('.summary-headline')).toBeNull()
+    expect(none.container.textContent?.match(/2500 kcal eaten/g)).toHaveLength(1)
   })
 })
 

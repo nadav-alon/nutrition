@@ -99,10 +99,10 @@ function MacroBar({ macro: { label, unit }, eaten: rawEaten, target, headlined =
 
 interface SummaryHeadlineProps {
   eaten: nutrition.Kcal
-  target: nutrition.Kcal | undefined
+  target: nutrition.Kcal
 }
 
-/** The figure Day exists for: calories left, or over, or eaten when there is no Target. The meters carry the accessible reading. */
+/** The figure Day exists for: calories left, or over a Target. Without one the Calories meter's own row says what was eaten. The meters carry the accessible reading. */
 function SummaryHeadline({ eaten, target }: SummaryHeadlineProps) {
   const { figure, state } = standing(eaten, target)
   return (
@@ -278,7 +278,7 @@ export function DayScreen({ log, targets, water, settings, now, day: viewed, onD
       ) : (
         <>
           <div class="day-summary">
-            <SummaryHeadline eaten={kcalEaten} target={kcalTarget} />
+            {kcalTarget === undefined ? null : <SummaryHeadline eaten={kcalEaten} target={kcalTarget} />}
             <MacroBar macro={CALORIES} eaten={kcalEaten} target={kcalTarget} headlined />
             <div class="macro-row">
               {MACRO_ROW.map((macro) => (
